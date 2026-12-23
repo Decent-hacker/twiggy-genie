@@ -9,3 +9,7 @@ Claude Code reviewed sample intents through Switchboard. A direct count found 13
 The first checkout smoke test failed because the client expected a top-level confirmation ID. The SDK wraps the placement union in `result`. The client now checks for errors before reading that wrapper. This was an integration failure. Agent evaluation is still pending.
 
 Claude flagged a possible second-start failure. Running the HTTP test twice in one Python process reproduced the SDK's one-use session manager error. The app factory now creates a separate MCP server and session store for each app instance.
+
+## Phase 1
+
+Twiggy's AI coding assistant implemented PostgreSQL persistence, account routes, the profile editor and tests. Claude Code reviewed isolation cases through Switchboard. Its suggestion to separate carts by login conflicted with per-user ownership. Tests instead verify one cart per account, preview isolation by login and order isolation by owner. The HTTP expiration test now exercises a database-expired confirmation. The test client uses a loopback hostname after the MCP host validator correctly rejected its default hostname.

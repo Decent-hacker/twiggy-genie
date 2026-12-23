@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Profile(BaseModel):
@@ -10,7 +10,16 @@ class Profile(BaseModel):
     allergens: list[
         Literal["egg", "peanut", "tree_nut", "dairy", "soy", "shellfish", "gluten"]
     ] = Field(default_factory=list)
-    budget: int = Field(default=500, gt=0, strict=True)
+    budget: int = Field(default=500, gt=0, le=2147483647, strict=True)
+    address: str = Field(default="", max_length=250)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def coordinates(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Supply latitude and longitude together")
+        return self
 
     @field_validator("allergens", mode="before")
     @classmethod

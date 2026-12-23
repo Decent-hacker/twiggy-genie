@@ -29,14 +29,14 @@ def centroid(city):
     return [sum(r[key] for r in rows) / len(rows) for key in ("lat", "lng")]
 
 
-def travel(row):
-    lat, lng = map(radians, centroid(row["city"]))
+def travel(row, profile: Profile | None = None):
+    if profile and profile.latitude is not None and profile.longitude is not None:
+        lat, lng = radians(profile.latitude), radians(profile.longitude)
+    else:
+        lat, lng = map(radians, centroid(row["city"]))
     other, lon = map(radians, (row["lat"], row["lng"]))
     h = sin((lat - other) / 2) ** 2 + cos(lat) * cos(other) * sin((lng - lon) / 2) ** 2
-    return ceil(2 * 6371 * asin(sqrt(h)) * 60 / 25)
-
-
-travel_minutes = {k: travel(r) for k, r in restaurants.items()}
+    return ceil(2 * 6371 * asin(sqrt(min(h, 1))) * 60 / 25)
 
 
 def allowed(profile: Profile, dish: dict) -> bool:
@@ -53,8 +53,9 @@ def menu(profile: Profile, restaurant_id: str) -> Menu:
     r = restaurants.get(restaurant_id)
     if not r or r["city"] != profile.city or not r["is_open"]:
         raise ValueError("Restaurant unavailable")
+    minutes = travel(r, profile)
     matches = [
-        Dish(**d, eta_minutes=d["prep_minutes"] + travel_minutes[restaurant_id])
+        Dish(**d, eta_minutes=d["prep_minutes"] + minutes)
         for d in dishes.values()
         if d["restaurant_id"] == restaurant_id
         and allowed(profile, d)

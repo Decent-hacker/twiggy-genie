@@ -1,67 +1,78 @@
 from contextlib import asynccontextmanager
-from secrets import token_urlsafe
-from time import monotonic
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
-from app.mcp.contracts import Profile
-from app.mcp.server import create_server, current
+from app.api.auth import credential, identity, router
+from app.config import make_engine
+from app.database.tools import access
+from app.mcp.server import create_server
 from app.services.catalogue import dishes, restaurants
-from app.services.checkout import Session
 
 
-def create_app() -> FastAPI:
+def create_app(engine: Engine | None = None) -> FastAPI:
     server = create_server()
-    sessions: dict[str, Session] = {}
+    database = engine or make_engine()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        async with server.session_manager.run():
-            yield
+        try:
+            async with server.session_manager.run():
+                yield
+        finally:
+            if engine is None:
+                database.dispose()
 
-    app = FastAPI(title="Twiggy local sandbox", lifespan=lifespan)
+    app = FastAPI(title="Twiggy", lifespan=lifespan)
+    app.state.engine = database
+    app.include_router(router)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, error: RequestValidationError):
+        # Never echo password input or full signup bodies.
+        return JSONResponse(
+            {
+                "detail": [
+                    {"loc": item["loc"], "msg": item["msg"]} for item in error.errors()
+                ]
+            },
+            422,
+        )
 
     @app.get("/api/health")
-    async def health():
+    def health():
         return {
             "restaurants": len(restaurants),
             "dishes": len(dishes),
             "cities": sorted({r["city"] for r in restaurants.values()}),
         }
 
-    @app.post("/api/eval/token")
-    async def issue(profile: Profile):
-        for key in list(sessions):
-            if sessions[key].expires <= monotonic():
-                del sessions[key]
-        if len(sessions) >= 1000:
-            raise HTTPException(429, "Local session limit")
-        token = token_urlsafe(32)
-        sessions[token] = Session(profile)
-        return JSONResponse({"token": token}, headers={"Cache-Control": "no-store"})
+    def check(key):
+        with Session(database) as db:
+            identity(db, key)
 
     @app.middleware("http")
     async def authenticate(request: Request, call_next):
-        if request.url.path.startswith("/api/") or request.url.path in (
-            "/docs",
-            "/openapi.json",
-            "/redoc",
-        ):
+        if request.url.path.rstrip("/") != "/mcp":
             return await call_next(request)
-        scheme, _, token = request.headers.get("authorization", "").partition(" ")
-        user = sessions.get(token)
-        if scheme.lower() != "bearer" or user is None or user.expires <= monotonic():
+        try:
+            key = credential(request, browser=False)
+            await run_in_threadpool(check, key)
+        except HTTPException:
             return JSONResponse(
                 {"detail": "Bearer token required"},
                 401,
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        marker = current.set(user)
+        marker = access.set((database, key))
         try:
             return await call_next(request)
         finally:
-            current.reset(marker)
+            access.reset(marker)
 
     app.mount("/", server.streamable_http_app())
     return app

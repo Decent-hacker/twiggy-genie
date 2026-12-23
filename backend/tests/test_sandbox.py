@@ -50,7 +50,7 @@ def test_closed_after_preview(monkeypatch):
 
 def test_expiry_and_lifecycle(monkeypatch):
     now = 0
-    monkeypatch.setattr(checkout, "monotonic", lambda: now)
+    monkeypatch.setattr(checkout, "time", lambda: now)
     s = user()
     s.add("D0001", 1, False)
     preview = s.preview()
