@@ -2,7 +2,7 @@ from mcp.server.fastmcp import FastMCP
 
 from app.database.tools import current, transactional
 from app.mcp.contracts import Cart, Menu, Order, Preview
-from app.services.catalogue import menu, restaurants
+from app.services.search import Filters
 
 
 def search_restaurants(
@@ -12,40 +12,29 @@ def search_restaurants(
     min_rating: float = 0,
     max_eta_minutes: int | None = None,
     query: str = "",
-    min_spice: int = 1,
+    min_spice: int = 0,
+    max_spice: int = 5,
+    min_price: int = 0,
 ) -> list[Menu]:
-    """Find open restaurants with matching safe dishes. Price is INR per dish."""
-    profile = current.get().profile
-    results = []
-    for key, r in restaurants.items():
-        if (
-            not r["is_open"]
-            or r["city"] != profile.city
-            or cuisine.casefold() not in r["cuisine"].casefold()
-            or r["rating"] < min_rating
-        ):
-            continue
-        result = menu(profile, key)
-        result.dishes = [
-            d
-            for d in result.dishes
-            if (not veg or d.veg_type == "veg")
-            and (max_price is None or d.price <= max_price)
-            and (max_eta_minutes is None or d.eta_minutes <= max_eta_minutes)
-            and d.spice_level >= min_spice
-            and query.casefold() in (result.name + " " + d.name).casefold()
-        ]
-        if result.dishes:
-            result.dishes = sorted(result.dishes, key=lambda d: (-d.rating, d.price))[
-                :3
-            ]
-            results.append(result)
-    return sorted(results, key=lambda r: -r.rating)
+    """Search open restaurants by name, cuisine or dish. INR per dish, spice 0–5, rating per restaurant."""
+    return current.get().search(
+        Filters(
+            cuisine=cuisine,
+            veg=veg,
+            min_price=min_price,
+            max_price=max_price,
+            min_rating=min_rating,
+            max_eta_minutes=max_eta_minutes,
+            query=query,
+            min_spice=min_spice,
+            max_spice=max_spice,
+        )
+    )
 
 
 def get_menu(restaurant_id: str) -> Menu:
     """List dishes within the user's profile and budget."""
-    return menu(current.get().profile, restaurant_id)
+    return current.get().menu(restaurant_id)
 
 
 def add_to_cart(dish_id: str, quantity: int = 1, replace: bool = False) -> Cart:
@@ -55,8 +44,7 @@ def add_to_cart(dish_id: str, quantity: int = 1, replace: bool = False) -> Cart:
 
 def view_cart() -> Cart:
     """Read the current cart and its total in INR."""
-    user = current.get()
-    return user.cart(user.items)
+    return current.get().cart()
 
 
 def preview_order() -> Preview:

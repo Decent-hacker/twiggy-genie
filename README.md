@@ -14,6 +14,8 @@ Before checkout, `preview_order` will show the cart and issue a short-lived conf
 
 Phase 1 includes browser signup, login and a food profile editor. PostgreSQL stores users, login sessions, carts and simulated orders. Eight authenticated MCP tools use the seeded local catalogue. There are no real purchases.
 
+Phase 2 adds an authenticated commerce API and an order simulator. REST and MCP use the same cart and checkout rules. The browser currently shows account management. Try the commerce endpoints in the [local API docs](http://127.0.0.1:8000/docs) or use the commands below.
+
 ## Start on Windows
 
 Use PowerShell from the repo root with Docker Desktop running Linux containers, uv and Node.js 24 including npm. Setup uses Python 3.12, installs locked dependencies, starts PostgreSQL 17 on 127.0.0.1:55432, applies Alembic migrations and seeds the catalogue. The first run creates a local ignored `.env` with random database passwords. Keep this file with the local volume. See [.env.example](.env.example) for the variable names. Use a local development database for setup and tests.
@@ -42,6 +44,40 @@ Each POST creates a fresh one-hour sandbox identity. Configure MCP Inspector wit
 
 Try `search_restaurants`, `get_menu(restaurant_id="R001")`, `add_to_cart(dish_id="D0001")`, `view_cart` and `preview_order`. Show the cart and obtain approval before `place_order(confirmation_id=...)`. Read the SDK's structured `result` for placement. A second preview requires a fresh approval. Use the resulting order ID with `track_order` or `cancel_order`.
 
+## Commerce API
+
+Use the token above with `Authorization: Bearer <token>`. In the local API docs, choose **Authorize** and paste just the token to try the commerce routes. All paths below start with `/api`. Browser sessions can also use the same cookie and custom header as the profile editor.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/restaurants` | Open restaurants in the profile city, up to three matching dishes each |
+| GET | `/restaurants/{restaurant_id}/menu` | Full eligible menu with prep, travel and ETA in minutes |
+| GET | `/cart` | Quantities, line items, INR total and ETA |
+| POST | `/cart/items` | Increment with `{"dish_id":"D0001","quantity":1}` |
+| PUT | `/cart/items/{dish_id}` | Set the absolute quantity with `{"quantity":2}` |
+| DELETE | `/cart/items/{dish_id}` | Remove one line |
+| PUT | `/cart` | Replace atomically with `{"quantities":{"D0004":1}}` |
+| DELETE | `/cart` | Clear the cart, including after a restaurant closes |
+| POST | `/orders/preview` | Review the cart and issue a five-minute confirmation |
+| POST | `/orders` | Submit `{"confirmation_id":"..."}` after approval. Above ₹2,000 ask again using the returned second preview |
+| GET | `/orders` | Newest orders first, optional `limit` from 1 to 100, default 20 |
+| GET | `/orders/{order_id}` | Current status of an owned order |
+| POST | `/orders/{order_id}/cancel` | Cancel before preparation. Repeating a completed cancellation is safe |
+
+Search accepts `cuisine`, `query` (restaurant, cuisine or dish), `veg`, `min_price`, `max_price`, `min_rating` (restaurant), `min_spice`, `max_spice` and `max_eta_minutes`. Numeric bounds are inclusive. Prices apply per dish. The profile budget also applies to the entire cart. The archive includes spice level 0 despite the dataset guide's 1–5 range.
+
+```powershell
+$headers = @{ Authorization = "Bearer $($auth.token)" }
+$api = "http://127.0.0.1:8000/api"
+Invoke-RestMethod "$api/restaurants?veg=true&max_price=300&min_spice=4&max_eta_minutes=30" -Headers $headers
+Invoke-RestMethod "$api/restaurants/R001/menu" -Headers $headers
+Invoke-RestMethod "$api/cart/items" -Method Post -Headers $headers -ContentType application/json -Body '{"dish_id":"D0004"}'
+$preview = Invoke-RestMethod "$api/orders/preview" -Method Post -Headers $headers
+$preview
+```
+
+Expect 401 for invalid sessions, 404 for inaccessible resources, 409 for cart and checkout conflicts, and 422 for invalid input. A successful cart mutation invalidates the previous preview.
+
 ## Verification
 
 ```powershell
@@ -57,4 +93,4 @@ The verification script runs Ruff, mypy, pytest and the frontend type check and 
 
 ## Remaining before submission
 
-Commerce REST routes, deployment, remote Inspector verification, Genie chat with explicit consent and live cart, and end-to-end agent evals remain open. The Compose service runs the database only. Before exposing the app publicly, configure HTTPS, secure cookies, rate limits for the evaluation endpoint and retention for expired identities.
+Deployment, remote Inspector verification, Genie chat with explicit consent and live cart, and end-to-end agent evals remain open. The Compose service runs the database only. Before exposing the app publicly, configure HTTPS, secure cookies, rate limits for the evaluation endpoint and retention for expired identities.

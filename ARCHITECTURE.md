@@ -13,13 +13,19 @@ FastAPI owns the lifespan of the official Python MCP server. The SDK handles Str
 - `carts` has one row per owner. A cart is shared across logins. Its single pending preview is bound to the issuing login. A profile change clears the cart to prevent stale dietary or address assumptions.
 - `orders` stores an owner, creation time, address, city and JSON snapshot. Each lookup filters by both order and user ID. The server derives identity from the login. No tool takes an owner ID.
 
-Each MCP tool revalidates its token inside a database transaction and locks the user row. This serializes same-user calls, including reads, in exchange for straightforward checkout and profile consistency. Different owners can proceed independently. The transaction commits before a tool returns. Absolute timestamps survive process restarts.
+Both transports use `services/commerce.py`. Each request revalidates its token inside a database transaction and locks the user row. This serializes same-user calls, including reads, in exchange for straightforward checkout and profile consistency. Different owners can proceed independently. The transaction commits before a result is sent. Absolute timestamps survive process restarts.
 
 The import verifies the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) against the first observed SHA-256, validates all IDs and menu links, and rebuilds two SQLite tables. Restaurant descriptions are dropped before insertion. Raw files and tokens stay outside Git. The process reads the catalogue once at startup.
 
 Search returns up to three matching dishes per restaurant. Menu and mutation checks use profile diet, declared allergens, city, availability and budget. Jain requires vegetarian plus the Jain flag. Eggetarian allows veg and egg. An unknown allergen fails profile validation. The dataset cannot establish cross-contact safety. The simulator uses the city restaurant centroid until user coordinates exist. Travel minutes are rounded up from great-circle distance at 25 km/h. Cart ETA uses the slowest dish plus one trip. One restaurant per cart, INR item totals only, no invented fees.
 
-An opaque preview is stored on its owner's session for 300 seconds. A new preview replaces the old one. Successful edits invalidate it. Placement consumes the ID, rechecks eligibility and compares quantities and total. Above ₹2,000 the first placement returns another preview. A direct client can submit both IDs, so Genie still needs a server-side record of separate human approvals. Status advances on read every 30 seconds. Cancellation ends when preparation starts.
+An opaque preview is stored on the owner's cart for 300 seconds and bound to the issuing login. A new preview replaces the old one. Successful edits invalidate it. Placement consumes the ID, rechecks eligibility and compares quantities, total and ETA. Above ₹2,000 the first placement returns another preview. A direct client can submit both IDs, so Genie still needs a server-side record of separate human approvals.
+
+## Order simulator
+
+Simulation time is independent of the delivery estimate. At 0, 30, 60, 90 and 120 seconds the stages are PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED. Cancellation is allowed before 60 seconds. CANCELLED and DELIVERED are terminal.
+
+The app runs a background tick at startup and every five seconds. It uses PostgreSQL row locks with SKIP LOCKED to avoid competing with cancellations and other workers. Tracking and order history calculate the same elapsed-time state under a lock, so a slow tick or restart cannot extend the cancellation window. Progress never moves backwards. The database stores the current snapshot. Pushed chat notifications remain future work.
 
 ## Primary references and decisions
 
@@ -31,7 +37,7 @@ An opaque preview is stored on its owner's session for 300 seconds. A new previe
 
 ## Build sequence
 
-1. **M2** Expose commerce REST routes over the same owner-scoped services, expand ETA tests and implement the status event stream.
+1. **M2** Local REST and MCP share search, cart, ownership and simulation. Validate their public deployment before submission.
 2. **M3/M5** Require HTTPS, explicit allowed hosts and origins, scoped test identities and bounded token issuance. Validate the deployed URL in Inspector. Move hard request constraints into the session so follow-up calls cannot discard them. Keep the profile cap until an explicit change, and never relax dietary restrictions.
 3. **M4/G1/G3** Have Genie call the same MCP endpoint from the server. Persist selected dish IDs, quantities and constraints per conversation. Ask one question when an edit has multiple targets or none. Invalidate consent after any change. Only a fresh affirmative turn against the displayed preview can trigger placement. Stream sanitized tool events and cart snapshots, then order events via SSE.
 4. **M6** Run the [evaluation plan](docs/evaluation.md). Prioritize Hinglish and voice after the safety suite passes. Keep group permissions separate from checkout authority.
