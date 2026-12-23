@@ -13,3 +13,7 @@ Claude flagged a possible second-start failure. Running the HTTP test twice in o
 ## Phase 1
 
 Twiggy's AI coding assistant implemented PostgreSQL persistence, account routes, the profile editor and tests. Claude Code reviewed isolation cases through Switchboard. Its suggestion to separate carts by login conflicted with per-user ownership. Tests instead verify one cart per account, preview isolation by login and order isolation by owner. The HTTP expiration test now exercises a database-expired confirmation. The test client uses a loopback hostname after the MCP host validator correctly rejected its default hostname.
+
+## Phase 2
+
+Twiggy's AI coding assistant added the shared commerce service, REST endpoints, simulator and regression tests. Claude Code reviewed edge cases through Switchboard and flagged the default spice filter. A count of the original JSON found 430 dishes at level zero. A search for Rasmalai at R007 failed before the fix. Both transports now support levels 0–5, and the regression test compares their results. This is a catalogue failure, separate from the pending agent evaluation.
