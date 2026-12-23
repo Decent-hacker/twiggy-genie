@@ -1,10 +1,12 @@
 import json
 import sqlite3
+from collections import defaultdict
 from contextlib import closing
 from math import asin, ceil, cos, radians, sin, sqrt
 from pathlib import Path
 
 from app.mcp.contracts import Dish, Menu, Profile
+from app.services.errors import Unavailable
 
 DB = Path(__file__).resolve().parents[3] / "data/catalogue.sqlite"
 
@@ -22,6 +24,9 @@ def load():
 
 
 restaurants, dishes = load()
+menus: dict[str, list[dict]] = defaultdict(list)
+for dish in dishes.values():
+    menus[dish["restaurant_id"]].append(dish)
 
 
 def centroid(city):
@@ -52,19 +57,18 @@ def allowed(profile: Profile, dish: dict) -> bool:
 def menu(profile: Profile, restaurant_id: str) -> Menu:
     r = restaurants.get(restaurant_id)
     if not r or r["city"] != profile.city or not r["is_open"]:
-        raise ValueError("Restaurant unavailable")
+        raise Unavailable("Restaurant unavailable")
     minutes = travel(r, profile)
     matches = [
         Dish(**d, eta_minutes=d["prep_minutes"] + minutes)
-        for d in dishes.values()
-        if d["restaurant_id"] == restaurant_id
-        and allowed(profile, d)
-        and d["price"] <= profile.budget
+        for d in menus[restaurant_id]
+        if allowed(profile, d) and d["price"] <= profile.budget
     ]
     return Menu(
         restaurant_id=restaurant_id,
         name=r["name"],
         cuisine=r["cuisine"],
         rating=r["rating"],
+        travel_minutes=minutes,
         dishes=matches,
     )
