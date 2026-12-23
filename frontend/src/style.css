@@ -1,0 +1,6 @@
+body { margin: 0; background: #fff9ef; color: #21382b; font: 1.1rem/1.6 system-ui, sans-serif }
+main { width: min(90%, 54rem); margin: 9vh auto }
+header { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 1.3rem; border-bottom: 1px solid #dbcdb4; padding-bottom: 1rem }
+span { font-size: .85rem; font-weight: 500 }
+h1 { margin: 14vh 0 0; font-size: clamp(2rem, 8vw, 5rem); letter-spacing: -.055em; line-height: 1.1 }
+a { display: inline-block; margin-top: 1.5rem; background: #204934; padding: .75rem 1.25rem; border-radius: 2rem; color: white; text-decoration: none }
