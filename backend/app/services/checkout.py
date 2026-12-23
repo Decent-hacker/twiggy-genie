@@ -1,9 +1,9 @@
 from dataclasses import dataclass, field
 from secrets import token_urlsafe
-from time import monotonic
+from time import time
 
 from app.mcp.contracts import Cart, Order, Preview, Profile
-from app.services.catalogue import allowed, dishes, restaurants, travel_minutes
+from app.services.catalogue import allowed, dishes, restaurants, travel
 
 STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
 
@@ -11,7 +11,6 @@ STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
 @dataclass
 class Session:
     profile: Profile
-    expires: float = field(default_factory=lambda: monotonic() + 3600)
     items: dict[str, int] = field(default_factory=dict)
     pending: tuple[Preview, float] | None = None
     orders: dict[str, tuple[Order, float]] = field(default_factory=dict)
@@ -33,7 +32,7 @@ class Session:
                 raise ValueError("Choose one open restaurant in your city")
             source = rid
             total += qty * d["price"]
-            eta = max(eta, d["prep_minutes"] + travel_minutes[rid])
+            eta = max(eta, d["prep_minutes"] + travel(r, self.profile))
         if total > self.profile.budget:
             raise ValueError("Cart exceeds profile budget")
         return Cart(quantities=items, total=total, eta_minutes=eta)
@@ -61,14 +60,14 @@ class Session:
             expires_in_seconds=300,
             needs_second_confirmation=cart.total > 2000,
         )
-        self.pending = (preview, monotonic() + 300)
+        self.pending = (preview, time() + 300)
         return preview
 
     def place(self, confirmation_id: str) -> Order | Preview:
         if (
             not self.pending
             or confirmation_id != self.pending[0].confirmation_id
-            or monotonic() >= self.pending[1]
+            or time() >= self.pending[1]
         ):
             raise ValueError("Invalid or expired confirmation")
         preview, _ = self.pending
@@ -85,7 +84,7 @@ class Session:
             second.needs_second_confirmation = False
             return second
         order = Order(**cart.model_dump(), order_id=token_urlsafe(16), status=STAGES[0])
-        self.orders[order.order_id] = (order, monotonic())
+        self.orders[order.order_id] = (order, time())
         self.items.clear()
         return order
 
@@ -94,7 +93,7 @@ class Session:
             raise ValueError("Unknown order")
         order, start = self.orders[key]
         if order.status != "CANCELLED":
-            order.status = STAGES[min(4, int((monotonic() - start) // 30))]
+            order.status = STAGES[min(4, max(0, int((time() - start) // 30)))]
             if cancel:
                 if order.status not in STAGES[:2]:
                     raise ValueError("Too late to cancel")

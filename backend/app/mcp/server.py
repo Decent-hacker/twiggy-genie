@@ -1,15 +1,11 @@
-from contextvars import ContextVar
-
 from mcp.server.fastmcp import FastMCP
 
+from app.database.tools import current, transactional
 from app.mcp.contracts import Cart, Menu, Order, Preview
 from app.services.catalogue import menu, restaurants
-from app.services.checkout import Session
-
-current: ContextVar[Session] = ContextVar("current")
 
 
-async def search_restaurants(
+def search_restaurants(
     cuisine: str = "",
     veg: bool = False,
     max_price: int | None = None,
@@ -47,38 +43,38 @@ async def search_restaurants(
     return sorted(results, key=lambda r: -r.rating)
 
 
-async def get_menu(restaurant_id: str) -> Menu:
+def get_menu(restaurant_id: str) -> Menu:
     """List dishes within the user's profile and budget."""
     return menu(current.get().profile, restaurant_id)
 
 
-async def add_to_cart(dish_id: str, quantity: int = 1, replace: bool = False) -> Cart:
+def add_to_cart(dish_id: str, quantity: int = 1, replace: bool = False) -> Cart:
     """Increment quantity. Use replace for absolute quantity, including zero to remove."""
     return current.get().add(dish_id, quantity, replace)
 
 
-async def view_cart() -> Cart:
+def view_cart() -> Cart:
     """Read the current cart and its total in INR."""
     user = current.get()
     return user.cart(user.items)
 
 
-async def preview_order() -> Preview:
+def preview_order() -> Preview:
     """Review cart and show the user before asking for confirmation."""
     return current.get().preview()
 
 
-async def place_order(confirmation_id: str) -> Order | Preview:
+def place_order(confirmation_id: str) -> Order | Preview:
     """Only after explicit approval. If a new preview is returned ask again before submitting its id."""
     return current.get().place(confirmation_id)
 
 
-async def track_order(order_id: str) -> Order:
+def track_order(order_id: str) -> Order:
     """Read your simulated delivery status."""
     return current.get().track(order_id)
 
 
-async def cancel_order(order_id: str) -> Order:
+def cancel_order(order_id: str) -> Order:
     """Cancel your order before preparation starts."""
     return current.get().track(order_id, True)
 
@@ -97,5 +93,5 @@ def create_server() -> FastMCP:
         track_order,
         cancel_order,
     ):
-        server.add_tool(tool)
+        server.add_tool(transactional(tool))
     return server
