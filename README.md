@@ -12,18 +12,24 @@ Before checkout, `preview_order` will show the cart and issue a short-lived conf
 
 ## Current implementation
 
-Local development sandbox for the India AI Open food ordering brief. It includes a seeded catalogue, simulated checkout, authenticated Streamable HTTP tools and a React connectivity page. No real purchases, accounts or model credentials are involved.
+Phase 1 includes browser signup, login and a food profile editor. PostgreSQL stores users, login sessions, carts and simulated orders. Eight authenticated MCP tools use the seeded local catalogue. There are no real purchases.
 
 ## Start on Windows
 
-Use PowerShell from the repo root with uv and Node.js 24 including npm. Setup uses Python 3.12 and the committed dependency lockfiles. It regenerates only the local dataset and catalogue.
+Use PowerShell from the repo root with Docker Desktop running Linux containers, uv and Node.js 24 including npm. Setup uses Python 3.12, installs locked dependencies, starts PostgreSQL 17 on 127.0.0.1:55432, applies Alembic migrations and seeds the catalogue. The first run creates a local ignored `.env` with random database passwords. Keep this file with the local volume. See [.env.example](.env.example) for the variable names. Use a local development database for setup and tests.
 
 ```powershell
 ./scripts/setup.ps1
 uv run --directory backend --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Run `npm.cmd --prefix frontend run dev` in a second terminal. Open [local status](http://127.0.0.1:5173/) or [API docs](http://127.0.0.1:8000/docs). Restart the backend after reseeding. Use one worker. Sessions, carts and orders disappear on restart.
+Run `npm.cmd --prefix frontend run dev` in a second terminal. Open [Twiggy](http://127.0.0.1:5173/) or [API docs](http://127.0.0.1:8000/docs). Use `docker compose stop db` to stop PostgreSQL and `./scripts/start-db.ps1` to restart it. The volume retains accounts. Restart the API after reseeding.
+
+## Accounts and test logins
+
+Choose **Create an account** with a unique test email and a 10–128 character test password. Enter an address, city, diet, allergens and budget. Coordinates are optional. Sign out and back in to verify the saved profile. There is no shared password. Changing a profile empties its cart and invalidates any outstanding confirmation.
+
+API clients can POST `/api/auth/signup` with `email`, `password` and a nested `profile` containing the fields below plus a nonblank `address`. POST `/api/auth/login` with email and password. Use the returned bearer token for GET or PUT `/api/profile`, POST `/api/auth/logout` or MCP. PUT replaces the full profile. Browser requests use `X-Twiggy-Client: web` with an HttpOnly cookie scoped to `/api`. The MCP endpoint only accepts bearer tokens.
 
 ## Test the MCP contract
 
@@ -45,10 +51,10 @@ Try `search_restaurants`, `get_menu(restaurant_id="R001")`, `add_to_cart(dish_id
 backend/.venv/Scripts/python.exe scripts/smoke.py
 ```
 
-The verification script runs Ruff, mypy, pytest and the frontend type check and build. Pytest includes seven service cases and one integration test that starts its own loopback server and exercises all eight tools through the official Python client. MCP Inspector also discovered the tools and returned the R001 menu locally.
+The verification script runs Ruff, mypy, pytest and the frontend type check and build. Integration tests create isolated PostgreSQL schemas and exercise login, persistence, concurrent checkout and owner boundaries. The loopback test runs all eight tools through the official Python client. MCP Inspector discovered the tools and returned the R001 menu locally in Phase 0.
 
 **M6 has not run.** There is no agent success rate, cost or latency result yet. See [evaluation design](docs/evaluation.md), [architecture](ARCHITECTURE.md) and [AI usage](docs/ai-usage.md).
 
 ## Remaining before submission
 
-Persistent auth and addresses, production commerce routes and storage, a deployed HTTPS MCP endpoint, remote Inspector verification, Genie chat with explicit consent and live cart, and end-to-end agent evals remain open. Empty scaffold files, including Docker files, are reserved for future work.
+Commerce REST routes, deployment, remote Inspector verification, Genie chat with explicit consent and live cart, and end-to-end agent evals remain open. The Compose service runs the database only. Before exposing the app publicly, configure HTTPS, secure cookies, rate limits for the evaluation endpoint and retention for expired identities.

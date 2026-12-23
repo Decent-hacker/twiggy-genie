@@ -2,10 +2,26 @@
 name = "twiggy-genie"
 version = "0.1.0"
 requires-python = ">=3.12,<3.14"
-dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "mcp>=1.25,<2", "httpx>=0.28,<1"]
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+    "mcp>=1.25,<2",
+    "httpx>=0.28,<1",
+    "sqlalchemy>=2.0,<2.1",
+    "alembic>=1.15,<2",
+    "psycopg[binary]>=3.2,<4",
+    "argon2-cffi>=25.1.0",
+    "email-validator>=2.4.0",
+    "python-dotenv>=1.2.4",
+]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff", "mypy"]
+dev = [
+    "pytest>=8",
+    "ruff",
+    "mypy",
+    "httpx2>=2.18.2",
+]
 
 [tool.mypy]
 check_untyped_defs = true

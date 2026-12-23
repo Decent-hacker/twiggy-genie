@@ -1,0 +1,19 @@
+name: twiggy-genie
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${TWIGGY_ADMIN_PASSWORD:?Run scripts/setup.ps1 first}
+      TWIGGY_PASSWORD: ${TWIGGY_PASSWORD:?Run scripts/setup.ps1 first}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - twiggy_data:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/01-twiggy.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "twiggy", "-d", "twiggy"]
+      interval: 2s
+      timeout: 4s
+      retries: 30
+volumes:
+  twiggy_data:
