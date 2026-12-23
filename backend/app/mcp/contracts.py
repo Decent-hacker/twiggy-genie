@@ -60,13 +60,25 @@ class Menu(BaseModel):
     name: str
     cuisine: str
     rating: float
+    travel_minutes: int
     dishes: list[Dish]
+
+
+class CartLine(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+    unit_price: int
+    subtotal: int
 
 
 class Cart(BaseModel):
     quantities: dict[str, int]
     total: int
     eta_minutes: int
+    # Older stored orders contain only quantities, totals and ETA.
+    restaurant_id: str | None = None
+    lines: list[CartLine] = Field(default_factory=list)
 
 
 class Preview(Cart):
