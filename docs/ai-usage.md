@@ -60,3 +60,13 @@ The coordinating assistant implemented bounded auth request queues, integrated t
 Claude Code worked on Hinglish parsing (`cl-1224-163829`), reply templates (`cl-1224-70fd1e`), time-based ranking (`cl-1224-6a7538`), chat prompts (`cl-1224-3a6040`), dialogue regressions (`cl-1224-562058`) and browser checks (`cl-1224-60d80c`) through Switchboard.
 
 The coordinating assistant integrated the features, re-ran tests with the real application dependencies and PostgreSQL, and corrected a dish lookup that mutated the cart. Explicit approval is evaluated before normalization. A mixed-language command cannot become a purchase approval through translation. Phase 7 was separately deployed and evaluated on Railway. The Phase 8 checks use a local server.
+
+## Phase 9
+
+Twiggy's AI coding assistant planned the group contract and wrote the invite routes and migration. Claude Code jobs wrote the voice input (`cl-1224-f12cc4`), group cart rules (`cl-1224-aa7298`), weather ranking (`cl-1224-9ba2e7`), group interface (`cl-1224-3ea927`) and browser test (`cl-1224-e61685`). The group interface and group test (`cl-1224-b6230c`) jobs stopped on a network certificate error. A Claude Code session then took over, reviewed and connected the parts, and wrote the missing group tests.
+
+Review and testing found four problems. The hot-weather keywords matched none of the 3,000 dishes, so they now use catalogue names and a test checks every condition against real data. An active group link could stop a host from repairing an invalid cart. Hindi speech arrives in Devanagari, which the parser could not read. On phones, a sign-in page style hid group errors and the cart heading, which the browser test had not checked.
+
+The first live run on Phase 8 stopped at row 16 when the local network dropped, and was discarded. The recorded run is a complete repeat. Phase 9 checks use a local server.
+
+A final audit against the brief found two faults that the earlier tests and the 40-intent run had missed. "Show me dosa" could return Gulab Jamun because the query also matched restaurant names. Gemini answered only 12 of 20 probe messages because one overloaded model was tried once. Dish names now take priority, and a second Gemini model is asked when the first fails or stalls. The same size of probe then got 20 of 20 answers. Both fixes have regression tests.

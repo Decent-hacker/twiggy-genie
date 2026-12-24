@@ -8,6 +8,8 @@
 .genie h1, .genie h2, .genie h3, .genie p, .genie ul, .genie dl, .genie dd, .genie dt { margin: 0; padding: 0; max-width: none; letter-spacing: normal }
 .genie ul { list-style: none }
 .genie aside, .genie section, .genie header, .genie nav { position: static; display: block; height: auto; padding: 0; background: none; text-align: left; align-items: stretch }
+/* The sign-in page hides its aside text on phones. The cart and group panel need theirs. */
+.genie aside h2, .genie aside p { display: block }
 .genie strong { position: static; font: inherit; font-weight: 700; letter-spacing: normal }
 .genie img { width: auto; max-height: none }
 .genie form { width: auto; display: flex; gap: 8px }
@@ -70,6 +72,7 @@
 
 .g-quick { display: flex; gap: 8px; padding: 6px clamp(14px, 4vw, 48px) 0; overflow-x: auto; scrollbar-width: none }
 .genie .g-quick button { flex: none; border-radius: 20px; font-size: .85rem; font-weight: 500; background: var(--paper); padding: 6px 12px }
+.genie .g-quick button[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: #fff7e6 }
 .genie .g-form { padding: 10px clamp(14px, 4vw, 48px) 16px }
 .genie .g-form input { flex: 1; min-width: 0; padding: 12px 16px; border-radius: 24px }
 .genie .g-send { border-radius: 24px; padding: 12px 22px }

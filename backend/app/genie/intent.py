@@ -4,6 +4,8 @@ import os
 import re
 
 from app.genie.planner import Intent, configured_model, plan
+from app.services.catalogue import restaurants
+from app.services.match import NAMES
 
 NUMBERS = {
     "one": 1,
@@ -16,10 +18,17 @@ NUMBERS = {
     "ek": 1,
     "do": 2,
 }
-YES = {"yes", "yes please", "yes confirm", "haan", "हाँ"}
+YES = {"yes", "yes please", "yes confirm", "haan", "हाँ", "हां"}
 NO = {"no", "no thanks", "nope", "nahi", "नहीं", "stop", "cancel"}
 AMBIGUOUS = "Which dish or cuisine would you like?"
-FOOD = r"paneer biryani|chicken biryani|egg fried rice|prawn curry|biryani|paneer|dosa|pizza|chicken|dessert|chinese|north indian|south indian|dal|burger|pasta|idli|rice|thali|noodles|roti|kulfi"
+_GENERIC = r"paneer biryani|chicken biryani|egg fried rice|prawn curry|biryani|paneer|dosa|pizza|chicken|dessert|chinese|north indian|south indian|dal|burger|pasta|idli|rice|thali|noodles|roti|kulfi|khichdi|salad|vada|upma|paratha|brownie|chaat|manchurian|custard"
+# Full catalogue names come first so "paneer butter masala" is not cut to "paneer".
+FOOD = "|".join([*map(re.escape, sorted(NAMES, key=len, reverse=True)), _GENERIC])
+VENUE = re.compile(
+    r"\b(?:"
+    + "|".join(re.escape(r["name"].casefold()) for r in restaurants.values())
+    + r")\b"
+)
 
 
 def number(text):
@@ -27,6 +36,10 @@ def number(text):
 
 
 def control(text: str) -> Intent | None:
+    # Exact phrases only, so common edits never wait for the model.
+    text = text.replace("’", "'")
+    text = re.sub(r"^(?:(?:actually|okay|ok|please|also|and)[, ]+)+", "", text)
+    text = re.sub(r"(?:[, ]+(?:please|instead))+$", "", text)
     if m := re.fullmatch(r"(?:show|find|suggest) (d\d{4})", text):
         return Intent(action="search", query=m[1].upper())
     if text in {
@@ -37,7 +50,11 @@ def control(text: str) -> Intent | None:
         "my favourite",
     }:
         return Intent(action="usual")
-    if text in {"cart", "view cart", "show my cart", "show cart", "my cart"}:
+    if re.fullmatch(
+        r"(?:(?:what's|whats|what is|what do i have|show|show me|view|see|check) )?"
+        r"(?:in )?(?:my |the )?cart",
+        text,
+    ):
         return Intent(action="cart")
     if text in {
         "preview",
@@ -83,6 +100,12 @@ def control(text: str) -> Intent | None:
             quantity=number(m[2]),
         )
     if m := re.fullmatch(
+        r"(?:just|only) (\d+|one|two|three|four|five|six|ten)"
+        r"(?: portions?| plates?| of (?:it|them|those))?",
+        text,
+    ):
+        return Intent(action="set", quantity=number(m[1]))
+    if m := re.fullmatch(
         r"(?:remove|delete) (?:the )?(.+?)(?: from (?:my )?cart)?", text
     ):
         return Intent(action="remove", target=m[1] if m[1] != "it" else "")
@@ -121,7 +144,14 @@ async def parse(text: str, context: str) -> Intent:
         return intent
     if browse and not buy and intent.action in {"set", "swap", "remove", "add"}:
         intent.action = "search"
-    food = re.search(rf"\b({FOOD})(?:s|es)?\b", text.replace("biryanis", "biryani"))
+    # "Dosa Junction 7" names a restaurant. It is not a request for dosa.
+    venue = VENUE.search(text)
+    wanted = VENUE.sub(" ", text)
+    food = re.search(rf"\b({FOOD})(?:s|es)?\b", wanted.replace("biryanis", "biryani"))
+    query = intent.query.casefold()
+    if venue and query and query in venue[0] and query not in wanted:
+        intent.query = ""
+        intent.restaurant = intent.restaurant or venue[0]
     if not model and (
         food or re.search(r"\b(spicy|mild|jain|vegetarian|teekha|teekhi|light)\b", text)
     ):

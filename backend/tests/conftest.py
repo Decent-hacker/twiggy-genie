@@ -3,8 +3,18 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.schema import CreateSchema, DropSchema
 
+from app.api import auth
 from app.config import make_engine
 from app.database.models import Base
+
+
+@pytest.fixture(autouse=True)
+def fresh_auth_limits():
+    """The limiters live as long as the process, so a fast full run would hit them."""
+    for throttle in (auth.limit, auth.eval_limit):
+        with throttle.lock:
+            throttle.hits.clear()
+            throttle.window.clear()
 
 
 @pytest.fixture

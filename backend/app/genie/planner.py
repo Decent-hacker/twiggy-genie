@@ -6,7 +6,10 @@ orders or grants consent; callers decide what to do with the intent.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
+from collections.abc import Awaitable, Callable
 from typing import Any, Literal, get_args
 
 import httpx
@@ -14,7 +17,19 @@ from pydantic import BaseModel, Field, ValidationError
 
 _BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 _DEFAULT_MODEL = "gemini-3.1-flash-lite"
+# Google returns 503 or hangs when one model is busy. Another is often free, and
+# free-tier request limits apply to each model separately.
+_BACKUP_MODEL = "gemini-3.5-flash-lite"
 _TIMEOUT = httpx.Timeout(8.0, connect=3.0)
+_DEADLINE = 8.0  # Longest a user waits before the local parser takes over.
+_HEDGE = 2.5  # Normal answers take one to two seconds.
+_PAUSE = 0.5
+_ROUNDS = 2
+# Standard uncached text rates, USD per million (input, output) tokens.
+_RATES = {
+    "gemini-3.1-flash-lite": (0.25, 1.50),
+    "gemini-3.5-flash-lite": (0.30, 2.50),
+}
 _MAX_MESSAGE_CHARS = 1000
 _MAX_CONTEXT_CHARS = 4000
 
@@ -136,10 +151,11 @@ def usage_fields(model: str, usage: dict) -> dict:
     if (
         prompt
         and output
-        and model == "gemini-3.1-flash-lite"
+        and model in _RATES
         and not usage.get("cachedContentTokenCount")
     ):
-        cost = (prompt * 0.25 + output * 1.50) / 1_000_000
+        rate_in, rate_out = _RATES[model]
+        cost = (prompt * rate_in + output * rate_out) / 1_000_000
     return {
         "mode": "gemini",
         "model": model,
@@ -150,8 +166,82 @@ def usage_fields(model: str, usage: dict) -> dict:
 
 
 def _clean(args: dict[str, Any]) -> dict[str, Any]:
-    # Gemini may emit nulls or extra keys; keep only known, non-null fields.
-    return {k: v for k, v in args.items() if k in _INPUT_FIELDS and v is not None}
+    # Gemini may emit nulls, the word "null" or extra keys. Keep known, real values.
+    def blank(value: Any) -> bool:
+        return value is None or (
+            isinstance(value, str) and value.strip().casefold() in {"null", "none"}
+        )
+
+    fields = {
+        k: [item for item in v if not blank(item)] if isinstance(v, list) else v
+        for k, v in args.items()
+        if k in _INPUT_FIELDS and not blank(v)
+    }
+    # It may also repeat the dish as the restaurant.
+    names = [str(fields.get(k, "")).strip().casefold() for k in ("query", "restaurant")]
+    if names[0] and names[0] == names[1]:
+        del fields["restaurant"]
+    return fields
+
+
+def _read(model: str, data: dict) -> Intent:
+    for part in data["candidates"][0]["content"]["parts"]:
+        call = part.get("functionCall")
+        if call and call.get("name") == "plan_intent":
+            fields = _clean(call["args"])
+            fields.update(usage_fields(model, data.get("usageMetadata") or {}))
+            return Intent.model_validate(fields)
+    raise ValueError("No plan_intent call")
+
+
+async def _race(
+    models: list[str], ask: Callable[[str], Awaitable[Intent | str]]
+) -> Intent | None:
+    """Return the first usable answer, trying another model if one fails or stalls.
+
+    ``ask`` returns an Intent or a short failure reason that holds no user text.
+    """
+    queue = models * _ROUNDS
+    refused: set[str] = set()
+    failures: list[str] = []
+    running: dict[asyncio.Task, str] = {}
+    unbilled = True
+    try:
+        async with asyncio.timeout(_DEADLINE):
+            while True:
+                queue = [m for m in queue if m not in refused]
+                if queue:
+                    if not running and len(failures) >= len(models):
+                        await asyncio.sleep(_PAUSE)
+                    model = queue.pop(0)
+                    running[asyncio.ensure_future(ask(model))] = model
+                if not running:
+                    break
+                done, _ = await asyncio.wait(
+                    running,
+                    timeout=_HEDGE if queue else None,
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+                for task in done:
+                    model, result = running.pop(task), task.result()
+                    if isinstance(result, Intent):
+                        # Google may bill an abandoned request we have no usage for.
+                        if running or not unbilled:
+                            result.cost_usd = None
+                        return result
+                    failures.append(f"{model}={result}")
+                    unbilled = unbilled and result.startswith("http_")
+                    # A bad key, spent quota or invalid answer will not fix itself.
+                    if result.startswith("http_4") or result == "invalid":
+                        refused.add(model)
+    except TimeoutError:
+        failures.append("deadline")
+    finally:
+        for task in running:
+            task.cancel()
+        await asyncio.gather(*running, return_exceptions=True)
+    logging.getLogger(__name__).warning("Gemini unavailable: %s", ", ".join(failures))
+    return None
 
 
 async def plan(message: str, context: str) -> Intent | None:
@@ -182,36 +272,24 @@ async def plan(message: str, context: str) -> Intent | None:
         },
         "generationConfig": {"temperature": 0, "maxOutputTokens": 512},
     }
-    try:
-        async with httpx.AsyncClient(
-            timeout=_TIMEOUT, follow_redirects=False
-        ) as client:
-            resp = await client.post(
-                f"{_BASE_URL}/{model}:generateContent",
-                headers={"x-goog-api-key": api_key, "content-type": "application/json"},
-                json=body,
-            )
-        if resp.status_code != 200:
-            return None
-        data = resp.json()
-        args: Any = None
-        for part in data["candidates"][0]["content"]["parts"]:
-            call = part.get("functionCall")
-            if call and call.get("name") == "plan_intent":
-                args = call.get("args")
-                break
-        if not isinstance(args, dict):
-            return None
-        usage = data.get("usageMetadata") or {}
-        fields = _clean(args)
-        fields.update(usage_fields(model, usage))
-        return Intent.model_validate(fields)
-    except (
-        httpx.HTTPError,
-        ValidationError,
-        ValueError,
-        KeyError,
-        IndexError,
-        TypeError,
-    ):
-        return None
+    async with httpx.AsyncClient(timeout=_TIMEOUT, follow_redirects=False) as client:
+
+        async def ask(name: str) -> Intent | str:
+            try:
+                resp = await client.post(
+                    f"{_BASE_URL}/{name}:generateContent",
+                    headers={
+                        "x-goog-api-key": api_key,
+                        "content-type": "application/json",
+                    },
+                    json=body,
+                )
+                if resp.status_code != 200:
+                    return f"http_{resp.status_code}"
+                return _read(name, resp.json())
+            except httpx.HTTPError as error:
+                return type(error).__name__
+            except (ValidationError, ValueError, KeyError, IndexError, TypeError):
+                return "invalid"
+
+        return await _race(list(dict.fromkeys([model, _BACKUP_MODEL])), ask)

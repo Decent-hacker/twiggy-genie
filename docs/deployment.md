@@ -1,6 +1,6 @@
 # Railway deployment runbook
 
-Operator steps for running Twiggy Genie (API, MCP at `/mcp`, built frontend) on Railway from the repo `Dockerfile`. See the [live report](live-evaluation.md) for the run against revision `a2e2093`.
+Operator steps for running Twiggy Genie (API, MCP at `/mcp`, built frontend) on Railway from the repo `Dockerfile`. See the [live report](live-evaluation.md) for the run against revision `450442d`.
 
 ## 1. Topology and hard constraints
 
@@ -27,7 +27,7 @@ Set these on the app service. Use Railway reference variables for the database s
 | `TWIGGY_PUBLIC_ORIGIN` | `https://<exact-host>` | Exact HTTPS origin: no path, no trailing junk, no `http`. Startup rejects anything else. It enables MCP host and origin allow-listing (DNS-rebinding protection) and the public chat limits. Leave it unset only for local development. |
 | `TWIGGY_SECURE_COOKIE` | `1` | Marks the session cookie `Secure` even if the proxy hides the original scheme. |
 | `FORWARDED_ALLOW_IPS` | the proxy's address(es), not `*` | Passed to Uvicorn `--forwarded-allow-ips` (default `127.0.0.1`). It is a trust allowlist for `X-Forwarded-*`. See below. |
-| `GEMINI_API_KEY` | secret | Set as a Railway secret variable. Without it the Genie planner can't use Gemini. Optional `TWIGGY_GENIE_MODEL` overrides the model. |
+| `GEMINI_API_KEY` | secret | Set as a Railway secret variable. Without it the Genie planner can't use Gemini. Optional `TWIGGY_GENIE_MODEL` overrides the first model; `gemini-3.5-flash-lite` is the backup. A free-tier key allows 15 requests per minute per model for the whole site, so enable billing before judging. Failures are logged as `Gemini unavailable: <model>=<reason>`. |
 | `TWIGGY_CHAT_PER_IP_PER_MINUTE` | integer > 0 (default 60) | Per client IP, 60 s window. |
 | `TWIGGY_CHAT_GLOBAL_PER_MINUTE` | integer > 0 (default 120) | Across all clients. |
 | `TWIGGY_CHAT_MAX_TURNS` | optional integer > 0 | Total chat turns per process boot, so a restart resets it. Use it as a cost ceiling. |
