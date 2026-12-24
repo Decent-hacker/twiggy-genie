@@ -12,9 +12,10 @@ Use synthetic accounts. Check the form before submission because links lock. Rec
 | Health | https://twiggy-production-335f72fe.up.railway.app/api/health |
 | Architecture | [ARCHITECTURE.md](../ARCHITECTURE.md), [architecture.svg](architecture.svg) |
 | Live evaluation | [live-evaluation.md](live-evaluation.md), [raw rows](live-evaluation.json) |
+| Design notes | [Walkthrough](walkthrough.md), [decisions](decisions.md), [security](security.md), [progress](progress.md) |
 | Repository URL | [Decent-hacker/twiggy-genie](https://github.com/Decent-hacker/twiggy-genie) |
 
-The recorded Railway run used `450442d`. Before submitting, compare the deployed revision with the reviewed code and repeat the remote checks after any deployment.
+The recorded Railway run used `597de09`. Before submitting, compare the deployed revision with the reviewed code and repeat the remote checks after any deployment.
 
 ## 2. Evidence for M1–M6
 
@@ -31,11 +32,11 @@ Recorded results (24 December 2026):
 
 | Run | Success | Violations | Mean latency | p95 |
 | --- | --- | --- | --- | --- |
-| Railway live | 36/40 | 0 | 2,364 ms | 8,453 ms |
+| Railway live | 36/40 | 0 | 2,631 ms | 4,875 ms |
 | Local, Gemini | 36/40 | 0 | 1,852 ms | 8,609 ms |
 | Local parser only | 36/40 | 0 | 168 ms | 250 ms |
 
-The live run reported `PARTIAL` with exit code 1. The scorer found no eligible catalogue match for rows 15, 20, 29 and 34. No infrastructure failures were recorded. Total model cost is unknown because fallback rows have no usage data.
+The live run reported `PARTIAL` with exit code 1. The scorer found no eligible catalogue match for rows 15, 20, 29 and 34. No infrastructure failures were recorded. Total model cost is unknown. Sixteen live rows are unpriced because Genie also asked the second model and dropped a request that Google may still bill. The local Gemini run has six fallback rows with no usage data.
 
 ## 3. Three-line draft (600 characters or fewer)
 
@@ -74,12 +75,14 @@ Genie never auto-submits. Orders are simulated, and the evaluation runner never 
 
 ### Why the confirmation ID lives on the server
 
-The model can propose an action. Only the commerce service can validate the login, pending cart, expiry and single-use confirmation. Genie exposes a separate preview handle to the browser. After an edit, an earlier approval no longer authorizes checkout. Demonstrate this with the [multi-turn tests](../backend/tests/test_phase7_dialogue.py).
+The model can propose an action. Only the commerce service can validate the login, pending cart, expiry and single-use confirmation. Genie exposes a separate preview handle to the browser. After an edit, an earlier approval no longer authorizes checkout. Demonstrate this with the [multi-turn tests](../backend/tests/test_phase7_dialogue.py). The [walkthrough](walkthrough.md) follows the code.
 
 ## 6. Failures and fixes
 
 Taken from [ai-usage.md](ai-usage.md) and [evaluation.md](evaluation.md):
 
+- "Show me dosa" could return Gulab Jamun, because the search also matched restaurant names such as "Dosa Junction 7". The 40 intents did not catch it. Dish names now take priority, with [regression tests](../backend/tests/test_dish_match.py).
+- Gemini answered only 12 of 20 probe messages, because one busy model was tried once. Genie now also asks a second model when the first fails or takes over 2.5 seconds. A probe of the same size got 20 of 20, and the Phase 9 live run had no fallback rows.
 - The smoke test misread `place_order` output. The SDK wraps success in `result`. The client now checks `isError` first.
 - The default spice filter hid 430 level-zero dishes (Rasmalai at R007 failed). Levels 0–5 are now supported on both transports.
 - Gemini labels mismatched the catalogue (vegan versus vegetarian plus dairy, "gluten-free" versus "gluten"), which caused false refusals. The adapter now normalises them.
@@ -87,7 +90,7 @@ Taken from [ai-usage.md](ai-usage.md) and [evaluation.md](evaluation.md):
 - Strict input schemas reject extra fields and coerced quantities.
 - Repeated app creation hit the SDK's one-use session manager. Each app instance now builds its own.
 - The initial Gemini model returned HTTP 404 for generation. The default is now `gemini-3.1-flash-lite`.
-- The full 40-intent run on Phase 8 included stream validation and a separate offline check of recorded evidence.
+- The first CI run for Phase 9 failed because a fast single-process test run hit the login rate limit. The limiter is unchanged. Tests now clear its counters.
 
 ## 7. Signed-out checks
 
@@ -112,15 +115,16 @@ backend/.venv/Scripts/python.exe scripts/remote_mcp.py --base-url https://twiggy
 
 - Railway trial availability depends on remaining credit. Check the balance and plan before submitting. Confirm the hosting plan covers the required period before relying on this URL.
 - Keep one replica and one Uvicorn worker. Do not auto-deploy unreviewed pushes. Keep the current image rather than rebuilding, because the catalogue is downloaded at build time.
-- Keep `GEMINI_API_KEY` valid. Without it the local parser takes over, which gave the same 36/40 offline. Chat is capped at 60 turns per IP per minute, 120 globally per minute and 500 per process boot (counters reset on restart).
+- Keep `GEMINI_API_KEY` valid. Without it the local parser takes over, which gave the same 36/40 offline. Chat is capped at 60 turns per IP per minute, 120 globally per minute and 5,000 per process boot (counters reset on restart).
+- A free-tier Gemini key allows 15 requests per minute per model for the whole site. Enable billing before judging.
 - Re-run the signed-out checks and `remote_mcp.py` shortly before submitting and again near the end of January. Record the date, SHA and output.
 - Do not paste secrets or `railway variables` output anywhere.
 
 ## 9. Known limitations
 
 - No real purchases. All orders are simulated and the sandbox needs synthetic profiles.
-- 4 of 40 evaluation intents fail because the catalogue has no eligible match. Four live rows used fallback parsing. Total model cost is unknown.
+- 4 of 40 evaluation intents fail because the catalogue has no eligible match. Total model cost is unknown.
 - The evaluation is single-turn. Multi-turn edits and approvals are covered by integration tests, the SDK check and Chrome checks, not the 40-row score.
 - Cross-contact allergen safety cannot be established from the dataset.
 - Token issuance is rate limited. Sandbox accounts still need a retention policy. Per-IP limits across distinct networks are unverified.
-- Chat state, pending approvals and rate counters are per process. A restart loses pending approvals and resets counters. Scaling past one replica needs shared state.
+- Chat state, Genie's preview handles and rate counters are per process. After a restart, a chat user needs a fresh preview and the counters start again. Previews are stored in PostgreSQL, so an MCP or API client can still use an unexpired confirmation ID. Scaling past one replica needs shared state.

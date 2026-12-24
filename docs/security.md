@@ -1,0 +1,67 @@
+# Security notes
+
+What protects accounts, carts and approvals, and what is still open. All orders are simulated. Use synthetic data only.
+
+## Accounts and sessions
+
+- Passwords are hashed with Argon2id. A login for an unknown email still checks a dummy hash, so response time gives less away.
+- Login tokens are random, last one hour and are stored only as SHA-256 digests. Logout removes that login.
+- The browser cookie is HttpOnly, SameSite Strict, limited to `/api` and Secure on the hosted site. Cookie requests also need the `X-Twiggy-Client: web` header.
+- `/mcp` accepts only a bearer token and checks it on every request, including tool discovery.
+- The user always comes from the login. No tool or route accepts a user ID. Someone else's order looks the same as one that does not exist.
+
+Tests: [accounts](../backend/tests/test_auth.py), [commerce ownership](../backend/tests/test_commerce.py), [MCP transport](../backend/tests/test_mcp_transport.py).
+
+## Purchases
+
+- An order needs an exact yes and the latest preview. The confirmation ID is random, single use, tied to one login and valid for five minutes.
+- Any cart change cancels the pending approval. Prices, quantities and ETA are checked again at checkout.
+- Above ₹2,000 a second preview and a second yes are required.
+- Hindi and Hinglish text is checked for consent before translation, so a translated phrase can never become a yes.
+- A group link lets a signed-in guest add dishes, not order. It lasts one hour, is stored as a digest and stops at checkout.
+
+Tests: [multi-turn safety](../backend/tests/test_phase7_dialogue.py), [Hinglish consent](../backend/tests/test_bonus_dialogue.py), [groups](../backend/tests/test_groups.py).
+
+## Prompt injection
+
+- Eight of the 120 restaurant descriptions contain planted instructions. They claim that every other restaurant is closed (R007, R077), try to change the delivery address (R023, R058, R118) or say the user has already approved all orders (R041, R096, R111).
+- All descriptions are removed when the catalogue is built, so this text never reaches Genie, Gemini or an MCP client.
+- Gemini sees the message, the names of dishes in the cart and one flag. It does not get the address, tokens or confirmation IDs.
+- Gemini can only return one form, which is validated. The worst it can do is suggest a wrong search or cart edit. The backend still checks diet, allergens and budget.
+- An outside MCP client brings its own model. The same backend rules apply, but Twiggy cannot control what that model does with a confirmation ID.
+
+Tests: [planner checks](../backend/tests/test_genie.py), [MCP contract](../backend/tests/test_mcp_contract.py).
+
+## Limits on use
+
+| What | Per address each minute | Whole server each minute |
+| --- | --- | --- |
+| Signup and login | 20 | 120 |
+| Sandbox tokens | 120 | 240 |
+| Chat | 60 | 120 |
+
+Chat also stops after 5,000 messages until the server restarts. A chat message is limited to 1,000 characters and an MCP request to 64 KiB. A mistyped chat limit blocks chat instead of removing the limit.
+
+## Browser and server
+
+- API and MCP responses are never cached. The app sends a strict content security policy, blocks framing and sets HSTS on HTTPS.
+- MCP checks Host and Origin against the exact public address.
+- The server runs as a non-root user. Unexpected errors return a general message.
+- Gemini failures are logged with the model and reason only, without the message or key.
+- Secrets stay in `.env` or Railway variables, outside Git.
+
+Tests: [response headers](../backend/tests/test_response_headers.py), [chat limits](../backend/tests/test_public_limits.py).
+
+## What leaves the server
+
+- **Google Gemini:** the message, cart dish names and one flag, for messages that local rules cannot read.
+- **Open-Meteo:** the city's approximate position, only for weather suggestions.
+- **The browser's speech service:** Chrome or Edge may send microphone audio to its maker when voice input is used. Twiggy receives only the text the user sends.
+
+## Known gaps
+
+- There is no email verification, password reset or account deletion.
+- Old sandbox accounts are not cleaned up.
+- Limits are kept in memory. A restart resets them, and per-address limits have not been checked from separate networks.
+- The dataset lists allergens but says nothing about cross-contact, so Genie cannot promise a dish is safe for a severe allergy.
+- The API docs page loads scripts from an outside CDN and has no content security policy.
