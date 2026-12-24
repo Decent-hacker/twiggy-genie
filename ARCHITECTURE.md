@@ -55,6 +55,8 @@ The app runs a background tick at startup and every five seconds. It uses Postgr
 
 Railway terminates HTTPS. One non-root container serves the built React app, REST and Streamable HTTP MCP from the same origin. PostgreSQL holds user and order state. The catalogue is a SQLite snapshot built into the image. Migrations run before Uvicorn starts.
 
-The [runbook](docs/deployment.md) describes proxy trust, chat limits and rollback. Keep one worker until approval state and request counters can be shared. The public evaluation endpoint issues fresh test identities. Chat limits do not bound token issuance or database growth. Add issuance controls and account cleanup before sustained public use.
+The [runbook](docs/deployment.md) describes proxy trust, chat limits and rollback. Keep one worker until approval state and request counters can be shared. The public evaluation endpoint issues fresh test identities. Signup and login share a rolling 60-second window of 20 requests per IP and 120 per worker. Evaluation token issuance has its own window of 120 per IP and 240 per worker. Rejected requests return HTTP 429 with Retry-After. These limits bound the active request queues. They do not remove old accounts from PostgreSQL.
+
+The ASGI response middleware marks API and MCP responses as non-cacheable and forwards streaming body chunks unchanged. The built SPA uses same-origin scripts and styles. Swagger and ReDoc keep their own script loading behaviour. HTTPS responses set HSTS for the current host only.
 
 The [live evaluation](docs/live-evaluation.md) covers single-turn behaviour. The remote SDK and Chrome checks separately exercise approval, rejection, cancellation and session isolation.

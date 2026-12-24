@@ -1,18 +1,9 @@
 import json
 
 import pytest
-from fastapi.testclient import TestClient
 from test_auth import PROFILE, SIGNUP, auth, call
 
-from app.main import create_app
 from app.services.catalogue import dishes
-
-
-@pytest.fixture
-def client(engine, monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    with TestClient(create_app(engine), base_url="http://127.0.0.1:8000") as c:
-        yield c
 
 
 def login(c, **profile):
@@ -157,6 +148,15 @@ def test_memory_and_status_events(client):
     turn(client, t, "cancel order")
     assert client.get(path, headers=auth(t)).text == "data: CANCELLED\n\n"
     assert "Mysore" not in turn(client, t, "my usual")["reply"]
+
+
+@pytest.mark.parametrize("city", ["Delhi", "Pune"])
+def test_missing_biryani_does_not_suggest_fewer_portions(client, city):
+    token = login(client, diet="nonveg", allergens=[], city=city, budget=500)
+    result = turn(client, token, "chicken biryani for two")
+    assert "search_restaurants" in result["tools"]
+    assert "fewer" not in result["reply"] and result["reply"].count("?") == 1
+    assert "preview" not in result and call(client, token, "view_cart")["total"] == 0
 
 
 def test_safety_cases(client):

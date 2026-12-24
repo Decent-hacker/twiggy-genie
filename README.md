@@ -160,6 +160,21 @@ The [live report](docs/live-evaluation.md) and [40 raw scored rows](docs/live-ev
 
 Gemini handled 30 rows, local controls handled six and four used fallback parsing. The known subtotal was $0.0062385 for 36 rows. Provider usage for the four fallbacks was unavailable, so total cost is unknown. The runner returned `PARTIAL` and exit code 1.
 
+### Verify the recorded run offline
+
+After setup, run these checks from the repository root. Neither command makes model calls.
+
+```powershell
+backend/.venv/Scripts/python.exe scripts/check_evidence.py --origin https://twiggy-production-335f72fe.up.railway.app --data-dir data/twiggy_genie_v1
+backend/.venv/Scripts/python.exe scripts/catalogue_audit.py
+```
+
+The first command checks prompt IDs, original text, dataset hash, reported groups, order counts and recomputed metrics. A consistent report can still contain failed tasks. Add `--require-pass` to require all 40 tasks to pass. The recorded report returns exit 1 in that mode. These checks establish internal consistency. They cannot authenticate a historical server response.
+
+The second command audits the two failed prompt families using the scorer's matching rules. All 73 chicken biryani listings were outside Delhi and Pune. All 325 dishes from restaurants classified as Desserts were outside Mumbai and Hyderabad. Five successful examples from other cities provided positive controls. The dessert check uses restaurant category, so it cannot exclude desserts served by other types of restaurant.
+
+See the [submission checklist and walkthrough](docs/submission.md) for demo steps and known limitations.
+
 ## Operating limits
 
 Railway trial availability depends on remaining credit. Keep one worker and one replica until conversation state and throttling move to shared storage. Chat allows 60 turns per IP per minute, 120 globally per minute and 500 total per process boot. A restart resets counters and short-lived chat state. Sandbox account retention and per-IP enforcement across distinct networks still need verification.

@@ -13,6 +13,7 @@ from app.api.auth import router
 from app.config import make_engine
 from app.mcp.auth import BearerTransport, transport_settings
 from app.mcp.server import create_server
+from app.response_headers import ResponseHeaders
 from app.services.catalogue import dishes, restaurants
 from app.services.errors import CommerceError, Unavailable
 from app.services.simulator import simulate
@@ -82,6 +83,7 @@ def create_app(engine: Engine | None = None, frontend: Path | None = None) -> Fa
                 return JSONResponse({"detail": "HTTPS required"}, 400)
             return await call_next(request)
 
+    app.add_middleware(ResponseHeaders)
     mount_frontend(app, frontend)
     app.mount("/", BearerTransport(server.streamable_http_app(), database))
     return app
