@@ -3,24 +3,39 @@
 import os
 import re
 
+from app.genie.phrases import new_budget, number, one_more, several, wants_other
 from app.genie.planner import Intent, configured_model, plan
 from app.services.catalogue import restaurants
 from app.services.match import NAMES
 
-NUMBERS = {
-    "one": 1,
-    "two": 2,
-    "three": 3,
-    "four": 4,
-    "five": 5,
-    "six": 6,
-    "ten": 10,
-    "ek": 1,
-    "do": 2,
+# Whole messages only. "Yes, but make it two" is not listed, so it buys nothing.
+HINDI_YES = {
+    "haan",
+    "haan ji",
+    "haanji",
+    "ji haan",
+    "हाँ",
+    "हां",
+    "हाँ जी",
+    "हां जी",
+    "जी हाँ",
+    "जी हां",
 }
-YES = {"yes", "yes please", "yes confirm", "haan", "हाँ", "हां"}
+YES = HINDI_YES | {
+    "yes",
+    "yep",
+    "yup",
+    "yes please",
+    "yes confirm",
+    "yes place the order",
+    "yes place my order",
+}
 NO = {"no", "no thanks", "nope", "nahi", "नहीं", "stop", "cancel"}
 AMBIGUOUS = "Which dish or cuisine would you like?"
+WHICH_ALLERGEN = "Which listed allergen should I exclude?"
+WHICH_BUDGET = (
+    "What should your new budget be? For example, say “raise my budget to ₹600”."
+)
 _GENERIC = r"paneer biryani|chicken biryani|egg fried rice|prawn curry|biryani|paneer|dosa|pizza|chicken|dessert|chinese|north indian|south indian|dal|burger|pasta|idli|rice|thali|noodles|roti|kulfi|khichdi|salad|vada|upma|paratha|brownie|chaat|manchurian|custard"
 # Full catalogue names come first so "paneer butter masala" is not cut to "paneer".
 FOOD = "|".join([*map(re.escape, sorted(NAMES, key=len, reverse=True)), _GENERIC])
@@ -31,15 +46,30 @@ VENUE = re.compile(
 )
 
 
-def number(text):
-    return int(text) if text.isdigit() else NUMBERS.get(text)
-
-
 def control(text: str) -> Intent | None:
     # Exact phrases only, so common edits never wait for the model.
     text = text.replace("’", "'")
     text = re.sub(r"^(?:(?:actually|okay|ok|please|also|and)[, ]+)+", "", text)
     text = re.sub(r"(?:[, ]+(?:please|instead))+$", "", text)
+    budget = new_budget(text)
+    if budget is not None:
+        return Intent(
+            action="clarify",
+            question="" if budget else WHICH_BUDGET,
+            new_budget=budget or None,
+        )
+    if more := one_more(text):
+        return Intent(action="set", quantity=more[0], target=more[1], more=True)
+    if wants_other(text):
+        return Intent(action="clarify", question=AMBIGUOUS)
+    if items := several(text):
+        venue = VENUE.search(text)
+        # An unknown restaurant still needs the usual question about its name.
+        if venue or " from " not in text:
+            place = venue[0] if venue else ""
+            intent = Intent(action="add", items=items, restaurant=place)
+            constrain(intent, text)
+            return intent
     if m := re.fullmatch(r"(?:show|find|suggest) (d\d{4})", text):
         return Intent(action="search", query=m[1].upper())
     if text in {
@@ -119,6 +149,22 @@ def control(text: str) -> Intent | None:
     return None
 
 
+def constrain(intent: Intent, text: str) -> None:
+    """Read the price, time and spice limits stated in the message."""
+    if m := re.search(
+        r"(?:under|below|within|budget(?: of)?|less than|max(?:imum)?|up to|₹)\s*(?:rs\.?|₹)?\s*(\d+(?:,\d+)*)(?!\d|\s*min)",
+        text,
+    ):
+        intent.max_price = int(m[1].replace(",", ""))
+    if m := re.search(r"(\d+)\s*(?:min|minute)", text):
+        intent.max_eta_minutes = int(m[1])
+    if re.search(r"\b(mild|not spicy|no spice|less spicy|kam teekha)\b", text):
+        intent.min_spice = 0
+        intent.max_spice = 2
+    elif re.search(r"\b(spicy|teekha|teekhi)\b", text):
+        intent.min_spice = 4
+
+
 async def parse(text: str, context: str) -> Intent:
     direct = control(text)
     if direct:
@@ -192,18 +238,18 @@ async def parse(text: str, context: str) -> Intent:
             r"\b(?:order|add|get me|for) (\d+|one|two|three|four|five|six|ten)\b", text
         ):
             intent.quantity = number(m[1])
-    if m := re.search(
-        r"(?:under|below|within|budget(?: of)?|less than|max(?:imum)?|up to|₹)\s*(?:rs\.?|₹)?\s*(\d+(?:,\d+)*)(?!\d|\s*min)",
-        text,
+    constrain(intent, text)
+    # "One more for my brother" names no dish, so it means the one in the cart.
+    if (
+        intent.action == "add"
+        and re.search(r"\b(?:more|another|extra)\b", text)
+        and not (food or intent.query or intent.restaurant)
+        and intent.min_spice is None
+        and intent.max_spice is None
+        and intent.max_price is None
     ):
-        intent.max_price = int(m[1].replace(",", ""))
-    if m := re.search(r"(\d+)\s*(?:min|minute)", text):
-        intent.max_eta_minutes = int(m[1])
-    if re.search(r"\b(mild|not spicy|no spice|less spicy|kam teekha)\b", text):
-        intent.min_spice = 0
-        intent.max_spice = 2
-    elif re.search(r"\b(spicy|teekha|teekhi)\b", text):
-        intent.min_spice = 4
+        intent.action, intent.more = "set", True
+        intent.quantity = intent.quantity or 1
     if not model and re.search(r"\b(allergic|allergy|without|avoid|no|free)\b", text):
         from app.genie.limits import ALLERGENS
 
@@ -211,5 +257,5 @@ async def parse(text: str, context: str) -> Intent:
             re.search(rf"\b(?:{pattern})\b", text) for pattern in ALLERGENS.values()
         ):
             intent.action = "clarify"
-            intent.question = "Which listed allergen should I exclude?"
+            intent.question = WHICH_ALLERGEN
     return intent
