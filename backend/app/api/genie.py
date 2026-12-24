@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.api.auth import COOKIE, credential, identity
+from app.api.public_limits import guard_chat
 from app.database.models import Purchase
 from app.genie.agent import Agent, Conversation
 from app.genie.limits import Limits
@@ -184,6 +185,7 @@ async def chat(turn: Turn, request: Request):
     app = request.app
     key = credential(request)
     await run_in_threadpool(authorize, app.state.engine, key)
+    guard_chat(request)
     token = bearer(request)
     conversations: dict[str, Conversation] = app.state.conversations
     now = monotonic()
