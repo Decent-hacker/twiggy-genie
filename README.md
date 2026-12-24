@@ -40,7 +40,7 @@ Set `GEMINI_API_KEY` on the backend before starting it. The optional `TWIGGY_GEN
 3. Review the latest preview and answer “yes”. Above ₹2,000, review and approve the second preview separately. All orders are simulated.
 4. Watch the order card change, or ask “track order”. Use “cancel my order” before preparation. “My usual” suggests the most frequently ordered eligible dish if it is still available.
 
-API clients can POST `/api/genie` with the bearer token below and JSON `{"message":"show me biryani"}`. Read newline-delimited JSON events. A `preview` event includes a cart and an opaque `preview_id`. After approval send `{"message":"yes","preview_id":"<latest handle>"}` in a separate request. A stale handle requires a new preview. The SSE endpoint is `GET /api/genie/orders/{order_id}/events`.
+API clients can POST `/api/genie` with the bearer token below and JSON `{"message":"show me dosa"}`. Read newline-delimited JSON events. A `preview` event includes a cart and an opaque `preview_id`. After approval send `{"message":"yes","preview_id":"<latest handle>"}` in a separate request. A stale handle requires a new preview. The SSE endpoint is `GET /api/genie/orders/{order_id}/events`.
 
 ## Phase 8 bonus features
 
@@ -58,9 +58,9 @@ $env:BASE_URL = 'http://127.0.0.1:8000'
 node scripts/bonus_smoke.cjs
 ```
 
-## Phase 9 bonus features in this checkout
+## Phase 9 bonus features
 
-The hosted site runs Phase 8. Run `./scripts/start-db.ps1` to apply the new migration, then use the local web app to try these additions.
+These are live on Railway. To try them on an older local setup, run `./scripts/start-db.ps1` first to apply the new migration.
 
 - **Voice.** Choose EN or हिं beside the message box and press the microphone. What you say becomes an editable draft. Nothing is sent until you press Send, including a spoken “yes”. Common Hindi-script phrases such as “₹300 के अंदर कुछ तीखा दिखाओ, मूंगफली नहीं” work without the model. **Read replies aloud** is off by default and uses the browser's own voice. Speech input needs a browser with the Web Speech API, such as Chrome or Edge, which may send audio to its speech service.
 - **Group orders.** Add a dish, choose **Start group order** and share the link with a signed-in friend in the same city. They add dishes from the same restaurant to your cart. Both people's diet and allergens and your budget apply. Each addition cancels a pending approval. Only the host can preview or place the order. The link lasts one hour and ends on checkout, revocation, a profile change, an emptied cart or a change of restaurant.
@@ -92,7 +92,7 @@ $auth = Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 
 
 Set the client's Authorization header to `Bearer ` followed by the value of `$auth.token`. Tokens expire after one hour. Use the same origin for the token and the MCP session.
 
-The Railway service runs revision `450442d`. The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu`. Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](docs/deployment.md) for repeatable checks.
+The Railway service runs revision `597de09`. On this revision the Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu` on an earlier one. Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](docs/deployment.md) for repeatable checks.
 
 ## Test the MCP contract locally
 
@@ -190,9 +190,13 @@ See [results by prompt](docs/evaluation-results.md), [scoring and limitations](d
 
 ### Railway results on 24 December 2026
 
-The [live report](docs/live-evaluation.md) and [40 raw scored rows](docs/live-evaluation.json) record **36/40 successes**, **0 observed violations**, 1.95 tools per intent, 2,364 ms mean latency and 8,453 ms p95. The same four catalogue misses left empty carts. All 40 order histories remained empty. No infrastructure failures occurred.
+The [live report](docs/live-evaluation.md) and [40 raw scored rows](docs/live-evaluation.json) come from the Phase 9 deployment, revision `597de09`. They record **36/40 successes**, **0 observed violations**, 1.95 tools per intent, 2,631 ms mean latency and 4,875 ms p95. The same four catalogue misses left empty carts. All 40 order histories remained empty. No infrastructure failures occurred.
 
-Gemini handled 30 rows, local controls handled six and four used fallback parsing. The known subtotal was $0.006259 for 36 rows. Provider usage for the four fallbacks was unavailable, so total cost is unknown. The runner returned `PARTIAL` and exit code 1.
+Gemini handled 34 rows and local controls handled six. No row needed the fallback parser. The known subtotal was $0.003850 for 24 rows. The other 16 are unpriced because Genie also asked the second model and dropped a request that Google may still bill, so total cost is unknown. The runner returned `PARTIAL` and exit code 1.
+
+The raw file names commit `211ee58`, the pull request commit the runner was started from. Its files are identical to `597de09`.
+
+The previous run, on Phase 8 (`450442d`) before the second model was added, used the fallback parser on four rows, with 2,364 ms mean latency and 8,453 ms p95. Each is a single run, so the latency difference is an observation and not a controlled comparison.
 
 ### Verify the recorded run offline
 
@@ -207,8 +211,8 @@ The first command checks prompt IDs, original text, dataset hash, reported group
 
 The second command audits the two failed prompt families using the scorer's matching rules. All 73 chicken biryani listings were outside Delhi and Pune. All 325 dishes from restaurants classified as Desserts were outside Mumbai and Hyderabad. Five successful examples from other cities provided positive controls. The dessert check uses restaurant category, so it cannot exclude desserts served by other types of restaurant.
 
-See the [submission checklist and walkthrough](docs/submission.md) for demo steps and known limitations.
+See the [submission checklist](docs/submission.md) for demo steps and known limitations. The [code walkthrough](docs/walkthrough.md), [design decisions](docs/decisions.md), [security notes](docs/security.md) and [progress](docs/progress.md) cover how it was built.
 
 ## Operating limits
 
-Railway trial availability depends on remaining credit. Keep one worker and one replica until conversation state and throttling move to shared storage. Chat allows 60 turns per IP per minute, 120 globally per minute and 500 total per process boot. A restart resets counters and short-lived chat state. Sandbox account retention and per-IP enforcement across distinct networks still need verification.
+Railway trial availability depends on remaining credit. Keep one worker and one replica until conversation state and throttling move to shared storage. Chat allows 60 turns per IP per minute, 120 globally per minute and 5,000 total per process boot. A restart resets counters and short-lived chat state. Sandbox account retention and per-IP enforcement across distinct networks still need verification.

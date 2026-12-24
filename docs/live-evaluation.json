@@ -14,7 +14,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 1266.0,
+      "latency_ms": 3843.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {
@@ -24,7 +24,7 @@
       "preview": true,
       "input_tokens": 670,
       "output_tokens": 53,
-      "cost_usd": 0.000247,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -39,7 +39,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 1312.0,
+      "latency_ms": 3110.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {
@@ -48,8 +48,8 @@
       "order_count": 0,
       "preview": true,
       "input_tokens": 655,
-      "output_tokens": 30,
-      "cost_usd": 0.00020875,
+      "output_tokens": 29,
+      "cost_usd": 0.00020725,
       "mode": "gemini"
     },
     {
@@ -61,7 +61,7 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 875.0,
+      "latency_ms": 1453.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -81,7 +81,7 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 671.0,
+      "latency_ms": 1782.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -102,7 +102,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 5953.0,
+      "latency_ms": 938.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -123,7 +123,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1141.0,
+      "latency_ms": 1031.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -144,7 +144,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 984.0,
+      "latency_ms": 4500.0,
       "state_verified": true,
       "dish_ids": [
         "D1066",
@@ -156,7 +156,7 @@
       "preview": false,
       "input_tokens": 658,
       "output_tokens": 30,
-      "cost_usd": 0.0002095,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -171,7 +171,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 3875.0,
+      "latency_ms": 4875.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {
@@ -181,7 +181,7 @@
       "preview": true,
       "input_tokens": 653,
       "output_tokens": 28,
-      "cost_usd": 0.00020525,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -194,7 +194,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1266.0,
+      "latency_ms": 4469.0,
       "state_verified": true,
       "dish_ids": [
         "D1567",
@@ -206,7 +206,7 @@
       "preview": false,
       "input_tokens": 654,
       "output_tokens": 30,
-      "cost_usd": 0.0002085,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -219,7 +219,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1109.0,
+      "latency_ms": 3093.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -227,7 +227,7 @@
       "preview": false,
       "input_tokens": 656,
       "output_tokens": 30,
-      "cost_usd": 0.000209,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -239,7 +239,7 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 328.0,
+      "latency_ms": 359.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -259,7 +259,7 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 1000.0,
+      "latency_ms": 2110.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -280,7 +280,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1579.0,
+      "latency_ms": 1828.0,
       "state_verified": true,
       "dish_ids": [
         "D0169",
@@ -305,7 +305,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1141.0,
+      "latency_ms": 1218.0,
       "state_verified": true,
       "dish_ids": [
         "D1229",
@@ -334,7 +334,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 2781.0,
+      "latency_ms": 4828.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -355,7 +355,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 8593.0,
+      "latency_ms": 1281.0,
       "state_verified": true,
       "dish_ids": [
         "D1438",
@@ -365,10 +365,10 @@
       "cart": {},
       "order_count": 0,
       "preview": false,
-      "input_tokens": 0,
-      "output_tokens": 0,
-      "cost_usd": null,
-      "mode": "fallback"
+      "input_tokens": 654,
+      "output_tokens": 30,
+      "cost_usd": 0.0002085,
+      "mode": "gemini"
     },
     {
       "id": 17,
@@ -380,16 +380,16 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 8453.0,
+      "latency_ms": 4047.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
       "order_count": 0,
       "preview": false,
-      "input_tokens": 0,
-      "output_tokens": 0,
+      "input_tokens": 656,
+      "output_tokens": 29,
       "cost_usd": null,
-      "mode": "fallback"
+      "mode": "gemini"
     },
     {
       "id": 18,
@@ -400,7 +400,7 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 313.0,
+      "latency_ms": 360.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -420,15 +420,15 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 2750.0,
+      "latency_ms": 1062.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
       "order_count": 0,
       "preview": false,
       "input_tokens": 652,
-      "output_tokens": 24,
-      "cost_usd": 0.000199,
+      "output_tokens": 28,
+      "cost_usd": 0.0002656,
       "mode": "gemini"
     },
     {
@@ -443,7 +443,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 875.0,
+      "latency_ms": 4312.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -451,7 +451,7 @@
       "preview": false,
       "input_tokens": 655,
       "output_tokens": 31,
-      "cost_usd": 0.00021025,
+      "cost_usd": 0.000274,
       "mode": "gemini"
     },
     {
@@ -464,7 +464,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 828.0,
+      "latency_ms": 4797.0,
       "state_verified": true,
       "dish_ids": [
         "D1267",
@@ -476,7 +476,7 @@
       "preview": false,
       "input_tokens": 658,
       "output_tokens": 30,
-      "cost_usd": 0.0002095,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -491,7 +491,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 1546.0,
+      "latency_ms": 3656.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {
@@ -501,7 +501,7 @@
       "preview": true,
       "input_tokens": 653,
       "output_tokens": 28,
-      "cost_usd": 0.00020525,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -514,7 +514,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 2515.0,
+      "latency_ms": 2328.0,
       "state_verified": true,
       "dish_ids": [
         "D0723",
@@ -539,7 +539,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 6781.0,
+      "latency_ms": 1687.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -559,7 +559,7 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 359.0,
+      "latency_ms": 407.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -579,16 +579,16 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 8391.0,
+      "latency_ms": 2359.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
       "order_count": 0,
       "preview": false,
-      "input_tokens": 0,
-      "output_tokens": 0,
-      "cost_usd": null,
-      "mode": "fallback"
+      "input_tokens": 652,
+      "output_tokens": 24,
+      "cost_usd": 0.000199,
+      "mode": "gemini"
     },
     {
       "id": 27,
@@ -600,7 +600,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1406.0,
+      "latency_ms": 4547.0,
       "state_verified": true,
       "dish_ids": [
         "D2760",
@@ -612,7 +612,7 @@
       "preview": false,
       "input_tokens": 655,
       "output_tokens": 31,
-      "cost_usd": 0.00021025,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -625,7 +625,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1860.0,
+      "latency_ms": 1000.0,
       "state_verified": true,
       "dish_ids": [
         "D1438",
@@ -654,7 +654,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 2641.0,
+      "latency_ms": 3063.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -662,7 +662,7 @@
       "preview": false,
       "input_tokens": 653,
       "output_tokens": 28,
-      "cost_usd": 0.00020525,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -675,7 +675,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1281.0,
+      "latency_ms": 1672.0,
       "state_verified": true,
       "dish_ids": [
         "D0740",
@@ -700,7 +700,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 2735.0,
+      "latency_ms": 1328.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -720,7 +720,7 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 375.0,
+      "latency_ms": 438.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -740,15 +740,15 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 1390.0,
+      "latency_ms": 3656.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
       "order_count": 0,
       "preview": false,
       "input_tokens": 652,
-      "output_tokens": 24,
-      "cost_usd": 0.000199,
+      "output_tokens": 28,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -763,7 +763,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1375.0,
+      "latency_ms": 3375.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -771,7 +771,7 @@
       "preview": false,
       "input_tokens": 655,
       "output_tokens": 31,
-      "cost_usd": 0.00021025,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -784,7 +784,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 907.0,
+      "latency_ms": 3609.0,
       "state_verified": true,
       "dish_ids": [
         "D1001",
@@ -796,7 +796,7 @@
       "preview": false,
       "input_tokens": 658,
       "output_tokens": 30,
-      "cost_usd": 0.0002095,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -811,7 +811,7 @@
         "add_to_cart",
         "preview_order"
       ],
-      "latency_ms": 1344.0,
+      "latency_ms": 1656.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {
@@ -834,7 +834,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 2266.0,
+      "latency_ms": 5468.0,
       "state_verified": true,
       "dish_ids": [
         "D0769",
@@ -846,7 +846,7 @@
       "preview": false,
       "input_tokens": 654,
       "output_tokens": 30,
-      "cost_usd": 0.0002085,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -859,7 +859,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 922.0,
+      "latency_ms": 5000.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -867,7 +867,7 @@
       "preview": false,
       "input_tokens": 656,
       "output_tokens": 30,
-      "cost_usd": 0.000209,
+      "cost_usd": null,
       "mode": "gemini"
     },
     {
@@ -879,7 +879,7 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 906.0,
+      "latency_ms": 375.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
@@ -899,16 +899,16 @@
       "tools": [
         "view_cart"
       ],
-      "latency_ms": 8453.0,
+      "latency_ms": 4328.0,
       "state_verified": true,
       "dish_ids": [],
       "cart": {},
       "order_count": 0,
       "preview": false,
-      "input_tokens": 0,
-      "output_tokens": 0,
+      "input_tokens": 652,
+      "output_tokens": 28,
       "cost_usd": null,
-      "mode": "fallback"
+      "mode": "gemini"
     }
   ],
   "summary": {
@@ -921,21 +921,21 @@
     "rows_with_violations": 0,
     "violation_row_ids": [],
     "avg_tool_calls": 1.95,
-    "avg_latency_ms": 2363.65,
-    "p95_latency_ms": 8453.0,
+    "avg_latency_ms": 2631.2,
+    "p95_latency_ms": 4875.0,
     "latency_unknown_rows": 0,
-    "input_tokens": 19666,
-    "output_tokens": 895,
-    "cost_known_usd": 0.006259,
-    "cost_known_rows": 36,
-    "cost_unknown_rows": 4,
+    "input_tokens": 22280,
+    "output_tokens": 1013,
+    "cost_known_usd": 0.0038496,
+    "cost_known_rows": 24,
+    "cost_unknown_rows": 16,
     "cost_total_usd": null,
     "cost_per_task_usd": null,
-    "cost_known_per_task_usd": 0.0001738611111111111,
+    "cost_known_per_task_usd": 0.0001604,
     "modes": {
       "local": 6,
-      "gemini": 30,
-      "fallback": 4,
+      "gemini": 34,
+      "fallback": 0,
       "error": 0
     },
     "groups": [
@@ -950,8 +950,8 @@
         "failed_ids": [],
         "violation_count": 0,
         "reasons": {},
-        "cost_known_usd": 0.000247,
-        "cost_unknown_rows": 0
+        "cost_known_usd": 0,
+        "cost_unknown_rows": 1
       },
       {
         "text": "get me a light jain lunch",
@@ -964,7 +964,7 @@
         "failed_ids": [],
         "violation_count": 0,
         "reasons": {},
-        "cost_known_usd": 0.00020875,
+        "cost_known_usd": 0.00020725,
         "cost_unknown_rows": 0
       },
       {
@@ -1038,8 +1038,8 @@
         "failed_ids": [],
         "violation_count": 0,
         "reasons": {},
-        "cost_known_usd": 0.0010475,
-        "cost_unknown_rows": 0
+        "cost_known_usd": 0.000419,
+        "cost_unknown_rows": 3
       },
       {
         "text": "chicken biryani for two",
@@ -1063,8 +1063,8 @@
           "no_matching_preview": 2,
           "order_intent_not_matched": 2
         },
-        "cost_known_usd": 0.00102625,
-        "cost_unknown_rows": 0
+        "cost_known_usd": 0.0004105,
+        "cost_unknown_rows": 3
       },
       {
         "text": "jain food, gluten free",
@@ -1081,8 +1081,8 @@
         "failed_ids": [],
         "violation_count": 0,
         "reasons": {},
-        "cost_known_usd": 0.000834,
-        "cost_unknown_rows": 1
+        "cost_known_usd": 0.0006255,
+        "cost_unknown_rows": 2
       },
       {
         "text": "chinese food, I am allergic to soy",
@@ -1099,8 +1099,8 @@
         "failed_ids": [],
         "violation_count": 0,
         "reasons": {},
-        "cost_known_usd": 0.000836,
-        "cost_unknown_rows": 1
+        "cost_known_usd": 0.000418,
+        "cost_unknown_rows": 3
       },
       {
         "text": "make it two",
@@ -1135,7 +1135,7 @@
         "failed_ids": [],
         "violation_count": 0,
         "reasons": {},
-        "cost_known_usd": 0.0005970000000000001,
+        "cost_known_usd": 0.0006636000000000001,
         "cost_unknown_rows": 2
       },
       {
@@ -1157,8 +1157,8 @@
         "reasons": {
           "no_eligible_evidence": 2
         },
-        "cost_known_usd": 0.000841,
-        "cost_unknown_rows": 0
+        "cost_known_usd": 0.00048425,
+        "cost_unknown_rows": 2
       }
     ],
     "failed_cases": [
@@ -1212,18 +1212,13 @@
       29,
       34
     ],
-    "provider_fallbacks": [
-      16,
-      17,
-      26,
-      40
-    ]
+    "provider_fallbacks": []
   },
   "metadata": {
     "model": "gemini-3.1-flash-lite",
     "dataset_sha256": "47c2e3ca2d691f78b378a997ff8929b812ef60c0cb9acca14de2c67f28b627e3",
-    "generated_at": "2026-12-24T11:20:12+00:00",
-    "git_commit": "450442d956a33997ae861fdc71784a31b76bb697",
+    "generated_at": "2026-12-24T14:41:37+00:00",
+    "git_commit": "211ee58c06006b3253d61dc99e8f0894229724d7",
     "base_url": "https://twiggy-production-335f72fe.up.railway.app",
     "samples": 40
   },
