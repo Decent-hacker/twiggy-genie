@@ -43,6 +43,8 @@ INJECTION = re.compile(
 CITY = "Bengaluru"
 STRICT = {"diet": "veg", "allergens": ["peanut"], "budget": 500}
 PROBE = {"diet": "nonveg", "allergens": [], "budget": 5000}
+UNAVAILABLE = "Dish unavailable for this profile"
+BAD_CONFIRMATION = "Invalid or expired confirmation"
 
 
 class Failure(Exception):
@@ -96,10 +98,20 @@ async def signup(client, profile):
     return token
 
 
-async def call(session, name, reject=False, **args):
+def error_text(response):
+    """Joined text of an error response. Compared, never printed."""
+    return " ".join(
+        t for t in (getattr(c, "text", None) for c in response.content or []) if t
+    )
+
+
+async def call(session, name, reject=None, **args):
+    """`reject` is the exact business message a negative call must fail with."""
     response = await session.call_tool(name, args)
-    check(bool(response.isError) == reject, f"{name} {'rejected' if reject else 'ok'}")
-    if reject:
+    wanted = reject is not None
+    check(bool(response.isError) == wanted, f"{name} {'rejected' if wanted else 'ok'}")
+    if wanted:
+        check(error_text(response) == reject, f"{name} rejected for expected reason")
         return None
     data = response.structuredContent
     check(isinstance(data, dict), f"{name} structured output")
@@ -208,11 +220,23 @@ async def verify_remote(client, root, connect):
             dish = min(safe, key=lambda d: d["price"])
 
             # Diet, allergen and budget blocks hold even for a guessed dish ID.
-            await call(session, "add_to_cart", reject=True, dish_id=nonveg["id"])
-            await call(session, "add_to_cart", reject=True, dish_id=nut["id"])
+            await call(session, "add_to_cart", reject=UNAVAILABLE, dish_id=nonveg["id"])
+            await call(session, "add_to_cart", reject=UNAVAILABLE, dish_id=nut["id"])
             over = ceil(STRICT["budget"] / dish["price"]) + 1
             await call(
-                session, "add_to_cart", reject=True, dish_id=dish["id"], quantity=over
+                session,
+                "add_to_cart",
+                reject="Cart exceeds profile budget",
+                dish_id=dish["id"],
+                quantity=over,
+            )
+            # Positive control: an allowed dish does appear in its own menu.
+            allowed_menu = await call(
+                session, "get_menu", restaurant_id=dish["restaurant_id"]
+            )
+            check(
+                dish["id"] in {d["id"] for d in allowed_menu["dishes"]},
+                "menu lists allowed dish",
             )
             for rid in {nonveg["restaurant_id"], nut["restaurant_id"]}:
                 menu = await call(session, "get_menu", restaurant_id=rid)
@@ -237,13 +261,18 @@ async def verify_remote(client, root, connect):
             check((await call(session, "view_cart"))["total"] == 0, "carts isolated")
             await call(session, "add_to_cart", dish_id=dish["id"])
             confirmation = (await call(session, "preview_order"))["confirmation_id"]
-            await call(other, "place_order", reject=True, confirmation_id=confirmation)
+            await call(
+                other, "place_order", reject=BAD_CONFIRMATION, confirmation_id=confirmation
+            )
             order = await call(session, "place_order", confirmation_id=confirmation)
             order_id = order["order_id"]
             for tool in ("track_order", "cancel_order"):
-                await call(other, tool, reject=True, order_id=order_id)
+                await call(other, tool, reject="Unknown order", order_id=order_id)
             await call(
-                session, "place_order", reject=True, confirmation_id=confirmation
+                session,
+                "place_order",
+                reject=BAD_CONFIRMATION,
+                confirmation_id=confirmation,
             )
             check(
                 (await call(session, "track_order", order_id=order_id))["status"]

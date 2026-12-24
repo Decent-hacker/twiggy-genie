@@ -16,7 +16,7 @@ Phase 1 includes browser signup, login and a food profile editor. PostgreSQL sto
 
 Phase 2 adds an authenticated commerce API and an order simulator. REST and MCP use the same cart and checkout rules. Try the commerce endpoints in the [local API docs](http://127.0.0.1:8000/docs) or use the commands below.
 
-Phase 3 adds strict input and structured output schemas, bearer authentication for discovery and calls, and an HTTPS configuration for remote MCP clients. The public submission URL is still pending.
+Phase 3 adds strict input and structured output schemas, bearer authentication for discovery and calls, and an HTTPS configuration for remote MCP clients.
 
 Phase 4 adds Genie chat, multi-turn cart edits, approval checks, a live cart, tool activity, past-order suggestions and order updates. The [agent tests](backend/tests/test_genie.py) exercise the complete chat-to-MCP path with a local database.
 
@@ -48,7 +48,21 @@ Choose **Create an account** with a unique test email and a 10–128 character t
 
 API clients can POST `/api/auth/signup` with `email`, `password` and a nested `profile` containing the fields below plus a nonblank `address`. POST `/api/auth/login` with email and password. Use the returned bearer token for GET or PUT `/api/profile`, POST `/api/auth/logout` or MCP. PUT replaces the full profile. Browser requests use `X-Twiggy-Client: web` with an HttpOnly cookie scoped to `/api`. The MCP endpoint only accepts bearer tokens.
 
-## Test the MCP contract
+## Railway sandbox
+
+Open [Genie](https://twiggy-production-335f72fe.up.railway.app/) or connect a Streamable HTTP client to `https://twiggy-production-335f72fe.up.railway.app/mcp`. The sandbox simulates orders. Use synthetic profiles only.
+
+```powershell
+$base = 'https://twiggy-production-335f72fe.up.railway.app'
+$profile = '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+$auth = Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType application/json -Body $profile
+```
+
+Set the client's Authorization header to `Bearer ` followed by the value of `$auth.token`. Tokens expire after one hour. Use the same origin for the token and the MCP session.
+
+The Railway service runs revision `1c084f3`. The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu`. Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](docs/deployment.md) for repeatable checks.
+
+## Test the MCP contract locally
 
 ```powershell
 $profile = '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
@@ -65,7 +79,7 @@ Confirmation IDs last 300 seconds and work once on the issuing login. A new prev
 
 ### Remote MCP setup
 
-Build with `docker build -t twiggy-api:phase3 .`. Supply `DATABASE_URL` at runtime and run `alembic upgrade head` against that database before serving. Set `TWIGGY_PUBLIC_ORIGIN` to the exact HTTPS origin, e.g. `https://twiggy.example.org`. The MCP URL ends in `/mcp`. Keep the origin variable unset for local development.
+Build with `docker build -t twiggy-api:phase6 .`. Supply `DATABASE_URL` at runtime and let the container run `alembic upgrade head` before serving. Set `TWIGGY_PUBLIC_ORIGIN` to the exact HTTPS origin, e.g. `https://twiggy.example.org`. The MCP URL ends in `/mcp`. Keep the origin variable unset for local development.
 
 Terminate TLS at Uvicorn or a trusted proxy that preserves Host and forwards the original scheme. Restrict forwarded headers to that proxy. Configure Inspector with the public URL and a token from the same server. The smoke test creates sandbox accounts, places a simulated order and cancels it.
 
@@ -140,6 +154,12 @@ Both runs missed the same four tasks. No open restaurant in Delhi or Pune listed
 
 See [results by prompt](docs/evaluation-results.md), [scoring and limitations](docs/evaluation.md), [architecture](ARCHITECTURE.md) and [AI usage](docs/ai-usage.md).
 
-## Remaining before submission
+### Railway results on 24 December 2026
 
-Deployment, public Inspector and browser verification, and a repeat evaluation on the deployed URL remain open. The Compose service runs the database only. Use one backend worker for chat until the short-lived conversation state moves to shared storage. Before exposing the app publicly, verify HTTPS and secure cookies, add shared rate limits and set retention for expired identities.
+The [live report](docs/live-evaluation.md) and [40 raw scored rows](docs/live-evaluation.json) record **36/40 successes**, **0 observed violations**, 1.95 tools per intent, 2,860 ms mean latency and 8,750 ms p95. The same four catalogue misses left empty carts. All 40 order histories remained empty. No infrastructure failures occurred.
+
+Gemini handled 30 rows, local controls handled six and four used fallback parsing. The known subtotal was $0.0062385 for 36 rows. Provider usage for the four fallbacks was unavailable, so total cost is unknown. The runner returned `PARTIAL` and exit code 1.
+
+## Operating limits
+
+Railway trial availability depends on remaining credit. Keep one worker and one replica until conversation state and throttling move to shared storage. Chat allows 60 turns per IP per minute, 120 globally per minute and 500 total per process boot. A restart resets counters and short-lived chat state. Sandbox account retention and per-IP enforcement across distinct networks still need verification.

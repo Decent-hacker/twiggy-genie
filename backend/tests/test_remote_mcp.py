@@ -136,8 +136,13 @@ class Session:
     async def list_tools(self):
         return SimpleNamespace(tools=[tool(n) for n in remote_mcp.REQUIRED])
 
-    def reply(self, data=None, error=False):
-        return SimpleNamespace(isError=error, structuredContent=data)
+    def reply(self, data=None, error=None):
+        if error and self.remote.faults.get("wrong_reason"):
+            error = "Tool unavailable. Check current state before retrying."
+        content = [SimpleNamespace(text=error)] if error else []
+        return SimpleNamespace(
+            isError=bool(error), structuredContent=data, content=content
+        )
 
     def menus(self, profile):
         out = {}
@@ -155,6 +160,8 @@ class Session:
             return self.reply({"result": self.menus(profile)})
         if name == "get_menu":
             menus = {m["restaurant_id"]: m for m in self.menus(profile)}
+            if remote.faults.get("empty_menus"):
+                menus = {}
             empty = {"restaurant_id": args["restaurant_id"], "dishes": []}
             return self.reply(menus.get(args["restaurant_id"], empty))
         if name == "view_cart":
@@ -168,12 +175,10 @@ class Session:
         if name == "add_to_cart":
             dish = DISHES.get(args["dish_id"])
             quantity = args.get("quantity", 1)
-            if (
-                not dish
-                or not remote.allowed(profile, dish)
-                or dish["price"] * quantity > profile["budget"]
-            ):
-                return self.reply(error=True)
+            if not dish or not remote.allowed(profile, dish):
+                return self.reply(error="Dish unavailable for this profile")
+            if dish["price"] * quantity > profile["budget"]:
+                return self.reply(error="Cart exceeds profile budget")
             account["cart"][dish["id"]] = quantity
             return self.reply({"total": 0})
         if name == "preview_order":
@@ -181,7 +186,7 @@ class Session:
             return self.reply({"confirmation_id": account["preview"]})
         if name == "place_order":
             if account["preview"] != args["confirmation_id"]:
-                return self.reply(error=True)
+                return self.reply(error="Invalid or expired confirmation")
             account["preview"] = None
             order_id = f"o-{self.token}"
             remote.orders[order_id] = [self.token, "PLACED"]
@@ -190,7 +195,7 @@ class Session:
         if not owner or (
             owner[0] != self.token and not remote.faults.get("leaky_orders")
         ):
-            return self.reply(error=True)
+            return self.reply(error="Unknown order")
         if name == "cancel_order":
             owner[1] = "CANCELLED"
         return self.reply({"order_id": args["order_id"], "status": owner[1]})
@@ -222,6 +227,8 @@ def test_verification_passes(capsys):
         ({"any_origin": True}, "foreign Origin"),
         ({"leaky_orders": True}, "rejected"),
         ({"logout_keeps_token": True}, "logout revokes"),
+        ({"wrong_reason": True}, "rejected for expected reason"),
+        ({"empty_menus": True}, "menu lists allowed dish"),
     ],
 )
 def test_each_fault_is_detected(fault, expected):
@@ -234,6 +241,34 @@ def test_cleanup_logs_out_leftover_accounts():
     with pytest.raises(remote_mcp.Failure):
         run(remote)
     assert remote.accounts == {}
+
+
+def test_failure_never_prints_response_text(capsys):
+    with pytest.raises(remote_mcp.Failure) as caught:
+        run(Remote(wrong_reason=True))
+    out = capsys.readouterr()
+    assert "Tool unavailable" not in out.out + out.err + str(caught.value)
+
+
+def test_call_checks_exact_reason_and_success():
+    async def go(reply, reject):
+        class S:
+            async def call_tool(self, name, args):
+                return reply
+
+        return await remote_mcp.call(S(), "add_to_cart", reject=reject)
+
+    err = SimpleNamespace(isError=True, structuredContent=None)
+    err.content = [SimpleNamespace(text="Unknown order")]
+    assert asyncio.run(go(err, "Unknown order")) is None
+    with pytest.raises(remote_mcp.Failure, match="expected reason"):
+        asyncio.run(go(err, "Invalid or expired confirmation"))
+    err.content = []  # error with no text must not pass
+    with pytest.raises(remote_mcp.Failure, match="expected reason"):
+        asyncio.run(go(err, "Unknown order"))
+    ok = SimpleNamespace(isError=False, structuredContent={}, content=[])
+    with pytest.raises(remote_mcp.Failure, match="rejected"):
+        asyncio.run(go(ok, "Unknown order"))
 
 
 def test_schema_rejects_open_input():

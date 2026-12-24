@@ -74,6 +74,15 @@ def test_full_score_clean(tmp_path, patched):
     assert "FULL" in (tmp_path / "live_eval.md").read_text("utf-8")
 
 
+def test_false_success_and_missing_mode_invalidate_run(tmp_path, patched):
+    patched["rows"] = make_rows({8: {"failures": ["no_matching_preview"]}})
+    patched["summary_patch"] = {"modes": {}}
+    code, result = go(tmp_path)
+    assert code == 1 and result["verdict"] == "INVALID"
+    assert "inconsistent outcome for row 8" in result["problems"]
+    assert "summary mismatch mode gemini" in result["problems"]
+
+
 def test_fallback_is_not_full_score(tmp_path, patched):
     patched["rows"] = make_rows({3: {"mode": "fallback", "cost_usd": None}})
     code, result = go(tmp_path)

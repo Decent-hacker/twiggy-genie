@@ -87,6 +87,10 @@ def recheck(rows, summary, expected_ids):
         problems.append("row ids differ from dataset ids")
     if any(r.get("state_verified") is not True for r in rows):
         problems.append("unverified state in some rows")
+    for row in rows:
+        expected = not row.get("failures") and not row.get("violations")
+        if row.get("success") is not expected:
+            problems.append(f"inconsistent outcome for row {row.get('id')}")
     passed = sum(1 for r in rows if r.get("success") is True)
     lat = [
         r["latency_ms"]
@@ -143,8 +147,9 @@ def recheck(rows, summary, expected_ids):
     modes = {}
     for r in rows:
         modes[r.get("mode")] = modes.get(r.get("mode"), 0) + 1
-    for mode, count in (summary.get("modes") or {}).items():
-        if modes.get(mode, 0) != count:
+    reported = summary.get("modes") or {}
+    for mode in modes.keys() | reported.keys():
+        if modes.get(mode, 0) != reported.get(mode, 0):
             problems.append(f"summary mismatch mode {mode}")
     return problems
 

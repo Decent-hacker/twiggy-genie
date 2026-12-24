@@ -99,6 +99,12 @@ async function main() {
       await page.getByText(/Bengaluru/).first().waitFor();
     });
 
+    await step('check session cookie', async () => {
+      const session = (await context.cookies(base + '/api/cart')).find(c => c.name === 'twiggy_session');
+      if (!session?.httpOnly || session.path !== '/api' || session.sameSite !== 'Strict' ||
+          (base.startsWith('https:') && !session.secure)) throw new Error('cookie policy');
+    });
+
     await step('add D0001', async () => {
       await say(page, 'add D0001');
       await page.locator('.g-lines li', { hasText: 'D0001' }).waitFor();
@@ -132,6 +138,10 @@ async function main() {
 
     await step('status placed', async () => {
       await page.locator('.g-order .g-status', { hasText: /^Placed$/i }).first().waitFor();
+    });
+
+    await step('live update to accepted', async () => {
+      await page.locator('.g-order .g-status', { hasText: /^Accepted$/i }).first().waitFor();
     });
 
     await step('cancel via chat', async () => {
