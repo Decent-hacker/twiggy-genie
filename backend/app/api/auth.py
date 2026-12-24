@@ -226,5 +226,6 @@ def update_profile(
             setattr(user, name, value)
         basket = db.get_one(Basket, user.id)
         basket.items = {}
+        basket.limits = {}
         basket.preview = basket.expires_at = basket.preview_owner = None
     return user.profile()

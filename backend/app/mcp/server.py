@@ -54,9 +54,11 @@ def add_to_cart(
     dish_id: Annotated[str, Field(pattern=r"^D[0-9]{4}$")],
     quantity: Annotated[int, Field(strict=True, ge=0)] = 1,
     replace: StrictBool = False,
+    swap_out: Annotated[str, Field(pattern=r"^D[0-9]{4}$")] | None = None,
+    expected: dict[str, Annotated[int, Field(strict=True, gt=0)]] | None = None,
 ) -> Cart:
-    """Increment quantity. Use replace for absolute quantity, including zero to remove."""
-    return current.get().add(dish_id, quantity, replace)
+    """Increment, replace with an absolute quantity (zero removes), or atomically swap_out an old dish. Supply expected cart quantities to guard edits."""
+    return current.get().add(dish_id, quantity, replace, swap_out, expected)
 
 
 def view_cart() -> Cart:

@@ -52,6 +52,7 @@ class Basket(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     items: Mapped[dict[str, int]] = mapped_column(JSONB, default=dict)
+    limits: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     preview_owner: Mapped[str | None]
     preview: Mapped[dict | None] = mapped_column(JSONB)
     expires_at: Mapped[float | None]

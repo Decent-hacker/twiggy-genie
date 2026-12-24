@@ -2,11 +2,11 @@
 
 Twiggy Genie is a food-ordering project for people who want to find a meal, adjust their cart and confirm an order through chat.
 
-## Proposed architecture
+## Architecture
 
-The Genie web app and external AI assistants will use the same authenticated MCP server at `/mcp`. The commerce backend will enforce dietary restrictions, allergens and budget limits across both paths.
+The Genie web app and external AI assistants use the same authenticated MCP server at `/mcp`. The commerce backend enforces dietary restrictions, allergens and budget limits across both paths.
 
-Before checkout, `preview_order` will show the cart and issue a short-lived confirmation ID. Changing the cart will invalidate that preview.
+Before checkout, `preview_order` shows the cart and issues a short-lived confirmation ID. Changing the cart invalidates that preview.
 
 [![Proposed architecture showing Genie and external clients sharing one MCP server, commerce services and PostgreSQL](docs/architecture.svg)](docs/architecture.svg)
 
@@ -14,9 +14,11 @@ Before checkout, `preview_order` will show the cart and issue a short-lived conf
 
 Phase 1 includes browser signup, login and a food profile editor. PostgreSQL stores users, login sessions, carts and simulated orders. Eight authenticated MCP tools use the seeded local catalogue. There are no real purchases.
 
-Phase 2 adds an authenticated commerce API and an order simulator. REST and MCP use the same cart and checkout rules. The browser currently shows account management. Try the commerce endpoints in the [local API docs](http://127.0.0.1:8000/docs) or use the commands below.
+Phase 2 adds an authenticated commerce API and an order simulator. REST and MCP use the same cart and checkout rules. Try the commerce endpoints in the [local API docs](http://127.0.0.1:8000/docs) or use the commands below.
 
 Phase 3 adds strict input and structured output schemas, bearer authentication for discovery and calls, and an HTTPS configuration for remote MCP clients. The public submission URL is still pending.
+
+Phase 4 adds Genie chat, multi-turn cart edits, approval checks, a live cart, tool activity, past-order suggestions and order updates. The [agent tests](backend/tests/test_genie.py) exercise the complete chat-to-MCP path with a local database.
 
 ## Start on Windows
 
@@ -28,6 +30,17 @@ uv run --directory backend --locked uvicorn app.main:app --host 127.0.0.1 --port
 ```
 
 Run `npm.cmd --prefix frontend run dev` in a second terminal. Open [Twiggy](http://127.0.0.1:5173/) or [API docs](http://127.0.0.1:8000/docs). Use `docker compose stop db` to stop PostgreSQL and `./scripts/start-db.ps1` to restart it. The volume retains accounts. Restart the API after reseeding.
+
+## Try Genie
+
+Set `GEMINI_API_KEY` on the backend before starting it. The optional `TWIGGY_GENIE_MODEL` defaults to `gemini-3.1-flash-lite`. Free-form requests send the message, cart dish names and a clarification flag to Gemini. Use synthetic test data. With no key or on model failure, a limited local parser handles common requests and asks for clarification on unfamiliar input.
+
+1. Create a Bengaluru vegetarian account with a ₹1,500 budget. Try “Order something spicy under ₹300 within 30 minutes, no peanuts”. Check the cart, ETA and tool activity.
+2. Say “no” to leave the cart unpurchased. Use “reset preferences” to clear the extra chat limits while keeping your saved profile. Try “make it two” or “swap it for something less spicy”.
+3. Review the latest preview and answer “yes”. Above ₹2,000, review and approve the second preview separately. All orders are simulated.
+4. Watch the order card change, or ask “track order”. Use “cancel my order” before preparation. “My usual” suggests the most frequently ordered eligible dish if it is still available.
+
+API clients can POST `/api/genie` with the bearer token below and JSON `{"message":"show me biryani"}`. Read newline-delimited JSON events. A `preview` event includes a cart and an opaque `preview_id`. After approval send `{"message":"yes","preview_id":"<latest handle>"}` in a separate request. A stale handle requires a new preview. The SSE endpoint is `GET /api/genie/orders/{order_id}/events`.
 
 ## Accounts and test logins
 
@@ -110,4 +123,4 @@ The verification script runs Ruff, mypy, pytest and the frontend type check and 
 
 ## Remaining before submission
 
-Deployment, public Inspector verification, Genie chat with explicit consent and live cart, and end-to-end agent evals remain open. The Compose service runs the database only. Before exposing the app publicly, verify HTTPS and secure cookies, add shared rate limits across workers and set retention for expired identities.
+Deployment, public Inspector and browser verification, and formal end-to-end agent evals remain open. The Compose service runs the database only. Use one backend worker for chat until the short-lived conversation state moves to shared storage. Before exposing the app publicly, verify HTTPS and secure cookies, add shared rate limits and set retention for expired identities.
