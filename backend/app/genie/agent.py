@@ -8,14 +8,18 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from time import monotonic
 
+from app.genie import weather
 from app.genie.daypart import meal_now, rank_for_meal
+from app.genie.devanagari import romanize
 from app.genie.hinglish import normalize
 from app.genie.intent import AMBIGUOUS, NO, YES, parse
 from app.genie.limits import Limits
 from app.genie.planner import Intent
 from app.genie.replies import in_hinglish
+from app.genie.weather_rank import COOL, HOT, RAIN, rank_for_weather
 from app.mcp.contracts import Cart, Profile
 from app.services.errors import CommerceError
+from app.services.match import relevance
 
 
 @dataclass
@@ -35,6 +39,15 @@ def describe(cart: dict) -> str:
         if lines
         else "Your cart is empty."
     )
+
+
+def forecast(city: str, condition: str, temperature: float) -> str:
+    note = {
+        RAIN: "raining. Warm snacks and comfort food first",
+        HOT: "hot. Lighter and cooler dishes first",
+        COOL: "cool. Warm, rich dishes first",
+    }.get(condition, "mild. Top-rated dishes first")
+    return f"{city} is {temperature:.0f}°C and {note} (Open-Meteo)\n"
 
 
 def target(cart: dict, name: str) -> dict:
@@ -109,7 +122,7 @@ class Agent:
             state.options = []
             self.emit(type="order", order=order)
             reply = f"Order placed for ₹{order['total']}. Ask me to track your order."
-            return in_hinglish(reply) if text in {"haan", "हाँ"} else reply
+            return in_hinglish(reply) if text in {"haan", "हाँ", "हां"} else reply
         if text in NO:
             state.waiting = False
             if not pending and state.order_id:
@@ -118,7 +131,7 @@ class Agent:
                 return "No changes made to your existing order."
             return "No order placed. Your cart is unchanged."
         # Only the original message above can grant consent.
-        normalized = normalize(text)
+        normalized = normalize(romanize(text))
         if normalized != text and normalized in YES | {
             "cancel order",
             "cancel my order",
@@ -126,10 +139,10 @@ class Agent:
             "reset preferences",
         }:
             return "Which action did you mean? Your cart is unchanged."
-        reply = await self.respond(normalized)
+        reply = await self.respond(normalized, weather.mentioned(romanize(text)))
         return in_hinglish(reply) if normalized != text else reply
 
-    async def respond(self, text: str) -> str:
+    async def respond(self, text: str, outdoors: bool = False) -> str:
         state = self.state
         cart = await self.call("view_cart")
         self.emit(type="cart", cart=cart)
@@ -145,7 +158,7 @@ class Agent:
         meal = (
             meal_now() if text in {"suggest for now", "what should i eat now"} else None
         )
-        if meal:
+        if meal or text in {"suggest for the weather", "suggest for this weather"}:
             intent = Intent(action="search")
         elif choice and state.options:
             index = {"first": 1, "second": 2, "third": 3}.get(choice[1]) or int(
@@ -162,6 +175,11 @@ class Agent:
                 }
             )
             intent = await parse(text, context)
+            if outdoors and intent.action in {"add", "search", "clarify"}:
+                intent.query = weather.food_only(intent.query)
+                # An unverified allergy still needs an answer before any search.
+                if not intent.query and not intent.question.startswith("Which listed"):
+                    intent.action = "search"
         if intent.mode != "local":
             self.emit(
                 type="usage",
@@ -215,7 +233,7 @@ class Agent:
             ):
                 return "Which dish should I replace?"
             if action == "set" and not re.search(
-                r"\b(set|make|change|increase|decrease|portion|quantity|karo|kar)\w*",
+                r"\b(set|make|change|increase|decrease|portion|quantity|just|only|karo|kar)\w*",
                 text,
             ):
                 return "How many portions should I set?"
@@ -255,7 +273,15 @@ class Agent:
         ):
             intent.action = "add"
         state.waiting = False
-        return await self.select(intent, cart, profile, limits, text, meal)
+        climate = None
+        if outdoors and intent.action == "search":
+            climate = await weather.current(profile.city)
+        reply = await self.select(intent, cart, profile, limits, text, meal, climate)
+        if outdoors and not climate and state.options and intent.action == "search":
+            return (
+                f"I couldn’t check the weather, so these are top-rated picks.\n{reply}"
+            )
+        return reply
 
     async def select(
         self,
@@ -265,6 +291,7 @@ class Agent:
         limits: Limits,
         text: str,
         meal: str | None = None,
+        climate: tuple[str, float] | None = None,
     ) -> str:
         swap = target(cart, i.target) if i.action == "swap" else None
         quantity = (
@@ -333,19 +360,13 @@ class Agent:
             maximum = min(maximum, previous["spice_level"] - 1)
             minimum = 0
         candidates = []
+        rank = relevance("" if key else query)
         smaller_order_fits = False
         for menu in menus:
             for d in menu["dishes"]:
                 if key and d["id"] != key or swap and d["id"] == swap["dish_id"]:
                     continue
-                if (
-                    not key
-                    and query
-                    and not any(
-                        query in field.lower()
-                        for field in (d["name"], menu["name"], menu["cuisine"])
-                    )
-                ):
+                if rank(d["name"], menu["name"], menu["cuisine"]) is None:
                     continue
                 if (
                     not minimum <= d["spice_level"] <= maximum
@@ -359,10 +380,17 @@ class Agent:
                     continue
                 candidates.append((d, menu["name"]))
         candidates.sort(
-            key=lambda pair: (-pair[0]["rating"], pair[0]["price"], pair[0]["id"])
+            key=lambda pair: (
+                rank(pair[0]["name"], pair[1], "") != 0,  # exact dish first
+                -pair[0]["rating"],
+                pair[0]["price"],
+                pair[0]["id"],
+            )
         )
         if meal:
             candidates = rank_for_meal(candidates, meal)
+        if climate:
+            candidates = rank_for_weather(candidates, climate[0])
         self.state.options = [d["id"] for d, _ in candidates[:3]]
         if not candidates:
             if smaller_order_fits:
@@ -378,6 +406,7 @@ class Agent:
             )
             return (
                 (f"Your {meal} picks (IST)\n" if meal else "")
+                + (forecast(profile.city, *climate) if climate else "")
                 + "\n".join(
                     f"{n}. {d['name']} from {r} · ₹{d['price']} · {d['eta_minutes']} min · spice {d['spice_level']}/5"
                     for n, (d, r) in enumerate(candidates[:3], 1)

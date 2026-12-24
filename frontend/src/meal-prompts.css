@@ -12,6 +12,8 @@
 .genie .mp-main-title { font-family: Georgia, 'Times New Roman', serif; font-size: 1.15rem; font-weight: 700; line-height: 1.2 }
 .genie .mp-main-sub { font-size: .82rem; font-weight: 500; opacity: .92; overflow-wrap: anywhere }
 
+.genie .mp-weather { width: 100%; border-radius: 22px; background: var(--paper) }
+.genie .mp-weather:hover:not(:disabled) { background: #f4ead2 }
 .genie .mp-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
 .genie .mp-chip {
   display: grid; gap: 4px; align-content: start; justify-items: start; text-align: left;
