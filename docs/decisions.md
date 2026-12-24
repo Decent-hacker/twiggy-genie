@@ -1,0 +1,25 @@
+# Design decisions
+
+The main choices, why they were made and what each one costs. [ARCHITECTURE.md](../ARCHITECTURE.md) describes how the parts work.
+
+| Decision | Why | Cost |
+| --- | --- | --- |
+| REST and MCP share one commerce service | Diet, allergen, budget and checkout rules exist once, so neither path can skip them. | Every rule change affects both paths. |
+| Genie uses the same MCP server as outside clients | Our own app depends on the tools that outside clients call, so a broken tool shows up quickly. | Each turn opens an MCP session. It runs in the same process, so it adds no network trip. |
+| The model proposes and code decides | Gemini returns one validated form. It cannot call a tool, place an order or give consent. | A new kind of request needs new code as well as a new prompt. |
+| The confirmation ID stays on the server | A wrong model answer cannot buy anything. See the [walkthrough](walkthrough.md#why-the-confirmation-id-lives-in-code). | A restart loses pending approvals. The user asks for a fresh preview. |
+| Consent is a short list of exact words | "Yes, but remove the rice" must not place an order. | Some natural approvals, such as "go ahead", are not accepted. |
+| Local rules run before Gemini | "Make it two" and "what's in my cart" are instant, free and work during an outage. | Two readers of language to keep in step. |
+| A second Gemini model is asked after 2.5 seconds or a failure | One busy model answered only 12 of 20 probe messages. | Some messages use two requests, and their cost is unknown. |
+| Dish names win over restaurant names | "Dosa" must not return desserts from "Dosa Junction 7". | A request for "biryani" in a city without one finds nothing, even if a restaurant is named after it. |
+| Restaurant descriptions are dropped at import | Eight of the 120 contain instructions aimed at an AI assistant. | Genie cannot describe a restaurant's style. |
+| One lock per user for each request | Two tabs or a guest cannot change a cart in the middle of checkout. | One user's requests run one after another. |
+| Order status comes from elapsed time | It survives a restart and cannot move backwards. | The stages are simulated and unrelated to the ETA. |
+| Group guests can only add dishes | Only the host's approval can spend the host's budget. | Guests cannot fix their own mistakes. The host does it. |
+| One server process | Chat state, approvals and rate counters can stay in memory. | Adding a second one needs shared storage first. |
+
+## Left out on purpose
+
+- Real payments. This is a sandbox, and all orders are simulated.
+- Fees and taxes. The dataset has none, so the total is the sum of the dishes.
+- A vegan promise. The data has no vegan label, so Genie says it cannot guarantee one.

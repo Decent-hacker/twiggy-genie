@@ -14,7 +14,7 @@ The stateless Streamable HTTP transport checks one bearer header on every reques
 
 The browser posts one message at a time. FastAPI authenticates the browser cookie or bearer token and creates an official Python MCP client with an in-process HTTP transport. The client sends its bearer header to the same mounted `/mcp` route used externally. There is no model access to credentials, checkout IDs, addresses from the profile or raw restaurant descriptions.
 
-The planner handles explicit commands locally and sends other requests to Gemini's `plan_intent` function. The model can propose a search or an edit. Only application code can submit checkout. Genie asks one question for a missing or non-unique edit target. It resolves suggestions against the current menu and sends expected cart quantities on writes. An optional `swap_out` on `add_to_cart` removes and adds within a single database transaction.
+The planner handles explicit commands locally and sends other requests to Gemini's `plan_intent` function. If the first model fails or takes over 2.5 seconds, a second model is asked too and the first valid answer is used. After eight seconds, or if both fail, a local parser reads the message. The model can propose a search or an edit. Only application code can submit checkout. Genie asks one question for a missing or non-unique edit target. It resolves suggestions against the current menu and sends expected cart quantities on writes. An optional `swap_out` on `add_to_cart` removes and adds within a single database transaction.
 
 The cart stores additional diet, allergen, total and ETA limits. Each new restriction narrows the allowed set. Profile edits, successful orders and the exact command “reset preferences” clear chat limits. A reset leaves saved profile restrictions in force. Reducing a cap below an existing cart blocks checkout until the conflict is resolved.
 
@@ -44,6 +44,8 @@ Simulation time is independent of the delivery estimate. At 0, 30, 60, 90 and 12
 The app runs a background tick at startup and every five seconds. It uses PostgreSQL row locks with SKIP LOCKED to avoid competing with cancellations and other workers. Tracking and order history calculate the same elapsed-time state under a lock, so a slow tick or restart cannot extend the cancellation window. Progress never moves backwards. The database stores the current snapshot. The authenticated SSE endpoint calls track_order every three seconds and pushes status changes to the chat. The stream closes on cancellation or delivery.
 
 ## Primary references and decisions
+
+[Design decisions](docs/decisions.md) records the main choices and what each one costs. [Security notes](docs/security.md) lists the protections and known gaps.
 
 - [Python SDK](https://github.com/modelcontextprotocol/python-sdk/tree/v1.x) informs typed FastMCP tools and the integration test. Keep the tested major version locked.
 - [DoorDash CLI](https://github.com/doordash-oss/doordash-cli) separates building, previewing and checking out. Test each transition independently of model text.
