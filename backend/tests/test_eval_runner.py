@@ -27,9 +27,10 @@ def data_dir(tmp_path):
 
 
 class Server:
-    def __init__(self, fail_on=None, usage=True):
+    def __init__(self, fail_on=None, usage=True, stream=None):
         self.calls, self.tokens, self.logouts = [], [], []
         self.fail_on, self.usage, self.bodies = fail_on, usage, []
+        self.stream = stream
 
     def handler(self, request):
         path = request.url.path
@@ -61,6 +62,8 @@ class Server:
                     }
                 )
             body = "\n".join(json.dumps(x) for x in lines) + "\n"
+            if self.stream is not None:
+                body = self.stream
             return httpx.Response(200, content=body.encode())
         if path == "/api/cart":
             return httpx.Response(200, json={"quantities": {}, "total": 0})
@@ -143,6 +146,35 @@ def test_timeout_counts_and_logs_out(data_dir, fake_modules):
     assert server.logouts[0] == "Bearer t0"
     assert [s[0] for s in fake_modules] == [1, 2]
     assert rows[0]["state_verified"]
+
+
+def test_local_stream_without_usage_succeeds(data_dir, fake_modules):
+    row = run(Server(usage=False), data_dir)["rows"][0]
+    assert row["success"] and row["mode"] == "local"
+    assert row["cost_usd"] == 0.0
+
+
+@pytest.mark.parametrize(
+    ("stream", "failure"),
+    [
+        ("", "error:empty_stream"),
+        ('{"type": "text", "text": "  "}\n', "error:empty_stream"),
+        ('{"type": "text"}\n{"type": "tool", "name": "x"}\n', "error:empty_stream"),
+        ('{"type": "text", "text": "hi"}\nnot json\n', "error:malformed_stream"),
+        ('{"type": "text", "text": "hi"}\n[1]\n', "error:malformed_stream"),
+    ],
+)
+def test_bad_streams_are_error_failures(data_dir, fake_modules, stream, failure):
+    row = run(Server(stream=stream), data_dir)["rows"][0]
+    assert not row["success"] and row["failures"] == [failure]
+    assert row["mode"] == "error" and row["cost_usd"] is None
+
+
+def test_agent_error_event_fails_row(data_dir, fake_modules):
+    stream = '{"type": "error", "text": "x"}\n'
+    row = run(Server(stream=stream), data_dir)["rows"][0]
+    assert row["failures"] == ["error:agent"]
+    assert row["mode"] == "error" and row["cost_usd"] is None
 
 
 def test_usage_defaults():

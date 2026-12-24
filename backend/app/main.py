@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -15,9 +16,10 @@ from app.mcp.server import create_server
 from app.services.catalogue import dishes, restaurants
 from app.services.errors import CommerceError, Unavailable
 from app.services.simulator import simulate
+from app.web import mount_frontend
 
 
-def create_app(engine: Engine | None = None) -> FastAPI:
+def create_app(engine: Engine | None = None, frontend: Path | None = None) -> FastAPI:
     settings = transport_settings()
     server = create_server(settings)
     database = engine or make_engine()
@@ -80,6 +82,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 return JSONResponse({"detail": "HTTPS required"}, 400)
             return await call_next(request)
 
+    mount_frontend(app, frontend)
     app.mount("/", BearerTransport(server.streamable_http_app(), database))
     return app
 

@@ -29,3 +29,22 @@ Twiggy's AI coding assistant added the shared commerce service, REST endpoints, 
 ## Phase 4
 
 Claude Code implemented the React chat and cart in Switchboard job `cl-1224-f8ad08` and the Gemini intent planner in `cl-1224-ed299e`. Twiggy's AI coding assistant integrated both, implemented the MCP client, conversation flow, cart limits, approvals, order memory and status stream, and added integration tests. The initial model returned HTTP 404 for generation despite a successful metadata request. A synthetic function call succeeded on `gemini-3.1-flash-lite`. Chrome checks covered desktop and mobile checkout and a live status change.
+
+## Phase 6
+
+Claude Code worked through Switchboard on isolated tasks.
+
+| Job | Contribution |
+| --- | --- |
+| `cl-1224-2ebb81` | Docker image, SPA serving and startup |
+| `cl-1224-c95f48` | Remote MCP verifier |
+| `cl-1224-644660` | HTTPS evaluation runner and reporting |
+| `cl-1224-7108f4` | Public chat rate limits |
+| `cl-1224-fdeab4` | Browser smoke test |
+| `cl-1224-6a9b86` | Deployment runbook |
+| `cl-1224-e874b6` | Proxy and cookie integration tests |
+| `cl-1224-c92e3a` | Review of evaluation failure handling |
+| `cl-1224-8d3d1b` | Verify specific MCP rejection reasons and allowed menu entries |
+| `cl-1224-830ae9` | Reject empty or malformed chat streams |
+
+The coordinating assistant integrated the changes, corrected the signup flow, tightened report redaction and consistency checks, configured Railway and ran verification. The live report predates the stricter stream checks. The revised runner rechecked the stored summary and repeated intents 4 and 1 against the deployed application.

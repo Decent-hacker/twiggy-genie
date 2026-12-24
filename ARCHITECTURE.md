@@ -41,7 +41,7 @@ The cart stores the preview and a SHA-256 digest of its random confirmation ID f
 
 Simulation time is independent of the delivery estimate. At 0, 30, 60, 90 and 120 seconds the stages are PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED. Cancellation is allowed before 60 seconds. CANCELLED and DELIVERED are terminal.
 
-The app runs a background tick at startup and every five seconds. It uses PostgreSQL row locks with SKIP LOCKED to avoid competing with cancellations and other workers. Tracking and order history calculate the same elapsed-time state under a lock, so a slow tick or restart cannot extend the cancellation window. Progress never moves backwards. The database stores the current snapshot. Pushed chat notifications remain future work.
+The app runs a background tick at startup and every five seconds. It uses PostgreSQL row locks with SKIP LOCKED to avoid competing with cancellations and other workers. Tracking and order history calculate the same elapsed-time state under a lock, so a slow tick or restart cannot extend the cancellation window. Progress never moves backwards. The database stores the current snapshot. The authenticated SSE endpoint calls track_order every three seconds and pushes status changes to the chat. The stream closes on cancellation or delivery.
 
 ## Primary references and decisions
 
@@ -51,9 +51,10 @@ The app runs a background tick at startup and every five seconds. It uses Postgr
 - [Swiggy manifest](https://github.com/Swiggy/swiggy-mcp-server-manifest) and [builder docs](https://mcp.swiggy.com/builders/docs/) inform the remote transport, bill review and cross-client cart conflict tests. Twiggy must retain the specified bearer-token entry point and cancellation tool.
 - [Switchboard](https://github.com/boss6825/switchboard) coordinates development reviews and isolated implementation jobs. See the [AI usage log](docs/ai-usage.md).
 
-## Build sequence
+## Deployment and verification
 
-1. **M2** Local REST and MCP share search, cart, ownership and simulation. Validate their public deployment before submission.
-2. **M3/M5** Require HTTPS, explicit allowed hosts and origins, scoped test identities and bounded token issuance. Validate the deployed URL in Inspector. Verify that follow-up calls enforce conversational limits stored on the cart. Keep the profile cap until an explicit change, and never relax dietary restrictions.
-3. **M4/G1/G2/G3** Repeat the local chat, consent, memory and live tracking checks on the deployed site. Test reconnects and cross-worker behavior before scaling.
-4. **M6** Run the [evaluation plan](docs/evaluation.md). Prioritize Hinglish and voice after the safety suite passes. Keep group permissions separate from checkout authority.
+Railway terminates HTTPS. One non-root container serves the built React app, REST and Streamable HTTP MCP from the same origin. PostgreSQL holds user and order state. The catalogue is a SQLite snapshot built into the image. Migrations run before Uvicorn starts.
+
+The [runbook](docs/deployment.md) describes proxy trust, chat limits and rollback. Keep one worker until approval state and request counters can be shared. The public evaluation endpoint issues fresh test identities. Chat limits do not bound token issuance or database growth. Add issuance controls and account cleanup before sustained public use.
+
+The [live evaluation](docs/live-evaluation.md) covers single-turn behaviour. The remote SDK and Chrome checks separately exercise approval, rejection, cancellation and session isolation.

@@ -131,7 +131,9 @@ async def run_row(client, sample, dishes, restaurants, score):
                         continue
                     event = parse_line(line)
                     if not event or not isinstance(event.get("type"), str):
-                        failures.append("invalid stream event")
+                        errored = True
+                        if "error:malformed_stream" not in failures:
+                            failures.append("error:malformed_stream")
                         continue
                     events.append(event)
         finally:
@@ -159,6 +161,12 @@ async def run_row(client, sample, dishes, restaurants, score):
     if any(e.get("type") == "error" for e in events):
         errored = True
         failures.append("error:agent")
+    elif started and not errored and not any(
+        e.get("type") == "text" and isinstance(e.get("text"), str) and e["text"].strip()
+        for e in events
+    ):
+        errored = True
+        failures.append("error:empty_stream")
     if started:
         try:
             more_failures, more_violations = score(
