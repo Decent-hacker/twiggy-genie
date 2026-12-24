@@ -87,6 +87,11 @@ class Preview(Cart):
     needs_second_confirmation: bool
 
 
+OrderStatus = Literal[
+    "PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"
+]
+
+
 class Order(Cart):
     order_id: str
-    status: str
+    status: OrderStatus

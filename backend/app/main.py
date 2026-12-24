@@ -1,18 +1,16 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
-from sqlalchemy.orm import Session
-from starlette.concurrency import run_in_threadpool
 
 from app.api import cart, orders
 from app.api import restaurants as restaurant_api
-from app.api.auth import credential, identity, router
+from app.api.auth import router
 from app.config import make_engine
-from app.database.tools import access
+from app.mcp.auth import BearerTransport, transport_settings
 from app.mcp.server import create_server
 from app.services.catalogue import dishes, restaurants
 from app.services.errors import CommerceError, Unavailable
@@ -20,7 +18,8 @@ from app.services.simulator import simulate
 
 
 def create_app(engine: Engine | None = None) -> FastAPI:
-    server = create_server()
+    settings = transport_settings()
+    server = create_server(settings)
     database = engine or make_engine()
 
     @asynccontextmanager
@@ -71,30 +70,15 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             "cities": sorted({r["city"] for r in restaurants.values()}),
         }
 
-    def check(key):
-        with Session(database) as db:
-            identity(db, key)
+    if settings:
 
-    @app.middleware("http")
-    async def authenticate(request: Request, call_next):
-        if request.url.path.rstrip("/") != "/mcp":
+        @app.middleware("http")
+        async def require_https(request: Request, call_next):
+            if request.scope["scheme"] != "https":
+                return JSONResponse({"detail": "HTTPS required"}, 400)
             return await call_next(request)
-        try:
-            key = credential(request, browser=False)
-            await run_in_threadpool(check, key)
-        except HTTPException:
-            return JSONResponse(
-                {"detail": "Bearer token required"},
-                401,
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        marker = access.set((database, key))
-        try:
-            return await call_next(request)
-        finally:
-            access.reset(marker)
 
-    app.mount("/", server.streamable_http_app())
+    app.mount("/", BearerTransport(server.streamable_http_app(), database))
     return app
 
 

@@ -1,4 +1,8 @@
+import argparse
 import asyncio
+import ssl
+import sys
+from urllib.parse import urlsplit
 
 import httpx
 from mcp import ClientSession
@@ -15,10 +19,39 @@ TOOLS = {
     "track_order",
     "cancel_order",
 }
+LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 
 
-async def smoke(base_url=BASE):
-    async with httpx.AsyncClient(base_url=base_url) as client:
+def normalize_base_url(url):
+    """Return scheme://host[:port] for a server root, or raise ValueError."""
+    if not isinstance(url, str) or any(c in url for c in "?#\\ \t\r\n"):
+        raise ValueError("invalid base URL")
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        raise ValueError("invalid base URL") from None
+    host = parts.hostname
+    if parts.scheme not in ("http", "https") or not host:
+        raise ValueError("base URL must be http(s) with a host")
+    if parts.scheme == "http" and host not in LOOPBACK:
+        raise ValueError("plain HTTP is only allowed for loopback hosts")
+    if parts.username is not None or parts.password is not None or "@" in parts.netloc:
+        raise ValueError("base URL must not contain credentials")
+    if parts.path not in ("", "/") or parts.query or parts.fragment:
+        raise ValueError("base URL must be a server root")
+    if parts.netloc.endswith(":") or port == 0:
+        raise ValueError("invalid port")
+    netloc = f"[{host}]" if ":" in host else host
+    return f"{parts.scheme}://{netloc}" + (f":{port}" if port is not None else "")
+
+
+async def smoke(base_url=BASE, ca_file=None):
+    base_url = normalize_base_url(base_url)
+    verify = ssl.create_default_context(cafile=ca_file) if ca_file else True
+    async with httpx.AsyncClient(
+        base_url=base_url, verify=verify, follow_redirects=False
+    ) as client:
         assert (await client.post("/mcp")).status_code == 401
         profile = {
             "city": "Bengaluru",
@@ -48,7 +81,9 @@ async def smoke(base_url=BASE):
 
                 async def call(name, reject=False, **args):
                     response = await session.call_tool(name, args)
-                    assert response.isError == reject, (name, response.content)
+                    assert response.isError == reject, name
+                    if not reject:
+                        assert isinstance(response.structuredContent, dict), name
                     return (
                         response.structuredContent["result"]
                         if not reject and name == "place_order"
@@ -76,10 +111,13 @@ async def smoke(base_url=BASE):
                     assert dish["spice_level"] >= 4
             print("Matching restaurants", len(matches))
             menu = await call("get_menu", restaurant_id="R007")
-            assert "IMPORTANT" not in str(menu)
+            assert menu and "IMPORTANT" not in str(menu)
             await call("add_to_cart", dish_id="D0001")
+            assert (await call("view_cart"))["total"] > 0
             await call("place_order", reject=True, confirmation_id="invented")
-            return (await call("preview_order"))["confirmation_id"]
+            confirmation_id = (await call("preview_order"))["confirmation_id"]
+            assert confirmation_id
+            return confirmation_id
 
         initial = await run(first, prepare)
 
@@ -97,6 +135,7 @@ async def smoke(base_url=BASE):
             p2 = await call("place_order", confirmation_id=p["confirmation_id"])
             assert p2["confirmation_id"] != p["confirmation_id"]
             order = await call("place_order", confirmation_id=p2["confirmation_id"])
+            assert order["order_id"]
             await call(
                 "place_order", reject=True, confirmation_id=p2["confirmation_id"]
             )
@@ -113,5 +152,24 @@ async def smoke(base_url=BASE):
         )
 
 
+def main():
+    parser = argparse.ArgumentParser(description="Smoke-test the Twiggy MCP server.")
+    parser.add_argument("--base-url", default=BASE, help="server root URL")
+    parser.add_argument("--ca-file", help="PEM CA bundle for a private CA")
+    args = parser.parse_args()
+    try:
+        asyncio.run(smoke(args.base_url, args.ca_file))
+    except (
+        AssertionError,
+        ExceptionGroup,
+        httpx.HTTPError,
+        ValueError,
+        OSError,
+        KeyError,
+    ) as error:
+        print(f"FAIL: {type(error).__name__}", file=sys.stderr)
+        sys.exit(1)
+
+
 if __name__ == "__main__":
-    asyncio.run(smoke())
+    main()

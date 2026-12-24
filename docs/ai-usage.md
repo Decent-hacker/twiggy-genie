@@ -1,5 +1,9 @@
 # AI usage log
 
+## Phase 3
+
+Claude Code worked in parallel through Switchboard. Job `cl-1223-246261` wrote MCP contract tests. Job `cl-1223-d7e2fd` extended the Python client for HTTPS and private CAs. Codex integrated both, corrected the test budget for quantity edits and added stricter argument, transport, checkout and isolation tests. The SDK accepted extra fields and coerced some quantities. Strict fields and explicit argument checks now reject those calls before mutation. Verification included the official Inspector CLI and a separate HTTPS client container.
+
 ## Phase 0
 
 Codex wrote the local catalogue importer, checkout simulation, MCP adapter, status page and verification scripts. Checks include service tests, real HTTP requests with the Python MCP client, and a separate local Inspector menu request.

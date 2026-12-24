@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.auth import identity
+from app.api.auth import digest, identity
 from app.database.models import Basket, Purchase
 from app.mcp.contracts import Cart, Menu, Order, Preview
 from app.services.catalogue import menu
@@ -36,7 +36,11 @@ class Commerce:
         basket.items = state.items
         if state.pending:
             preview, basket.expires_at = state.pending
-            basket.preview = preview.model_dump()
+            # Persist only a digest. The raw ID is returned once to the caller.
+            basket.preview = {
+                **preview.model_dump(),
+                "confirmation_id": digest(preview.confirmation_id),
+            }
             basket.preview_owner = self.key
         else:
             basket.preview = basket.expires_at = basket.preview_owner = None
@@ -65,7 +69,7 @@ class Commerce:
 
     def place(self, confirmation_id: str) -> Order | Preview:
         basket, state = self._checkout()
-        result = state.place(confirmation_id)
+        result = state.place(digest(confirmation_id))
         self._save(basket, state)
         if isinstance(result, Order):
             self.db.add(
