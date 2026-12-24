@@ -133,6 +133,15 @@ def _kind(query: str) -> str:
     return "place" if any(_has(words, place) for place in PLACES) else "unknown"
 
 
+def is_dish(query: str) -> bool:
+    return _kind(query) == "dish"
+
+
+def named(query: str, dish: str) -> bool:
+    """Whether every word of the request appears in this dish name."""
+    return _has(_words(query), dish)
+
+
 def known(query: str) -> bool:
     parsed = understand(query)
     return bool(parsed.parts) and parsed.valid
