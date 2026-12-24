@@ -1,0 +1,45 @@
+/* Voice input inside .g-form. Scoped under .genie to beat its global button/input rules. */
+.genie .vi { position: relative; display: flex; flex: none; align-items: center; gap: 6px }
+
+.genie .vi-lang {
+  font: inherit; font-size: .85rem; font-weight: 600; color: inherit; margin: 0;
+  height: 44px; padding: 0 6px; border-radius: 22px; border: 1px solid var(--line);
+  background: var(--paper); cursor: pointer; width: auto;
+}
+.genie .vi-lang:disabled { opacity: .5; cursor: not-allowed }
+.genie .vi-lang:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px }
+
+.genie .vi-mic, .genie .vi-cancel {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%;
+}
+.genie .vi-mic { background: var(--paper); color: var(--green) }
+.genie .vi-mic.vi-on { background: var(--orange-d); border-color: var(--orange-d); color: #fff; animation: vi-pulse 1.4s ease-out infinite }
+.genie .vi-mic.vi-on:hover { background: #a64d0d }
+.genie .vi-mic.vi-off { opacity: .5; cursor: help }
+.genie .vi-cancel { background: #fff; font-size: .95rem }
+
+.genie .vi-msg {
+  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 5;
+  width: max-content; max-width: min(300px, 80vw); margin: 0; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--green);
+  font-size: .82rem; font-weight: 500; line-height: 1.35; text-align: left;
+  box-shadow: 0 4px 14px rgba(31, 61, 43, .12); pointer-events: none; overflow-wrap: anywhere;
+}
+.genie .vi-msg.vi-err { border-color: #c0392b; color: #8e2a1f; background: #fff3f1 }
+
+@keyframes vi-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(200, 93, 16, .45) }
+  100% { box-shadow: 0 0 0 12px rgba(200, 93, 16, 0) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .genie .vi-mic.vi-on { animation: none }
+}
+
+@media (max-width: 540px) {
+  .genie .vi { gap: 4px }
+  .genie .vi-lang { padding: 0 2px; font-size: .8rem }
+  .genie .vi-mic, .genie .vi-cancel { width: 40px; height: 40px; min-width: 40px }
+  .genie .vi-lang { height: 40px }
+  .genie .vi-msg { right: -8px }
+}

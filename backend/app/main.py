@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
-from app.api import cart, genie, orders
+from app.api import cart, genie, group, orders
 from app.api import restaurants as restaurant_api
 from app.api.auth import router
 from app.config import make_engine
@@ -47,6 +47,7 @@ def create_app(engine: Engine | None = None, frontend: Path | None = None) -> Fa
     app.include_router(router)
     app.include_router(restaurant_api.router)
     app.include_router(cart.router)
+    app.include_router(group.router)
     app.include_router(orders.router)
 
     @app.exception_handler(CommerceError)

@@ -56,6 +56,11 @@ class Basket(Base):
     preview_owner: Mapped[str | None]
     preview: Mapped[dict | None] = mapped_column(JSONB)
     expires_at: Mapped[float | None]
+    invite_digest: Mapped[str | None] = mapped_column(unique=True)
+    invite_until: Mapped[float | None]
+
+    def stop_sharing(self) -> None:
+        self.invite_digest = self.invite_until = None
 
 
 class Purchase(Base):

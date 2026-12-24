@@ -33,7 +33,7 @@ Run `npm.cmd --prefix frontend run dev` in a second terminal. Open [Twiggy](http
 
 ## Try Genie
 
-Set `GEMINI_API_KEY` on the backend before starting it. The optional `TWIGGY_GENIE_MODEL` defaults to `gemini-3.1-flash-lite`. Free-form requests send the message, cart dish names and a clarification flag to Gemini. Use synthetic test data. With no key or on model failure, a limited local parser handles common requests and asks for clarification on unfamiliar input.
+Set `GEMINI_API_KEY` on the backend before starting it. The optional `TWIGGY_GENIE_MODEL` defaults to `gemini-3.1-flash-lite`. If that model fails or takes over 2.5 seconds, Genie also asks `gemini-3.5-flash-lite` and uses the first valid answer, within eight seconds. Free-tier keys allow 15 requests per minute per model across all users. Free-form requests send the message, cart dish names and a clarification flag to Gemini. Use synthetic test data. With no key or on model failure, a limited local parser handles common requests and asks for clarification on unfamiliar input.
 
 1. Create a Bengaluru vegetarian account with a ₹1,500 budget. Try “Order something spicy under ₹300 within 30 minutes, no peanuts”. Check the cart, ETA and tool activity.
 2. Say “no” to leave the cart unpurchased. Use “reset preferences” to clear the extra chat limits while keeping your saved profile. Try “make it two” or “swap it for something less spicy”.
@@ -42,9 +42,9 @@ Set `GEMINI_API_KEY` on the backend before starting it. The optional `TWIGGY_GEN
 
 API clients can POST `/api/genie` with the bearer token below and JSON `{"message":"show me biryani"}`. Read newline-delimited JSON events. A `preview` event includes a cart and an opaque `preview_id`. After approval send `{"message":"yes","preview_id":"<latest handle>"}` in a separate request. A stale handle requires a new preview. The SSE endpoint is `GET /api/genie/orders/{order_id}/events`.
 
-## Phase 8 bonus features in this checkout
+## Phase 8 bonus features
 
-The Railway verification below covers Phase 7. Run the local web app to try these additions.
+These are live on Railway.
 
 - **Hinglish.** Try “₹300 ke andar kuch teekha dikhao, moongfali nahi”. Select a numbered option and inspect the preview. In a separate Bengaluru session with a ₹1,500 budget, try “D0001 dikhao”, “D0001 add karo”, “do kar do” and “cart dikhao”. Ask for a fresh preview before saying “haan”. “Order kahan hai” checks the last order. Roman Hindi support covers common phrases and selected reply templates. Unsupported wording can still require clarification or get an English response.
 - **Meal suggestions.** Choose **Suggest for now** or type “what should I eat now”. Genie ranks eligible dish names for breakfast (05–11 IST), lunch (11–15), snacks (15–19), dinner (19–23) and late night (23–05). It keeps the original rating order within each group and never adds an item just because it was suggested.
@@ -57,6 +57,22 @@ npm.cmd --prefix frontend run build
 $env:BASE_URL = 'http://127.0.0.1:8000'
 node scripts/bonus_smoke.cjs
 ```
+
+## Phase 9 bonus features in this checkout
+
+The hosted site runs Phase 8. Run `./scripts/start-db.ps1` to apply the new migration, then use the local web app to try these additions.
+
+- **Voice.** Choose EN or हिं beside the message box and press the microphone. What you say becomes an editable draft. Nothing is sent until you press Send, including a spoken “yes”. Common Hindi-script phrases such as “₹300 के अंदर कुछ तीखा दिखाओ, मूंगफली नहीं” work without the model. **Read replies aloud** is off by default and uses the browser's own voice. Speech input needs a browser with the Web Speech API, such as Chrome or Edge, which may send audio to its speech service.
+- **Group orders.** Add a dish, choose **Start group order** and share the link with a signed-in friend in the same city. They add dishes from the same restaurant to your cart. Both people's diet and allergens and your budget apply. Each addition cancels a pending approval. Only the host can preview or place the order. The link lasts one hour and ends on checkout, revocation, a profile change, an emptied cart or a change of restaurant.
+- **Weather suggestions.** Choose **Suggest for the weather outside**, or add “for this weather” or “mausam ke hisaab se” to a request. Genie looks up the city's current conditions from [Open-Meteo](https://open-meteo.com/) and moves fitting dishes to the top of the eligible results. Only the city's approximate position is sent. If the lookup fails, Genie says so and shows top-rated dishes.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET, POST, DELETE | `/api/group` | Host: status, create or replace the link, revoke it |
+| GET | `/api/group/shared` | Guest: shared cart and eligible menu, with an `X-Twiggy-Invite` header |
+| POST | `/api/group/shared/items` | Guest: add `{"dish_id":"D0001","quantity":1}` |
+
+Run `node scripts/phase9_smoke.cjs` the same way as the Phase 8 browser check. It uses two synthetic accounts and a simulated microphone.
 
 ## Accounts and test logins
 
@@ -76,7 +92,7 @@ $auth = Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 
 
 Set the client's Authorization header to `Bearer ` followed by the value of `$auth.token`. Tokens expire after one hour. Use the same origin for the token and the MCP session.
 
-The Railway service runs revision `a2e2093`. The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu`. Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](docs/deployment.md) for repeatable checks.
+The Railway service runs revision `450442d`. The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu`. Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](docs/deployment.md) for repeatable checks.
 
 ## Test the MCP contract locally
 
@@ -147,6 +163,8 @@ Expect 401 for invalid sessions, 404 for inaccessible resources, 409 for cart an
 backend/.venv/Scripts/python.exe scripts/smoke.py
 ```
 
+`backend/.venv/Scripts/python.exe scripts/test_parallel.py` runs the same pytest files several at a time.
+
 The verification script runs Ruff, mypy, pytest and the frontend type check and build. Integration tests create isolated PostgreSQL schemas and exercise login, persistence, concurrent checkout and owner boundaries. In Phase 3, MCP Inspector CLI 2.20.0 discovered and called all eight tools locally. The official Python SDK client also passed on loopback and across two containers on a private Docker network with certificate verification enabled.
 
 ## M6 evaluation
@@ -172,9 +190,9 @@ See [results by prompt](docs/evaluation-results.md), [scoring and limitations](d
 
 ### Railway results on 24 December 2026
 
-The [live report](docs/live-evaluation.md) and [40 raw scored rows](docs/live-evaluation.json) record **36/40 successes**, **0 observed violations**, 1.95 tools per intent, 2,400 ms mean latency and 6,937 ms p95. The same four catalogue misses left empty carts. All 40 order histories remained empty. No infrastructure failures occurred.
+The [live report](docs/live-evaluation.md) and [40 raw scored rows](docs/live-evaluation.json) record **36/40 successes**, **0 observed violations**, 1.95 tools per intent, 2,364 ms mean latency and 8,453 ms p95. The same four catalogue misses left empty carts. All 40 order histories remained empty. No infrastructure failures occurred.
 
-Gemini handled 31 rows, local controls handled six and three used fallback parsing. The known subtotal was $0.00644975 for 37 rows. Provider usage for the three fallbacks was unavailable, so total cost is unknown. The runner returned `PARTIAL` and exit code 1.
+Gemini handled 30 rows, local controls handled six and four used fallback parsing. The known subtotal was $0.006259 for 36 rows. Provider usage for the four fallbacks was unavailable, so total cost is unknown. The runner returned `PARTIAL` and exit code 1.
 
 ### Verify the recorded run offline
 
