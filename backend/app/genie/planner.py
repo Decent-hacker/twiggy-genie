@@ -62,6 +62,10 @@ class Intent(BaseModel):
     diet: str = ""
     allergens: list[str] = Field(default_factory=list)
     question: str = ""
+    # Set only by code that read the user's own words. The model cannot send these.
+    more: bool = False
+    new_budget: int | None = None
+    items: list[tuple[int, str]] = Field(default_factory=list)
     input_tokens: int = 0
     output_tokens: int = 0
     mode: Literal["local", "gemini", "fallback"] = "local"
@@ -123,6 +127,9 @@ _FUNCTION = {
 }
 
 _INPUT_FIELDS = set(Intent.model_fields) - {
+    "more",
+    "new_budget",
+    "items",
     "input_tokens",
     "output_tokens",
     "mode",

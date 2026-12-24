@@ -59,12 +59,15 @@ def remember(engine, key: str, intent: Intent | None, text: str):
                 intent.max_price,
                 intent.max_eta_minutes,
             )
+            # Only a price cap can be relaxed, and only by a direct request.
+            if intent.new_budget is not None:
+                limits.budget = intent.new_budget
         if shop.basket.limits != limits.model_dump():
             shop.basket.limits = limits.model_dump()
             shop.basket.preview = shop.basket.preview_owner = shop.basket.expires_at = (
                 None
             )
-        return limits, limits.apply(shop.profile)
+        return limits, limits.apply(shop.profile), shop.profile.budget
 
 
 def history(engine, key, usual):

@@ -38,6 +38,9 @@ _WORDS = {
     "ऑर्डर": "order", "आर्डर": "order", "कहां": "kahan", "कब": "kab",
     "आएगा": "aayega", "प्रीव्यू": "preview", "रद्द": "radd", "कैंसल": "cancel",
     "कैंसिल": "cancel", "रुको": "ruko", "मौसम": "mausam", "हिसाब": "hisaab",
+    "पहला": "pehla", "पहली": "pehli", "दूसरा": "doosra", "दूसरी": "doosri",
+    "तीसरा": "teesra", "तीसरी": "teesri", "वाला": "wala", "वाली": "wali",
+    "इसमें": "isme", "कितना": "kitna", "समय": "time", "टाइम": "time", "लगेगा": "lagega",
 }  # fmt: skip
 
 
