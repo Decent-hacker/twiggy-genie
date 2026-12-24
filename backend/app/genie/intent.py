@@ -152,7 +152,10 @@ async def parse(text: str, context: str) -> Intent:
         }:
             intent.query = ""
         if m := re.search(r"\bfrom ([^,]+)", text):
-            intent.restaurant = m[1]
+            intent.restaurant = m[1].strip()
+            # A named venue with no resolved dish still warrants a menu lookup.
+            if not model and intent.action == "clarify" and buy:
+                intent.action = "search"
         if m := re.search(
             r"\b(?:order|add|get me|for) (\d+|one|two|three|four|five|six|ten)\b", text
         ):

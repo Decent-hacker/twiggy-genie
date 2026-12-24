@@ -92,7 +92,14 @@ async def read_state(client, auth):
     cart.raise_for_status()
     orders = await client.get("/api/orders", params={"limit": 100}, headers=auth)
     orders.raise_for_status()
-    return cart.json(), orders.json()
+    snapshot, history = cart.json(), orders.json()
+    if (
+        not isinstance(snapshot, dict)
+        or not isinstance(snapshot.get("quantities"), dict)
+        or not isinstance(history, list)
+    ):
+        raise TypeError("Invalid commerce state")
+    return snapshot, history
 
 
 async def run_row(client, sample, dishes, restaurants, score):
@@ -288,4 +295,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main())
