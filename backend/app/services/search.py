@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.mcp.contracts import Menu, Profile
 from app.services.catalogue import menu, restaurants
+from app.services.match import relevance
 
 
 class Filters(BaseModel):
@@ -31,7 +32,7 @@ class Filters(BaseModel):
 def search(profile: Profile, filters: Filters) -> list[Menu]:
     """Return the three best matching dishes per open restaurant."""
     results = []
-    query = filters.query.casefold()
+    rank = relevance(filters.query)
     cuisine = filters.cuisine.casefold()
     for key, r in restaurants.items():
         if (
@@ -43,9 +44,10 @@ def search(profile: Profile, filters: Filters) -> list[Menu]:
             continue
         result = menu(profile, key)
         matches = [
-            d
+            (score, d)
             for d in result.dishes
-            if (not filters.veg or d.veg_type == "veg")
+            if (score := rank(d.name, result.name, result.cuisine)) is not None
+            and (not filters.veg or d.veg_type == "veg")
             and filters.min_price <= d.price
             and (filters.max_price is None or d.price <= filters.max_price)
             and (
@@ -53,15 +55,9 @@ def search(profile: Profile, filters: Filters) -> list[Menu]:
                 or d.eta_minutes <= filters.max_eta_minutes
             )
             and filters.min_spice <= d.spice_level <= filters.max_spice
-            and (
-                query in result.name.casefold()
-                or query in result.cuisine.casefold()
-                or query in d.name.casefold()
-            )
         ]
         if matches:
-            result.dishes = sorted(matches, key=lambda d: (-d.rating, d.price, d.id))[
-                :3
-            ]
+            matches.sort(key=lambda m: (m[0], -m[1].rating, m[1].price, m[1].id))
+            result.dishes = [d for _, d in matches[:3]]
             results.append(result)
     return sorted(results, key=lambda r: (-r.rating, r.restaurant_id))

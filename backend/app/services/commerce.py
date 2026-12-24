@@ -5,7 +5,7 @@ from app.api.auth import digest, identity
 from app.database.models import Basket, Purchase
 from app.genie.limits import Limits
 from app.mcp.contracts import Cart, Menu, Order, Preview
-from app.services.catalogue import menu
+from app.services.catalogue import dishes, menu
 from app.services.checkout import Session as Checkout
 from app.services.errors import CommerceError, Unavailable
 from app.services.search import Filters, search
@@ -36,6 +36,13 @@ class Commerce:
         return basket, state
 
     def _save(self, basket: Basket, state: Checkout) -> None:
+        # Compare IDs directly. The old cart may no longer validate, and that must
+        # not stop its owner from repairing it.
+        if basket.invite_digest and (
+            {dishes[key]["restaurant_id"] for key in state.items}
+            != {dishes[key]["restaurant_id"] for key in basket.items}
+        ):
+            basket.stop_sharing()
         basket.items = state.items
         if state.pending:
             preview, basket.expires_at = state.pending

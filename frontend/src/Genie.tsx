@@ -1,6 +1,9 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import './genie.css'
+import { GroupOrder } from './GroupOrder'
 import { MealPrompts } from './MealPrompts'
+import { VoiceInput } from './VoiceInput'
+import { useReadAloud } from './useReadAloud'
 
 type CartLine = { dish_id: string; name: string; quantity: number; unit_price: number; subtotal: number }
 type Cart = {
@@ -34,7 +37,7 @@ type Msg = {
 
 const QUICK = [
   'Suggest spicy food under ₹300',
-  'Show me biryani',
+  'Show me rice',
   'Find a mild dinner',
   'Show my cart',
   'My usual',
@@ -82,6 +85,8 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
   const endRef = useRef<HTMLDivElement>(null)
   const aliveRef = useRef(true)
   const [tracking, setTracking] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const { supported: canSpeak, on: reading, toggle: toggleReading, speak, hush } = useReadAloud()
 
   useEffect(() => {
     if (!tracking) return
@@ -112,9 +117,8 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
 
   useEffect(() => () => { aliveRef.current = false }, [])
 
-  useEffect(() => {
-    const ctl = new AbortController()
-    fetch('/api/cart', { credentials: 'same-origin', headers: { 'X-Twiggy-Client': 'web' }, signal: ctl.signal })
+  const loadCart = useCallback((signal?: AbortSignal) => {
+    fetch('/api/cart', { credentials: 'same-origin', headers: { 'X-Twiggy-Client': 'web' }, signal })
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (!isObj(d)) return
@@ -122,7 +126,22 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
         if (isObj(c) && isObj(c.quantities)) setCart(c as unknown as Cart)
       })
       .catch(() => {})
+  }, [])
+  useEffect(() => {
+    const ctl = new AbortController()
+    loadCart(ctl.signal)
     return () => ctl.abort()
+  }, [loadCart])
+
+  // A friend changed the shared cart, so the server has already voided any preview.
+  const groupChanged = useCallback(() => {
+    previewRef.current = null
+    setPreviewId(null)
+    loadCart()
+  }, [loadCart])
+  const draft = useCallback((text: string) => {
+    setInput(text)
+    inputRef.current?.focus()
   }, [])
 
   useEffect(() => {
@@ -134,6 +153,8 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
     if (!message || busyRef.current) return
     busyRef.current = true
     setBusy(true)
+    hush()
+    let spoken = ''
     setInput('')
     setCartOpen(false)
     const pid = previewRef.current
@@ -154,7 +175,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
       if (!aliveRef.current) return
       switch (ev.type) {
         case 'tool': patch(m => ({ ...m, tools: [...m.tools, { name: ev.name, summary: ev.summary }] })); break
-        case 'text': patch(m => ({ ...m, text: m.text + ev.text })); break
+        case 'text': spoken += ev.text; patch(m => ({ ...m, text: m.text + ev.text })); break
         case 'cart': setCart(ev.cart); break
         case 'preview':
           previewRef.current = ev.preview_id
@@ -204,9 +225,12 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
       handle({ type: 'error', text: 'Could not reach Genie. Check your connection and try again.' })
     } finally {
       busyRef.current = false
-      if (aliveRef.current) setBusy(false)
+      if (aliveRef.current) {
+        setBusy(false)
+        speak(spoken)
+      }
     }
-  }, [])
+  }, [hush, speak])
 
   const submit = (e: FormEvent) => { e.preventDefault(); void send(input) }
   const lines = cartLines(cart)
@@ -279,12 +303,14 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
           </div>
 
           <div className="g-quick" aria-label="Quick prompts">
+            {canSpeak && <button type="button" aria-pressed={reading} onClick={toggleReading}>Read replies aloud: {reading ? 'on' : 'off'}</button>}
             {QUICK.map(q => (
               <button key={q} type="button" disabled={busy} onClick={() => void send(q)}>{q}</button>
             ))}
           </div>
           <form className="g-form" onSubmit={submit}>
-            <input value={input} onChange={e => setInput(e.target.value)} placeholder="Ask Genie…" aria-label="Message Genie" maxLength={1000} autoComplete="off" />
+            <input ref={inputRef} value={input} onChange={e => setInput(e.target.value)} placeholder="Ask Genie…" aria-label="Message Genie" maxLength={1000} autoComplete="off" />
+            <VoiceInput busy={busy} onDraft={draft} />
             <button type="submit" className="g-send" disabled={busy || !input.trim()}>{busy ? '…' : 'Send'}</button>
           </form>
         </section>
@@ -315,6 +341,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
               <button type="button" className="g-primary" disabled={busy} onClick={() => void send('preview order')}>Preview order</button>
             </>
           )}
+          <GroupOrder busy={busy} onRefresh={groupChanged} />
         </aside>
       </div>
     </div>

@@ -1,0 +1,53 @@
+/* Group order panel (inside the cart aside) and guest dialog. Class-based only: no inline styles (CSP). */
+.genie .grp { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; min-width: 0 }
+.genie .grp-guest { background: #eaf3e6; border-color: #b9d3b0 }
+.genie .grp-h { font-size: 1rem }
+.genie .grp-title { font-size: 1.3rem; line-height: 1.15 }
+.genie .grp-muted, .genie .grp-note { font-size: .84rem; color: var(--green-2); overflow-wrap: anywhere }
+.genie .grp-note:empty { display: none }
+.genie .grp-err { font-size: .86rem; font-weight: 600; color: #8e2418; background: #fdeceb; border: 1px solid #c0392b; border-radius: 10px; padding: 6px 10px; overflow-wrap: anywhere }
+
+.genie .grp-link { width: 100%; min-width: 0; font-size: .8rem; padding: 8px 10px; border-radius: 10px; text-overflow: ellipsis }
+.genie .grp-actions { display: flex; flex-wrap: wrap; gap: 8px }
+.genie .grp-btn { font-size: .88rem; padding: 8px 12px; border-radius: 10px; min-height: 40px; background: #fff }
+.genie .grp-btn.grp-main { background: #b5450b; border-color: #b5450b; color: #fff }
+.genie .grp-btn.grp-main:hover:not(:disabled) { background: #963508 }
+.genie .grp-btn:disabled { opacity: .5; cursor: not-allowed }
+
+/* Dialog: top layer escapes the cart drawer, but inherits its hidden visibility on mobile. */
+.genie .grp-dialog {
+  visibility: visible; padding: 0; border: 1px solid var(--line); border-radius: 18px; color: var(--green);
+  background: var(--paper); width: min(560px, calc(100vw - 24px)); max-height: min(88dvh, 720px); overflow: hidden;
+  font: 16px/1.5 'Segoe UI', system-ui, sans-serif;
+}
+.genie .grp-dialog[open] { display: flex }
+.genie .grp-dialog::backdrop { background: rgba(31, 61, 43, .55) }
+.genie .grp-modal { display: grid; gap: 10px; align-content: start; padding: 16px 18px; overflow-y: auto; width: 100%; min-width: 0 }
+.genie .grp-mhead { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.genie .grp-x { width: 40px; padding: 0; flex: none }
+.genie .grp-mfoot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding-top: 6px; border-top: 1px solid var(--line) }
+
+.genie .grp-lines { display: grid; gap: 4px }
+.genie .grp-lines li, .genie .grp-total { display: flex; justify-content: space-between; gap: 12px; font-size: .92rem }
+.genie .grp-lines li span:first-child { overflow-wrap: anywhere }
+.genie .grp-total { border-top: 1px dashed var(--line); padding-top: 6px }
+.genie .grp-total strong { color: var(--orange-d) }
+
+.genie .grp-menu { display: grid; gap: 8px }
+.genie .grp-menu li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 10px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
+.genie .grp-dish { min-width: 0 }
+.genie .grp-dname { display: block; font-weight: 600; overflow-wrap: anywhere }
+.genie .grp-dish small { display: block; color: var(--green-2); font-size: .78rem }
+.genie .grp-step { display: flex; align-items: center; gap: 4px }
+.genie .grp-step .grp-btn { width: 36px; min-height: 36px; padding: 0; border-radius: 50% }
+.genie .grp-step span { min-width: 20px; text-align: center; font-weight: 700 }
+
+@media (max-width: 540px) {
+  .genie .grp { padding: 10px }
+  .genie .grp-dialog { width: calc(100vw - 16px); max-height: 92dvh; border-radius: 14px }
+  .genie .grp-modal { padding: 12px 12px; gap: 8px }
+  .genie .grp-menu li { grid-template-columns: minmax(0, 1fr) auto; }
+  .genie .grp-add { grid-column: 1 / -1; width: 100% }
+  .genie .grp-mfoot .grp-btn { flex: 1 }
+}
+@media (prefers-reduced-motion: reduce) { .genie .grp * { transition: none !important; animation: none !important } }

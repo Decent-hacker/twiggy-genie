@@ -62,6 +62,10 @@ export function MealPrompts({ onSend, busy }: MealPromptsProps) {
         </span>
       </button>
 
+      <button type="button" className="mp-weather" disabled={busy} onClick={() => onSend('suggest for the weather')}>
+        Suggest for the weather outside
+      </button>
+
       <div className="mp-row">
         <button type="button" className="mp-chip" disabled={busy} onClick={() => onSend(HINGLISH)}>
           <span className="mp-tag">Hinglish</span>
