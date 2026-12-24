@@ -42,7 +42,8 @@ _MARKERS = _vocabulary("""nahi nahin nhi nhin mat karo kar kardo karna kijiye ka
     dalo jodo jod mangao mangwao manga mangwa lao laao bhej bhejo rehne chhod chhodo
     chodo ruko rukiye radd raddh moongfali moongphali mungfali mungphali kaju badam
     akhrot doodh dahi anda ande jhinga jheenga gehu gehun pyaz pyaaz lehsun bhook bhukh
-    lagi shakahari aadha aadhe dedh ek teen paanch panch chhe saat aath nau das haan han
+    lagi lagega lagegi aayega aayegi pehla pehli doosra doosri dusra dusri teesra teesri
+    tisra tisri badhao badhado shakahari aadha aadhe dedh ek teen paanch panch chhe saat aath nau das haan han
     haanji theek thik accha achha dekho dekh dekhna jaldi abhi baad karna bajet khana
     nashta logon logo""")
 _STOP = {"cancel", "radd", "raddh", "stop", "ruko", "rukiye", "ruk", "rehne", "chhod",
@@ -50,11 +51,14 @@ _STOP = {"cancel", "radd", "raddh", "stop", "ruko", "rukiye", "ruk", "rehne", "c
 _AFFIRM = _vocabulary("""haan han haa haanji ji theek thik hai ok okay accha achha sahi kar karo kardo do
     dijiye kijiye kariye done pakka bilkul zaroor yes yep yup sure please plz pls bhai
     yaar ho gaya chalega chalo aage proceed lo le lijiye de dedo""")
+# After a preview these are close to a yes. They bring the preview back, never an order.
+_GO_AHEAD = _AFFIRM | _vocabulary("yeah yea confirm place order it the my go ahead")
 _FILLER = _vocabulary("""please plz pls zara jara ji bhai bhaiya yaar mujhe mujhko mera meri mere apna haan
     han haa haanji yes yep yup accha achha theek thik ko ki ka ke se mein hai hain hi
     toh bas sirf pure hoon hu""")
 _WORDS = {"kuch": "something", "aur": "and", "khana": "food", "bajet": "budget"}
 
+_ARRIVE = {"lagega", "lagegi", "aayega", "aayegi", "pahunchega", "pahunchegi"}
 _CART_OK = _vocabulary("""cart view mera meri mere apna mein me kya hai hain dikhao dikha dikhaiye dikhana
     dekho dekhna dekh batao bata bataiye show karo kar do ek baar abhi ka ki ko ke items
     list please plz zara jara ji""")
@@ -71,6 +75,19 @@ _USUAL_OK = _vocabulary("""mera meri mere apna usual wala wali wahi roz ka ki ko
 _VAGUE_OK = _vocabulary("""kuch bhi acha accha achha badhiya mast tasty khilao khila do dena de dedo surprise
     karo kar mujhe mujhko bhook bhukh lagi lag rahi raha hai hoon hu chalega chahiye
     chahie khana please plz ji yaar bhai namaste namaskar hello ek dum abhi""")
+_BUDGET_OK = _vocabulary("""budget bajet limit mera meri ko ke ki ka tak se badha badhao
+    badhado badhakar do kar karo kardo kijiye dijiye set change increase raise ab abhi
+    please plz ji""")
+_FIRST_THREE = {"pehla": "first", "pehli": "first", "pehle": "first", "ek": "first",
+                "1": "first", "doosra": "second", "doosri": "second", "dusra": "second",
+                "dusri": "second", "do": "second", "2": "second", "teesra": "third",
+                "teesri": "third", "tisra": "third", "tisri": "third", "teen": "third",
+                "3": "third"}  # fmt: skip
+_TAKE = (
+    r"(?:(?:add\s+)?(?:kar\s*do|karo|kardo|kijiye|kariye|dijiye)|add|daal\s*do|daalo|dalo"
+    r"|de\s*do|dedo|dena|chahiye|chahie|chaiye|mangao|mangwao|manga\s*do|mangwa\s*do"
+    r"|order\s+(?:kar\s*do|karo|kardo|kijiye)|lao|laao|bhejo|please)"
+)
 _SWAP = {"swap", "replace", "badal", "badlo", "badalna", "badle", "badaldo"}
 _SWAP_NOISE = _SWAP | _vocabulary("""ko ki ka ke jagah se kuch koi something for with wala wale wali ek kar karo do
         dena de dedo kardo kijiye kariye dijiye it mera meri mere please plz ji zara jara
@@ -167,6 +184,8 @@ def _control(t: str, s: set[str]) -> str | None:
         return "track order" if "track" in s else (
             "order status" if "status" in s else "where is my order"
         )  # fmt: skip
+    if s & _ARRIVE and s & {"kab", "kitna", "kitni"} and _only(s, _TRACK_OK):
+        return "how long will it take"
     if _only(s, _PREVIEW_OK):
         if "checkout" in s or {"check", "out"} <= s:
             return "checkout"
@@ -209,6 +228,48 @@ def _control(t: str, s: set[str]) -> str | None:
         "hello",
     }:
         return CLARIFY
+    return None
+
+
+def _follow_ups(t: str, s: set[str]) -> str | None:
+    """Replies to what Genie just showed: an option, one more, a budget, a question."""
+    if s & _NEG:
+        return None
+    words = "|".join(_FIRST_THREE)
+    m = re.fullmatch(
+        rf"(?:option\s+)?(?P<n>{words})\s+(?:number\s+)?(?:wala|wali|wale)(?:\s+{_TAKE})?",
+        t,
+    )
+    if m:
+        return f"{_FIRST_THREE[m['n']]} one"
+    m = re.fullmatch(
+        rf"(?:(?P<n>{_NUM})\s+aur|aur\s+(?P<one>ek|1))(?:\s+(?P<t>.+?))?(?:\s+{_TAKE})?",
+        t,
+    )
+    if m and not s & {"dikhao", "dikha", "batao", "bata", "suggest", "show"}:
+        dish = _target(m["t"] or "")
+        more = f"add {_num(m['n'] or m['one'])} more"
+        return more if dish == "it" else f"{more} {dish}"
+    amounts = re.findall(r"₹?(\d[\d,]*)", t)
+    if (
+        s & {"budget", "bajet", "limit"}
+        and s
+        & _vocabulary("badha badhao badhado badhakar kar karo kardo kijiye set raise")
+        and len(amounts) == 1
+        and _only({w for w in s if not re.search(r"\d", w)}, _BUDGET_OK)
+    ):
+        return f"raise budget to {amounts[0]}"
+    m = re.fullmatch(
+        r"(?:kya\s+)?(?:is\s*me|is\s*mein|cart\s+(?:mein|me))\s+(?:kya\s+|koi\s+)?"
+        r"(?P<a>.+?)\s+(?:hai|hain|hota\s+hai|hote\s+hain)(?:\s+kya)?",
+        t,
+    )
+    if m:
+        thing = m["a"]
+        for pattern, english in _ALLERGEN_WORDS:
+            thing = re.sub(pattern, english, thing)
+        if re.fullmatch(_AEN, thing):
+            return f"does it contain {thing}"
     return None
 
 
@@ -266,7 +327,7 @@ def _convert(t: str) -> str:
         return CLARIFY
     if s & _STOP or re.search(r"\b(?:baad\s+mein|koi\s+baat)\b", t):
         return CLARIFY
-    edit = _edits(t, s)
+    edit = _follow_ups(t, s) or _edits(t, s)
     if edit:
         return edit
     if "confirm" in s or s <= _AFFIRM:
@@ -402,6 +463,12 @@ def _convert(t: str) -> str:
     if action in {"show", "find", "suggest"}:
         return f"{action} {rest}"
     return rest
+
+
+def affirms(text: str) -> bool:
+    """Whether a message only agrees, in words that are not a clear enough yes."""
+    words = set(_prep(text).split())
+    return bool(words) and words <= _GO_AHEAD
 
 
 def normalize(text: str) -> str:

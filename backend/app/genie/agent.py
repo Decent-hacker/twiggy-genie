@@ -6,20 +6,37 @@ import re
 import secrets
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from itertools import product
 from time import monotonic
 
 from app.genie import weather
 from app.genie.daypart import meal_now, rank_for_meal
 from app.genie.devanagari import romanize
-from app.genie.hinglish import normalize
-from app.genie.intent import AMBIGUOUS, NO, YES, parse
+from app.genie.hinglish import CLARIFY, affirms, normalize
+from app.genie.intent import (
+    AMBIGUOUS,
+    HINDI_YES,
+    NO,
+    WHICH_ALLERGEN,
+    WHICH_BUDGET,
+    YES,
+    parse,
+)
 from app.genie.limits import Limits
+from app.genie.phrases import (
+    LABELS,
+    AllergenQuestion,
+    allergen_question,
+    asks_eta,
+    listing,
+)
 from app.genie.planner import Intent
 from app.genie.replies import in_hinglish
 from app.genie.weather_rank import COOL, HOT, RAIN, rank_for_weather
 from app.mcp.contracts import Cart, Profile
+from app.services.catalogue import allowed, dishes, restaurants
 from app.services.errors import CommerceError
-from app.services.match import relevance
+from app.services.match import named, relevance
 
 
 @dataclass
@@ -57,6 +74,9 @@ def target(cart: dict, name: str) -> dict:
         for l in cart["lines"]
         if not key or key == l["dish_id"].lower() or key in l["name"].lower()
     ]
+    # "Masala Dosa" is also part of "Mysore Masala Dosa". The full name wins.
+    exact = [l for l in lines if key == l["name"].lower()]
+    lines = exact or lines
     if len(lines) != 1:
         raise CommerceError(
             "Which dish should I change?"
@@ -64,6 +84,73 @@ def target(cart: dict, name: str) -> dict:
             else "Which dish should I add first?"
         )
     return lines[0]
+
+
+def order_status(order: dict) -> str:
+    return "Order status — " + order["status"].lower().replace("_", " ") + "."
+
+
+def clash(cart: dict, profile: Profile) -> str:
+    """Name the dishes in the cart that a new allergy or diet rules out."""
+    found = []
+    for line in cart["lines"]:
+        dish = dishes[line["dish_id"]]
+        if allowed(profile, dish):
+            continue
+        labels = sorted(set(dish["allergens"]) & set(profile.allergens))
+        reason = (
+            f"lists {listing([LABELS[key] for key in labels])}"
+            if labels
+            else f"doesn’t fit a {profile.diet} diet"
+        )
+        found.append((line["name"], reason))
+    if not found:
+        return ""
+    return (
+        "Heads up: "
+        + listing([f"{name} in your cart {reason}" for name, reason in found])
+        + f". I can’t check out with that. Say “remove {found[0][0]}” to take it out."
+    )
+
+
+def allergen_answer(question: AllergenQuestion, ids: list[str]) -> str:
+    """Report what the menu labels say, and what they cannot say."""
+    if question.subject:
+        ids = [key for key in ids if named(question.subject, dishes[key]["name"])]
+        if not ids:
+            return (
+                f"That depends on the restaurant. Say “show {question.subject}”, "
+                "then ask me about the options."
+            )
+    if not ids:
+        return "Your cart is empty. Which dish should I check?"
+    if not question.checkable:
+        labels = listing(sorted(LABELS.values()))
+        return f"The menu only labels {labels}, so I can’t check that ingredient."
+    several = len({dishes[key]["restaurant_id"] for key in ids}) > 1
+    groups: dict[tuple[str, ...], list[str]] = {}
+    for key in dict.fromkeys(ids):
+        dish = dishes[key]
+        name = dish["name"]
+        if several:
+            name += f" from {restaurants[dish['restaurant_id']]['name']}"
+        asked = question.asked or list(LABELS)
+        hits = tuple(LABELS[a] for a in sorted(asked) if a in dish["allergens"])
+        if name not in groups.setdefault(hits, []):
+            groups[hits].append(name)
+    clear = groups.pop((), [])
+    parts = [
+        f"The menu lists {listing(list(hits))} in {listing(names)}."
+        for hits, names in groups.items()
+    ]
+    if clear:
+        missing = [LABELS[a] for a in sorted(question.asked)]
+        parts.append(
+            f"The menu doesn’t list {listing(missing, 'or') or 'any allergens'} "
+            f"in {listing(clear)}. It can’t rule out traces, so ask the restaurant "
+            "if your allergy is serious."
+        )
+    return " ".join(parts)
 
 
 class Agent:
@@ -80,6 +167,7 @@ class Agent:
         self.emit = emit
         self.save = save
         self.recall = recall
+        self.saved_budget = 0
 
     def show(self, p: dict, again=False) -> str:
         handle = secrets.token_urlsafe(24)
@@ -110,9 +198,11 @@ class Agent:
         pending, state.pending = state.pending, None
         raw = text.strip().casefold()
         text = raw.rstrip("!.? ").strip()
-        if text in YES and "?" in raw:
+        # "Yes, please" and "yes please" are the same words.
+        answer = re.sub(r"[\s,]+", " ", text)
+        if answer in YES and "?" in raw:
             return "No order placed. Please preview again when you’re ready to confirm."
-        if text in YES:
+        if answer in YES:
             if not pending or handle != pending[0] or monotonic() >= pending[2]:
                 return "I need a fresh preview before checkout. Please choose Preview order."
             order = await self.call("place_order", confirmation_id=pending[1])
@@ -122,7 +212,7 @@ class Agent:
             state.options = []
             self.emit(type="order", order=order)
             reply = f"Order placed for ₹{order['total']}. Ask me to track your order."
-            return in_hinglish(reply) if text in {"haan", "हाँ", "हां"} else reply
+            return in_hinglish(reply) if answer in HINDI_YES else reply
         if text in NO:
             state.waiting = False
             if not pending and state.order_id:
@@ -132,6 +222,13 @@ class Agent:
             return "No order placed. Your cart is unchanged."
         # Only the original message above can grant consent.
         normalized = normalize(romanize(text))
+        # "do kar do" uses the same words but is an edit, so a rewrite wins.
+        if pending and affirms(text) and normalized in {text, CLARIFY}:
+            # Close to a yes, but not clear enough to spend money. Show it again.
+            cart = await self.call("view_cart")
+            self.emit(type="cart", cart=cart)
+            reply = await self.preview(cart)
+            return in_hinglish(reply) if normalized != text else reply
         if normalized != text and normalized in YES | {
             "cancel order",
             "cancel my order",
@@ -151,6 +248,11 @@ class Agent:
             state.options = []
             state.waiting = False
             return "Chat filters cleared. Your saved profile still applies."
+        if asks_eta(text):
+            return await self.arrival(text, cart)
+        if question := allergen_question(text):
+            ids = [l["dish_id"] for l in cart["lines"]] + state.options
+            return allergen_answer(question, ids)
         choice = re.fullmatch(
             r"(?:add |get |order |choose )?(?:the )?(?:option )?(first|second|third|[123])(?: one)?",
             text,
@@ -189,17 +291,48 @@ class Agent:
                 input_tokens=intent.input_tokens,
                 output_tokens=intent.output_tokens,
             )
-        limits, profile = await self.save(intent, text)
+        limits, profile, self.saved_budget = await self.save(intent, text)
+        if intent.new_budget is not None:
+            return self.budget_changed(intent.new_budget, profile, cart)
         action = intent.action
+        warning = clash(cart, profile)
+        browsing = intent.query or re.search(
+            r"\b(?:show|suggest|find|recommend|options)\b", text
+        )
+        if warning and (
+            action in {"clarify", "preview", "add"}
+            or (action == "search" and not browsing)
+        ):
+            state.waiting = False
+            return warning
         if action == "clarify":
+            if intent.question == WHICH_BUDGET:
+                return intent.question
             state.waiting = True
-            if intent.question == "Which listed allergen should I exclude?":
+            if intent.question == WHICH_ALLERGEN:
                 return intent.question
             return AMBIGUOUS
         if action == "cart":
-            return describe(cart)
+            return f"{describe(cart)}. {warning}" if warning else describe(cart)
         if action == "preview":
             return await self.preview(cart)
+        if intent.items:
+            state.waiting = False
+            return await self.add_several(intent, cart, profile, limits)
+        if intent.more:
+            # Without this dish in the cart, "one more dosa" is a normal request.
+            lines = [
+                l
+                for l in cart["lines"]
+                if not intent.target or named(intent.target, l["name"])
+            ]
+            if intent.target and not lines:
+                intent = Intent(
+                    action="add", query=intent.target, quantity=intent.quantity
+                )
+                action = "add"
+            elif len(lines) == 1:
+                intent.target = lines[0]["dish_id"]
         if action in ("track", "cancel"):
             if not state.order_id and action == "track":
                 state.order_id = await self.recall(False) or ""
@@ -214,7 +347,7 @@ class Agent:
             order = await self.call(action + "_order", order_id=state.order_id)
             self.emit(type="order", order=order)
             self.emit(type="cart", cart=cart)
-            return "Order status — " + order["status"].lower().replace("_", " ") + "."
+            return order_status(order)
         if action == "usual":
             dish = await self.recall(True)
             if not dish:
@@ -232,14 +365,20 @@ class Agent:
                 r"\b(swap|replace|change|instead|badal)\w*", text
             ):
                 return "Which dish should I replace?"
-            if action == "set" and not re.search(
-                r"\b(set|make|change|increase|decrease|portion|quantity|just|only|karo|kar)\w*",
-                text,
+            if (
+                action == "set"
+                and not intent.more
+                and not re.search(
+                    r"\b(set|make|change|increase|decrease|portion|quantity|just|only|karo|kar)\w*",
+                    text,
+                )
             ):
                 return "How many portions should I set?"
             old = target(cart, intent.target)
             if action != "swap":
                 qty = 0 if action == "remove" else intent.quantity
+                if qty and intent.more:
+                    qty += old["quantity"]
                 if (
                     qty is None
                     or qty < 0
@@ -250,12 +389,14 @@ class Agent:
                     r"\b(remove|delete|hata|nikal)\w*", text
                 ):
                     return "Which item should I remove?"
-                if (
-                    qty
-                    and old["unit_price"] * (qty - old["quantity"]) + cart["total"]
-                    > profile.budget
-                ):
-                    return f"That exceeds your ₹{profile.budget} budget. Would you like fewer portions?"
+                total = cart["total"] + old["unit_price"] * (
+                    (qty or 0) - old["quantity"]
+                )
+                if qty and total > profile.budget:
+                    return (
+                        f"That exceeds your ₹{profile.budget} budget. Would you like fewer portions?"
+                        + self.way_out(limits, profile, total)
+                    )
                 updated = await self.call(
                     "add_to_cart",
                     dish_id=old["dish_id"],
@@ -276,12 +417,150 @@ class Agent:
         climate = None
         if outdoors and intent.action == "search":
             climate = await weather.current(profile.city)
+        if warning and intent.action == "add":
+            return warning
         reply = await self.select(intent, cart, profile, limits, text, meal, climate)
         if outdoors and not climate and state.options and intent.action == "search":
-            return (
+            reply = (
                 f"I couldn’t check the weather, so these are top-rated picks.\n{reply}"
             )
+        return f"{warning}\n{reply}" if warning and action == "search" else reply
+
+    def way_out(self, limits: Limits, profile: Profile, need: int) -> str:
+        """How to lift a chat limit, but only if the saved profile would allow it."""
+        if limits.budget != profile.budget or not (
+            profile.budget < need <= self.saved_budget
+        ):
+            return ""
+        return (
+            f" You set a ₹{limits.budget} limit in this chat. "
+            f"Say “raise my budget to ₹{need}” to change it."
+        )
+
+    def budget_changed(self, wanted: int, profile: Profile, cart: dict) -> str:
+        if profile.budget < wanted:
+            return (
+                f"Your saved profile budget is ₹{profile.budget}, so I can’t go above "
+                "that in chat. You can change it in your profile."
+            )
+        reply = f"Your budget for this chat is now ₹{wanted}."
+        if cart["total"] > wanted:
+            reply += f" Your cart is ₹{cart['total']}, so it needs a smaller order before checkout."
+        if not cart["lines"]:
+            self.state.waiting = True
+            reply += f" {AMBIGUOUS}"
         return reply
+
+    async def arrival(self, text: str, cart: dict) -> str:
+        """Delivery time: the placed order if that is meant, else the current cart."""
+        state = self.state
+        order_id = state.order_id or await self.recall(False) or ""
+        if order_id and ("order" in text or not cart["lines"]):
+            order = await self.call("track_order", order_id=order_id)
+            finished = order["status"] in {"DELIVERED", "CANCELLED"}
+            if not finished or not cart["lines"]:
+                state.order_id = order_id
+                self.emit(type="order", order=order)
+                self.emit(type="cart", cart=cart)
+                if finished:
+                    return order_status(order)
+                return f"{order_status(order)} The estimate at checkout was {order['eta_minutes']} min."
+        if cart["lines"]:
+            return f"About {cart['eta_minutes']} min after you order. Say “checkout” when you’re ready."
+        return "Your cart is empty, so there’s no delivery time yet. Which dish would you like?"
+
+    async def add_several(
+        self, i: Intent, cart: dict, profile: Profile, limits: Limits
+    ) -> str:
+        """Add every requested dish from one restaurant, or change nothing."""
+        minimum = i.min_spice or 0
+        maximum = 5 if i.max_spice is None else i.max_spice
+        here = cart["restaurant_id"]
+        room = profile.budget - cart["total"]
+
+        def choices(menu: dict, name: str) -> list[dict]:
+            rank = relevance(name)
+            return sorted(
+                (
+                    d
+                    for d in menu["dishes"]
+                    if rank(d["name"], "", "") is not None
+                    and minimum <= d["spice_level"] <= maximum
+                    and (limits.eta is None or d["eta_minutes"] <= limits.eta)
+                ),
+                key=lambda d: (
+                    rank(d["name"], "", "") != 0,  # exact dish first
+                    -d["rating"],
+                    d["price"],
+                    d["id"],
+                ),
+            )
+
+        # Best rating at each restaurant that has the dish, for each dish.
+        offers: list[dict[str, float]] = []
+        menus = [await self.call("get_menu", restaurant_id=here)] if here else []
+        for _, name in i.items:
+            if not here:
+                menus = await self.call(
+                    "search_restaurants",
+                    query=name,
+                    min_spice=minimum,
+                    max_spice=maximum,
+                    max_eta_minutes=limits.eta,
+                    max_price=profile.budget,
+                )
+            found = {
+                m["restaurant_id"]: best[0]["rating"]
+                for m in menus
+                if (not i.restaurant or m["name"].casefold() == i.restaurant.casefold())
+                and (best := choices(m, name))
+            }
+            if not found:
+                where = " at your cart’s restaurant" if here else ""
+                return (
+                    f"I couldn’t find {name}{where} within ₹{profile.budget} and your "
+                    "restrictions, so I added nothing. Which dish would you like instead?"
+                )
+            offers.append(found)
+        shared = set.intersection(*(set(found) for found in offers))
+        lowest = 0
+        for rid in sorted(shared, key=lambda r: (-sum(o[r] for o in offers), r)):
+            menu = menus[0] if here else await self.call("get_menu", restaurant_id=rid)
+            options = [choices(menu, name)[:6] for _, name in i.items]
+            # Lists are in order of preference, so the first basket that fits is best.
+            for basket in sorted(
+                product(*(enumerate(o) for o in options)),
+                key=lambda b: sum(position for position, _ in b),
+            ):
+                picked = [d for _, d in basket]
+                if len({d["id"] for d in picked}) < len(picked):
+                    continue  # "Dosa and masala dosa" asks for two different dishes.
+                cost = sum(
+                    n * d["price"] for (n, _), d in zip(i.items, picked, strict=True)
+                )
+                if cost > room:
+                    lowest = min(lowest or cost, cost)
+                    continue
+                for (quantity, _), dish in zip(i.items, picked, strict=True):
+                    cart = await self.call(
+                        "add_to_cart",
+                        dish_id=dish["id"],
+                        quantity=quantity,
+                        expected=cart["quantities"],
+                    )
+                    self.emit(type="cart", cart=cart)
+                self.state.options = []
+                return await self.preview(cart)
+        if lowest:
+            total = cart["total"] + lowest
+            return (
+                f"That comes to at least ₹{total}, above your ₹{profile.budget} budget. "
+                "Would you like fewer portions?" + self.way_out(limits, profile, total)
+            )
+        return (
+            "Each order comes from one restaurant, and none that’s open has all of "
+            "those within your limits. Which dish should I start with?"
+        )
 
     async def select(
         self,
@@ -321,8 +600,6 @@ class Agent:
                     await self.call("get_menu", restaurant_id=cart["restaurant_id"])
                 ]
             elif key:
-                from app.services.catalogue import dishes
-
                 if key not in dishes:
                     return "I couldn’t find that dish. Which dish do you mean?"
                 menus = [
@@ -361,7 +638,7 @@ class Agent:
             minimum = 0
         candidates = []
         rank = relevance("" if key else query)
-        smaller_order_fits = False
+        cheapest = 0  # Lowest price that fits as a smaller order.
         for menu in menus:
             for d in menu["dishes"]:
                 if key and d["id"] != key or swap and d["id"] == swap["dish_id"]:
@@ -376,7 +653,8 @@ class Agent:
                 if limits.eta is not None and d["eta_minutes"] > limits.eta:
                     continue
                 if quantity * d["price"] > room:
-                    smaller_order_fits |= d["price"] <= room
+                    if d["price"] <= room:
+                        cheapest = min(cheapest or d["price"], d["price"])
                     continue
                 candidates.append((d, menu["name"]))
         candidates.sort(
@@ -393,8 +671,12 @@ class Agent:
             candidates = rank_for_weather(candidates, climate[0])
         self.state.options = [d["id"] for d, _ in candidates[:3]]
         if not candidates:
-            if smaller_order_fits:
-                return f"I can’t fit {quantity} portions into your ₹{profile.budget} budget with those filters. Would you like fewer?"
+            if cheapest:
+                need = profile.budget - room + quantity * cheapest
+                return (
+                    f"I can’t fit {quantity} portions into your ₹{profile.budget} budget with those filters. Would you like fewer?"
+                    + self.way_out(limits, profile, need)
+                )
             return f"I couldn’t find a match within ₹{profile.budget} and your restrictions. Which other dish should I try?"
         if i.action == "search":
             self.emit(
