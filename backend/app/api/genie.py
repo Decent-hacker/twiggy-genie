@@ -59,9 +59,18 @@ def remember(engine, key: str, intent: Intent | None, text: str):
                 intent.max_price,
                 intent.max_eta_minutes,
             )
-            # Only a price cap can be relaxed, and only by a direct request.
+            if intent.english:
+                english = intent.english.casefold()
+                if re.search(
+                    r"\bveg(?:etarian)?\b", re.sub(r"non[ -]?veg(?:etarian)?", "", text)
+                ):
+                    english = re.sub(r"\bvegan\b", "veg", english)
+                limits.tighten(english, [], "", None, None)
+            # Only direct requests can raise either cap.
             if intent.new_budget is not None:
                 limits.budget = intent.new_budget
+            if intent.new_eta is not None:
+                limits.eta = intent.new_eta
         if shop.basket.limits != limits.model_dump():
             shop.basket.limits = limits.model_dump()
             shop.basket.preview = shop.basket.preview_owner = shop.basket.expires_at = (

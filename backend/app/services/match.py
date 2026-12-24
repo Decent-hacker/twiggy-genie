@@ -86,12 +86,23 @@ class Query:
     jain: bool
 
     @property
+    def unknown(self) -> str:
+        """The first requested thing that no dish, cuisine or restaurant is called."""
+        return next(
+            (
+                part
+                for part in self.parts
+                if _NEGATIONS & set(part.split()) or _kind(part) == "unknown"
+            ),
+            "",
+        )
+
+    @property
     def valid(self) -> bool:
         return (
             self.min_spice <= self.max_spice
             and not (self.veg and self.nonveg)
-            and not any(_NEGATIONS & set(part.split()) for part in self.parts)
-            and all(_kind(part) != "unknown" for part in self.parts)
+            and not self.unknown
         )
 
 
