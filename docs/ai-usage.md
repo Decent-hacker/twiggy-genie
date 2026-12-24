@@ -67,6 +67,8 @@ Twiggy's AI coding assistant planned the group contract and wrote the invite rou
 
 Review and testing found four problems. The hot-weather keywords matched none of the 3,000 dishes, so they now use catalogue names and a test checks every condition against real data. An active group link could stop a host from repairing an invalid cart. Hindi speech arrives in Devanagari, which the parser could not read. On phones, a sign-in page style hid group errors and the cart heading, which the browser test had not checked.
 
-The first live run on Phase 8 stopped at row 16 when the local network dropped, and was discarded. The recorded run is a complete repeat. Phase 9 checks use a local server.
+The first live run on Phase 8 stopped at row 16 when the local network dropped, and was discarded. The Phase 8 result came from a complete repeat.
 
 A final audit against the brief found two faults that the earlier tests and the 40-intent run had missed. "Show me dosa" could return Gulab Jamun because the query also matched restaurant names. Gemini answered only 12 of 20 probe messages because one overloaded model was tried once. Dish names now take priority, and a second Gemini model is asked when the first fails or stalls. The same size of probe then got 20 of 20 answers. Both fixes have regression tests.
+
+The first CI run failed because a fast single-process test run hit the login rate limit. Tests now clear the counters between cases. Phase 9 was then deployed to Railway (`597de09`) and evaluated again, with 36 of 40 successes, no observed violations and no fallback rows.
