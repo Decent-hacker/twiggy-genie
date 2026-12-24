@@ -13,7 +13,7 @@ Take "Order something spicy under ₹300 within 30 minutes, no peanuts" on an em
 | 3 | Clear commands are read by local rules. Other messages go to Gemini, which can only fill in one form called `plan_intent`. | [intent.py](../backend/app/genie/intent.py), [planner.py](../backend/app/genie/planner.py) |
 | 4 | The price, time and peanut limits are saved with the cart. Later messages can only make them stricter, until "reset preferences". | `Limits.tighten` in [limits.py](../backend/app/genie/limits.py) |
 | 5 | Genie calls `search_restaurants` through MCP. The backend applies city, opening status, diet, allergens and budget. | [search.py](../backend/app/services/search.py), [catalogue.py](../backend/app/services/catalogue.py) |
-| 6 | Genie picks the best-rated dish that fits, then calls `add_to_cart` and `preview_order`. | `Agent.select`, [commerce.py](../backend/app/services/commerce.py) |
+| 6 | Genie sorts the dishes that fit: an exact name match first, then higher rating, then lower price. It takes the first one, then calls `add_to_cart` and `preview_order`. | `Agent.select`, [commerce.py](../backend/app/services/commerce.py) |
 | 7 | The browser gets the cart, total, ETA and a random preview handle. Nothing has been ordered. | `Agent.show` |
 
 ## Why the confirmation ID lives in code
@@ -51,4 +51,4 @@ The [evaluation notes](evaluation.md#walkthrough-failure) describe an earlier fa
 
 **What if Gemini is down?** A second model is tried, then a local parser. The parser alone also scored 36 of 40, but it understands fewer ways of asking.
 
-**What breaks with two servers?** Pending approvals and rate counters are in memory. A yes that reached the other server would find no pending approval and get a request for a fresh preview. It would not place an order.
+**What breaks with two servers?** Genie's preview handles and the rate counters are in memory. A yes that reached the other server would find no matching handle, so Genie would ask for a fresh preview and not place an order. The preview itself is in PostgreSQL, so MCP and API clients would not notice.

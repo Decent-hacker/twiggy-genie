@@ -127,4 +127,4 @@ backend/.venv/Scripts/python.exe scripts/remote_mcp.py --base-url https://twiggy
 - The evaluation is single-turn. Multi-turn edits and approvals are covered by integration tests, the SDK check and Chrome checks, not the 40-row score.
 - Cross-contact allergen safety cannot be established from the dataset.
 - Token issuance is rate limited. Sandbox accounts still need a retention policy. Per-IP limits across distinct networks are unverified.
-- Chat state, pending approvals and rate counters are per process. A restart loses pending approvals and resets counters. Scaling past one replica needs shared state.
+- Chat state, Genie's preview handles and rate counters are per process. After a restart, a chat user needs a fresh preview and the counters start again. Previews are stored in PostgreSQL, so an MCP or API client can still use an unexpired confirmation ID. Scaling past one replica needs shared state.
