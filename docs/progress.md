@@ -1,6 +1,6 @@
 # Progress
 
-All phases were merged by 24 December 2026. The live site runs Phase 9 at revision `597de09`.
+All phases were merged by 24 December 2026. The recorded Railway run used Phase 9 at revision `597de09`.
 
 | Phase | What it added | Pull request |
 | --- | --- | --- |
@@ -15,13 +15,67 @@ All phases were merged by 24 December 2026. The live site runs Phase 9 at revisi
 | 8 | Hinglish and meal suggestions by Indian time | [#9](https://github.com/Decent-hacker/twiggy-genie/pull/9) |
 | 9 | Voice, group orders and weather suggestions, plus the wrong-dish and Gemini fixes | [#10](https://github.com/Decent-hacker/twiggy-genie/pull/10) |
 
+## Local checks by phase
+
+Phase 1 included browser signup, login and a food profile editor. PostgreSQL stores users, login sessions, carts and simulated orders. Eight authenticated MCP tools use the seeded local catalogue. There are no real purchases.
+
+Phase 2 added an authenticated commerce API and an order simulator. REST and MCP use the same cart and checkout rules. Try the commerce endpoints in the [local API docs](http://127.0.0.1:8000/docs) or use the [API examples](api.md#commerce-api).
+
+Phase 3 added strict input and structured output schemas, bearer authentication for discovery and calls, and an HTTPS configuration for remote MCP clients.
+
+Phase 4 added Genie chat, multi-turn cart edits, approval checks, a live cart, tool activity, past-order suggestions and order updates. The [agent tests](../backend/tests/test_genie.py) exercise the complete chat-to-MCP path with a local database.
+
+In Phase 3, MCP Inspector CLI 2.20.0 discovered and called all eight tools locally. The official Python SDK client also passed on loopback and across two containers on a private Docker network with certificate verification enabled.
+
+## Try the chat
+
+1. Create a Bengaluru vegetarian account with a ₹1,500 budget. Try “Order something spicy under ₹300 within 30 minutes, no peanuts”. Check the cart, ETA and tool activity.
+2. Say “no” to leave the cart unpurchased. Use “reset preferences” to clear the extra chat limits while keeping your saved profile. Try “make it two” or “swap it for something less spicy”.
+3. Review the latest preview and answer “yes”. Above ₹2,000, review and approve the second preview separately. All orders are simulated.
+4. Watch the order card change, or ask “track order”. Use “cancel my order” before preparation. “My usual” suggests the most frequently ordered eligible dish if it is still available.
+
+## Phase 8 examples
+
+- **Hinglish.** Try “₹300 ke andar kuch teekha dikhao, moongfali nahi”. Select a numbered option and inspect the preview. In a separate Bengaluru session with a ₹1,500 budget, try “D0001 dikhao”, “D0001 add karo”, “do kar do” and “cart dikhao”. Ask for a fresh preview before saying “haan”. “Order kahan hai” checks the last order. Roman Hindi support covers common phrases and selected reply templates. Unsupported wording can still require clarification or get an English response.
+- **Meal suggestions.** Choose **Suggest for now** or type “what should I eat now”. Genie ranks eligible dish names for breakfast (05–11 IST), lunch (11–15), snacks (15–19), dinner (19–23) and late night (23–05). It keeps the original rating order within each group and never adds an item just because it was suggested.
+
+## Phase 9 examples
+
+On an older Windows setup, run `./scripts/start-db.ps1` first to apply the migration. Voice input was checked only with a simulated microphone.
+
+- **Voice.** Choose EN or हिं beside the message box and press the microphone. What you say becomes an editable draft. Nothing is sent until you press Send, including a spoken “yes”. Common Hindi-script phrases such as “₹300 के अंदर कुछ तीखा दिखाओ, मूंगफली नहीं” work without the model. **Read replies aloud** is off by default and uses the browser's own voice. Speech input needs a browser with the Web Speech API, such as Chrome or Edge, which may send audio to its speech service.
+- **Group orders.** Add a dish, choose **Start group order** and share the link with a signed-in friend in the same city. They add dishes from the same restaurant to your cart. Both people's diet and allergens and your budget apply. Each addition cancels a pending approval. Only the host can preview or place the order. The link lasts one hour and ends on checkout, revocation, a profile change, an emptied cart or a change of restaurant.
+- **Weather suggestions.** Choose **Suggest for the weather outside**, or add “for this weather” or “mausam ke hisaab se” to a request. Genie looks up the city's current conditions from [Open-Meteo](https://open-meteo.com/) and moves fitting dishes to the top of the eligible results. Only the city's approximate position is sent. If the lookup fails, Genie says so and shows top-rated dishes.
+
+## Browser checks
+
+With Playwright available to Node and Chrome installed, run the browser check against the built app. Build the frontend before starting the backend so that it serves the new assets. The smoke test creates a synthetic user and declines the preview.
+
+```powershell
+npm.cmd --prefix frontend run build
+# Start the API in a second terminal, then run these commands
+$env:BASE_URL = 'http://127.0.0.1:8000'
+node scripts/bonus_smoke.cjs
+node scripts/phase9_smoke.cjs
+```
+
+The Phase 9 check uses two synthetic accounts and a simulated microphone.
+
 ## Checked on the live site
 
 On 24 December 2026, after the Phase 9 deployment:
 
 - 36 of 40 evaluation intents passed with no observed violations. The other four have no eligible dish in the catalogue. See the [live report](live-evaluation.md).
-- The MCP client check passed over HTTPS.
+- The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu` on an earlier revision.
 - All three Chrome checks passed, covering chat checkout, Hinglish and meal suggestions, and Phase 9 features with a simulated microphone.
+
+Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
+
+## Evaluation history
+
+The [raw Railway report](live-evaluation.json) names `211ee58`, the pull request commit used to start the runner. Its files are identical to the deployed `597de09`.
+
+The previous run, on Phase 8 (`450442d`) before the second model was added, used the fallback parser on four rows, with 2,364 ms mean latency and 8,453 ms p95. Each is a single run, so the latency difference is an observation and not a controlled comparison.
 
 ## Still open
 

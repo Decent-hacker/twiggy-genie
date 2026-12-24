@@ -48,3 +48,19 @@ def test_missing_frontend_is_skipped(engine, tmp_path):
     client = TestClient(create_app(engine, tmp_path / "absent"))
     assert client.get("/").status_code == 404
     assert client.get("/api/health").status_code == 200
+
+
+def test_head_matches_get(tmp_path):
+    client = TestClient(create_app(frontend=site(tmp_path)))
+    for path in ("/", "/tiffin.svg", "/api/health"):
+        get = client.get(path)
+        head = client.head(path)
+        assert head.status_code == get.status_code == 200
+        assert head.content == b""
+        assert head.headers == get.headers
+
+
+def test_head_keeps_mcp_protected(tmp_path):
+    client = TestClient(create_app(frontend=site(tmp_path)))
+    assert client.head("/mcp").status_code == 401
+    assert client.head("/nope").status_code == 404

@@ -1,8 +1,10 @@
+from dataclasses import replace
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.mcp.contracts import Menu, Profile
+from app.mcp.contracts import Dish, Menu, Profile
 from app.services.catalogue import menu, restaurants
-from app.services.match import relevance
+from app.services.match import name_words, part_rank, understand
 
 
 class Filters(BaseModel):
@@ -31,9 +33,17 @@ class Filters(BaseModel):
 
 def search(profile: Profile, filters: Filters) -> list[Menu]:
     """Return the three best matching dishes per open restaurant."""
+    query = understand(filters.query)
+    if filters.min_spice > 0 or filters.max_spice < 5:
+        query = replace(query, min_spice=filters.min_spice, max_spice=filters.max_spice)
+    if filters.veg:
+        query = replace(query, veg=True, nonveg=False)
+    if not query.valid:
+        return []
+
+    ranks = [part_rank(part) for part in query.parts or ("",)]
+    cuisine = " ".join(name_words(filters.cuisine))
     results = []
-    rank = relevance(filters.query)
-    cuisine = filters.cuisine.casefold()
     for key, r in restaurants.items():
         if (
             not r["is_open"]
@@ -43,21 +53,39 @@ def search(profile: Profile, filters: Filters) -> list[Menu]:
         ):
             continue
         result = menu(profile, key)
-        matches = [
-            (score, d)
+        eligible = [
+            d
             for d in result.dishes
-            if (score := rank(d.name, result.name, result.cuisine)) is not None
-            and (not filters.veg or d.veg_type == "veg")
+            if (not query.veg or d.veg_type == "veg")
+            and (not query.nonveg or d.veg_type != "veg")
+            and (not query.jain or d.jain_friendly)
             and filters.min_price <= d.price
             and (filters.max_price is None or d.price <= filters.max_price)
             and (
                 filters.max_eta_minutes is None
                 or d.eta_minutes <= filters.max_eta_minutes
             )
-            and filters.min_spice <= d.spice_level <= filters.max_spice
+            and query.min_spice <= d.spice_level <= query.max_spice
         ]
-        if matches:
-            matches.sort(key=lambda m: (m[0], -m[1].rating, m[1].price, m[1].id))
-            result.dishes = [d for _, d in matches[:3]]
-            results.append(result)
-    return sorted(results, key=lambda r: (-r.rating, r.restaurant_id))
+        # Reserve one spot per requested dish before filling any spare spots.
+        best: dict[str, Dish] = {}
+        matches = []
+        complete = True
+        for rank in ranks:
+            part = [
+                (score, -d.rating, d.price, d.id, d)
+                for d in eligible
+                if (score := rank(d.name, result.name, result.cuisine)) is not None
+            ]
+            if not part:
+                complete = False
+                continue
+            first = min(part)[-1]
+            best[first.id] = first
+            matches.extend(part)
+        if best:
+            for *_, dish in sorted(matches):
+                best[dish.id] = dish
+            result.dishes = list(best.values())[:3]
+            results.append((not complete, -result.rating, key, result))
+    return [row[-1] for row in sorted(results)]

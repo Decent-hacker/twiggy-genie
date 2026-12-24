@@ -22,13 +22,13 @@ def mount_frontend(app: FastAPI, root: Path | None = None) -> bool:
     index = dist / "index.html"
     icon = dist / "tiffin.svg"
 
-    @app.get("/", include_in_schema=False)
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
     def home():
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
     if icon.is_file():
 
-        @app.get("/tiffin.svg", include_in_schema=False)
+        @app.api_route("/tiffin.svg", methods=["GET", "HEAD"], include_in_schema=False)
         def tiffin():
             return FileResponse(icon)
 
