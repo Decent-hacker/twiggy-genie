@@ -16,6 +16,8 @@ Phase 1 includes browser signup, login and a food profile editor. PostgreSQL sto
 
 Phase 2 adds an authenticated commerce API and an order simulator. REST and MCP use the same cart and checkout rules. The browser currently shows account management. Try the commerce endpoints in the [local API docs](http://127.0.0.1:8000/docs) or use the commands below.
 
+Phase 3 adds strict input and structured output schemas, bearer authentication for discovery and calls, and an HTTPS configuration for remote MCP clients. The public submission URL is still pending.
+
 ## Start on Windows
 
 Use PowerShell from the repo root with Docker Desktop running Linux containers, uv and Node.js 24 including npm. Setup uses Python 3.12, installs locked dependencies, starts PostgreSQL 17 on 127.0.0.1:55432, applies Alembic migrations and seeds the catalogue. The first run creates a local ignored `.env` with random database passwords. Keep this file with the local volume. See [.env.example](.env.example) for the variable names. Use a local development database for setup and tests.
@@ -43,6 +45,21 @@ $auth = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/eval/token
 Each POST creates a fresh one-hour sandbox identity. Configure MCP Inspector with Streamable HTTP, URL `http://127.0.0.1:8000/mcp` and an Authorization header containing `Bearer ` followed by the value of `$auth.token`. Keep tokens out of logs and Git.
 
 Try `search_restaurants`, `get_menu(restaurant_id="R001")`, `add_to_cart(dish_id="D0001")`, `view_cart` and `preview_order`. Show the cart and obtain approval before `place_order(confirmation_id=...)`. Read the SDK's structured `result` for placement. A second preview requires a fresh approval. Use the resulting order ID with `track_order` or `cancel_order`.
+
+The server rejects unknown arguments. For cart edits, use `add_to_cart(dish_id="D0001", quantity=2, replace=true)` to set the quantity, or zero with `replace=true` to remove the line. Search and placement wrap their structured values in `result`. Other tools return an object directly. Check `isError` before reading structured data.
+
+Confirmation IDs last 300 seconds and work once on the issuing login. A new preview or successful cart edit invalidates the previous ID. Above ₹2,000 the first submission returns another preview with a fresh ID. Ask again and submit the second ID only after approval. Only a response with an `order_id` indicates a purchase.
+
+### Remote MCP setup
+
+Build with `docker build -t twiggy-api:phase3 .`. Supply `DATABASE_URL` at runtime and run `alembic upgrade head` against that database before serving. Set `TWIGGY_PUBLIC_ORIGIN` to the exact HTTPS origin, e.g. `https://twiggy.example.org`. The MCP URL ends in `/mcp`. Keep the origin variable unset for local development.
+
+Terminate TLS at Uvicorn or a trusted proxy that preserves Host and forwards the original scheme. Restrict forwarded headers to that proxy. Configure Inspector with the public URL and a token from the same server. The smoke test creates sandbox accounts, places a simulated order and cancels it.
+
+```powershell
+backend/.venv/Scripts/python.exe scripts/smoke.py --base-url https://twiggy.example.org
+# For private TLS, append --ca-file path/to/ca.pem
+```
 
 ## Commerce API
 
@@ -87,10 +104,10 @@ Expect 401 for invalid sessions, 404 for inaccessible resources, 409 for cart an
 backend/.venv/Scripts/python.exe scripts/smoke.py
 ```
 
-The verification script runs Ruff, mypy, pytest and the frontend type check and build. Integration tests create isolated PostgreSQL schemas and exercise login, persistence, concurrent checkout and owner boundaries. The loopback test runs all eight tools through the official Python client. MCP Inspector discovered the tools and returned the R001 menu locally in Phase 0.
+The verification script runs Ruff, mypy, pytest and the frontend type check and build. Integration tests create isolated PostgreSQL schemas and exercise login, persistence, concurrent checkout and owner boundaries. In Phase 3, MCP Inspector CLI 2.20.0 discovered and called all eight tools locally. The official Python SDK client also passed on loopback and across two containers on a private Docker network with certificate verification enabled.
 
 **M6 has not run.** There is no agent success rate, cost or latency result yet. See [evaluation design](docs/evaluation.md), [architecture](ARCHITECTURE.md) and [AI usage](docs/ai-usage.md).
 
 ## Remaining before submission
 
-Deployment, remote Inspector verification, Genie chat with explicit consent and live cart, and end-to-end agent evals remain open. The Compose service runs the database only. Before exposing the app publicly, configure HTTPS, secure cookies, rate limits for the evaluation endpoint and retention for expired identities.
+Deployment, public Inspector verification, Genie chat with explicit consent and live cart, and end-to-end agent evals remain open. The Compose service runs the database only. Before exposing the app publicly, verify HTTPS and secure cookies, add shared rate limits across workers and set retention for expired identities.

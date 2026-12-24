@@ -115,7 +115,8 @@ def create_user(db: Session, profile: Profile, **credentials) -> User:
 class Throttle:
     """Bound local authentication attempts per client. Use a shared limiter at deployment."""
 
-    def __init__(self):
+    def __init__(self, attempts: int = 20):
+        self.attempts = attempts
         self.lock = Lock()
         self.hits: dict[str, deque[float]] = {}
 
@@ -130,12 +131,13 @@ class Throttle:
             hits = self.hits.setdefault(address, deque())
             while hits and hits[0] <= now - 60:
                 hits.popleft()
-            if len(hits) >= 20:
+            if len(hits) >= self.attempts:
                 raise HTTPException(429, "Too many attempts. Try again in a minute.")
             hits.append(now)
 
 
 limit = Throttle()
+eval_limit = Throttle(120)
 
 
 @router.post("/auth/signup", status_code=201, dependencies=[Depends(limit)])
@@ -190,7 +192,7 @@ def logout(
         response.delete_cookie(COOKIE, path="/api")
 
 
-@router.post("/eval/token")
+@router.post("/eval/token", dependencies=[Depends(eval_limit)])
 def eval_token(
     profile: Profile,
     request: Request,

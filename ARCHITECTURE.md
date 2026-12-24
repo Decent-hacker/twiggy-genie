@@ -6,6 +6,10 @@
 
 FastAPI owns the lifespan of the official Python MCP server. The SDK handles Streamable HTTP at `/mcp`. REST covers account creation, login, logout, profiles, health and evaluation identities. The browser uses an HttpOnly SameSite Strict cookie and a custom header. MCP requires a bearer token.
 
+## MCP boundary
+
+The stateless Streamable HTTP transport checks one bearer header on every request, including discovery. Tools receive identity through a request context. The SDK validates typed inputs and emits structured results. The adapter rejects undeclared fields, hides raw validation inputs and returns generic errors for unexpected failures. MCP bodies are limited to 64 KiB. The SDK checks local hosts by default. With `TWIGGY_PUBLIC_ORIGIN` set, the application requires HTTPS and MCP checks the configured Host and any supplied Origin. Evaluation token issuance is limited to 120 attempts per client address per minute per process.
+
 ## PostgreSQL ownership
 
 - `users` holds a UUID, case-normalized email and Argon2id password hash, address, optional coordinates, diet, allergens and default budget. Evaluation users have no email or password and their profiles are immutable.
@@ -19,7 +23,7 @@ The import verifies the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploa
 
 Search returns up to three matching dishes per restaurant. Menu and mutation checks use profile diet, declared allergens, city, availability and budget. Jain requires vegetarian plus the Jain flag. Eggetarian allows veg and egg. An unknown allergen fails profile validation. The dataset cannot establish cross-contact safety. The simulator uses the city restaurant centroid until user coordinates exist. Travel minutes are rounded up from great-circle distance at 25 km/h. Cart ETA uses the slowest dish plus one trip. One restaurant per cart, INR item totals only, no invented fees.
 
-An opaque preview is stored on the owner's cart for 300 seconds and bound to the issuing login. A new preview replaces the old one. Successful edits invalidate it. Placement consumes the ID, rechecks eligibility and compares quantities, total and ETA. Above ₹2,000 the first placement returns another preview. A direct client can submit both IDs, so Genie still needs a server-side record of separate human approvals.
+The cart stores the preview and a SHA-256 digest of its random confirmation ID for 300 seconds, bound to the issuing login. A new preview replaces the old one. Successful edits invalidate it. Placement consumes the ID under the owner lock, rechecks eligibility and compares the restaurant, line prices, quantities, total and ETA. Above ₹2,000 the first placement returns another preview. A direct client can submit both IDs, so Genie still needs a server-side record of separate human approvals.
 
 ## Order simulator
 
@@ -33,7 +37,7 @@ The app runs a background tick at startup and every five seconds. It uses Postgr
 - [DoorDash CLI](https://github.com/doordash-oss/doordash-cli) separates building, previewing and checking out. Test each transition independently of model text.
 - [Zomato manifest](https://github.com/Zomato/mcp-server-manifest) connects location, menus and tracking. Add a saved delivery address before computing real ETAs. QR payments are outside this brief.
 - [Swiggy manifest](https://github.com/Swiggy/swiggy-mcp-server-manifest) and [builder docs](https://mcp.swiggy.com/builders/docs/) inform the remote transport, bill review and cross-client cart conflict tests. Twiggy must retain the specified bearer-token entry point and cancellation tool.
-- [Switchboard](https://github.com/boss6825/switchboard) coordinates development reviews only. Claude Code reviewed the intent file read-only. Its conclusions were checked against the dataset.
+- [Switchboard](https://github.com/boss6825/switchboard) coordinates development reviews and isolated implementation jobs. See the [AI usage log](docs/ai-usage.md).
 
 ## Build sequence
 
