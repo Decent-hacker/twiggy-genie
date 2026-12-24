@@ -132,9 +132,12 @@ class Agent:
                 }
             )
             intent = await parse(text, context)
-        if intent.input_tokens:
+        if intent.mode != "local":
             self.emit(
                 type="usage",
+                mode=intent.mode,
+                model=intent.model,
+                cost_usd=intent.cost_usd,
                 input_tokens=intent.input_tokens,
                 output_tokens=intent.output_tokens,
             )
@@ -328,6 +331,13 @@ class Agent:
                 return f"I can’t fit {quantity} portions into your ₹{profile.budget} budget with those filters. Would you like fewer?"
             return "I couldn’t find a match within your restrictions. Which other dish should I try?"
         if i.action == "search":
+            self.emit(
+                type="options",
+                dishes=[
+                    {"id": d["id"], "eta_minutes": d["eta_minutes"]}
+                    for d, _ in candidates[:3]
+                ],
+            )
             return (
                 "\n".join(
                     f"{n}. {d['name']} from {r} · ₹{d['price']} · {d['eta_minutes']} min · spice {d['spice_level']}/5"

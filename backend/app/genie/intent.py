@@ -1,8 +1,9 @@
 """Use deterministic controls for edits and consent. Gemini only proposes intent."""
 
+import os
 import re
 
-from app.genie.planner import Intent, plan
+from app.genie.planner import Intent, configured_model, plan
 
 NUMBERS = {
     "one": 1,
@@ -99,6 +100,10 @@ async def parse(text: str, context: str) -> Intent:
         return direct
     model = await plan(text, context)
     intent = model or Intent(action="clarify")
+    if model is None and os.getenv("GEMINI_API_KEY", "").strip():
+        intent.mode = "fallback"
+        intent.model = configured_model()
+        intent.cost_usd = None
     browse = re.search(
         r"\b(suggest|find|recommend|show|options|list|batao|search)\b", text
     )
