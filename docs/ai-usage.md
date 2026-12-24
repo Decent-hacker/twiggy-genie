@@ -1,5 +1,31 @@
 # AI usage log
 
+## What I decided and checked
+
+### Which design choice did I make myself?
+
+_To be written by me._
+
+### Which AI suggestion did I reject, and why?
+
+_To be written by me._
+
+### How did I check the generated code?
+
+_To be written by me._
+
+### What failure did I reproduce?
+
+_To be written by me._
+
+### How did I test checkout consent?
+
+_To be written by me._
+
+### What did I verify about the evaluation score?
+
+_To be written by me._
+
 ## Phase 5
 
 Claude Code implemented the HTTP runner (`cl-1224-5015d5`), catalogue scorer (`cl-1224-f12c8a`), reports (`cl-1224-444c5b`) and associated tests in parallel Switchboard worktrees. Twiggy's AI coding assistant integrated the modules, added option and cost telemetry, tightened checks for stale previews, unsolicited purchases, ETA and quantities, and verified the reports against raw catalogue data. The offline run exposed a missing named-restaurant clarification. The fallback parser now checks the venue before asking for a different one.
