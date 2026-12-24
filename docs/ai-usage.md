@@ -21,3 +21,7 @@ Twiggy's AI coding assistant implemented PostgreSQL persistence, account routes,
 ## Phase 2
 
 Twiggy's AI coding assistant added the shared commerce service, REST endpoints, simulator and regression tests. Claude Code reviewed edge cases through Switchboard and flagged the default spice filter. A count of the original JSON found 430 dishes at level zero. A search for Rasmalai at R007 failed before the fix. Both transports now support levels 0–5, and the regression test compares their results. This is a catalogue failure, separate from the pending agent evaluation.
+
+## Phase 4
+
+Claude Code implemented the React chat and cart in Switchboard job `cl-1224-f8ad08` and the Gemini intent planner in `cl-1224-ed299e`. Twiggy's AI coding assistant integrated both, implemented the MCP client, conversation flow, cart limits, approvals, order memory and status stream, and added integration tests. The initial model returned HTTP 404 for generation despite a successful metadata request. A synthetic function call succeeded on `gemini-3.1-flash-lite`. Chrome checks covered desktop and mobile checkout and a live status change.

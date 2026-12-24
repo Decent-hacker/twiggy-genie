@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
+import Genie from './Genie'
 
 const cities = ['Bengaluru', 'Chennai', 'Delhi', 'Hyderabad', 'Mumbai', 'Pune']
 const diets = { veg: 'Vegetarian', jain: 'Jain', eggetarian: 'Eggetarian', nonveg: 'Non-vegetarian' }
@@ -57,7 +58,7 @@ function Preferences({ profile }: { profile?: Profile }) {
 }
 
 function App() {
-  const [mode, setMode] = useState<'loading'|'login'|'signup'|'profile'>('loading')
+  const [mode, setMode] = useState<'loading'|'login'|'signup'|'profile'|'chat'>('loading')
   const [profile, setProfile] = useState<Profile>()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -75,7 +76,7 @@ function App() {
     request('profile').then(data => {
       if (!data) return signedOut()
       setProfile(data)
-      setMode('profile')
+      setMode('chat')
     }).catch(error => { signedOut(); fail(error) })
   }, [])
 
@@ -105,7 +106,7 @@ function App() {
         return setMessage('Session expired. Please sign in again.')
       }
       setProfile(editing ? data : data.profile)
-      setMode('profile')
+      setMode('chat')
       setMessage(editing ? 'Preferences saved.' : '')
     } catch (error) { fail(error) }
     finally { setBusy(false) }
@@ -121,6 +122,7 @@ function App() {
     finally { setBusy(false) }
   }
 
+  if (mode === 'chat' && profile) return <Genie profile={profile} onProfile={() => {setMessage('');setMode('profile')}} onLogout={logout}/>
   return <main>
     <aside>
       <strong>Twiggy Genie</strong>
@@ -140,6 +142,7 @@ function App() {
           {editing && <p>Changing your profile clears the cart and cancels any pending checkout confirmation.</p>}
           <div role="status">{message}</div>
           <button disabled={busy} type="submit">{busy ? 'Please wait…' : editing ? 'Save preferences' : login ? 'Sign in' : 'Create account'}</button>
+          {editing && <button type="button" className="link" onClick={()=>setMode('chat')}>Back to Genie</button>}
           <button disabled={busy} type="button" className="link" onClick={editing ? logout : () => { setMessage(''); setMode(login ? 'signup' : 'login') }}>
             {editing ? 'Sign out' : login ? 'New here? Create an account' : 'Already registered? Sign in'}
           </button>

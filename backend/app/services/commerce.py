@@ -3,10 +3,11 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import digest, identity
 from app.database.models import Basket, Purchase
+from app.genie.limits import Limits
 from app.mcp.contracts import Cart, Menu, Order, Preview
 from app.services.catalogue import menu
 from app.services.checkout import Session as Checkout
-from app.services.errors import Unavailable
+from app.services.errors import CommerceError, Unavailable
 from app.services.search import Filters, search
 
 
@@ -18,15 +19,17 @@ class Commerce:
         self.key = key
         self.user = identity(db, key, lock=True)
         self.profile = self.user.profile()
+        self.basket = db.get_one(Basket, self.user.id)
+        self.limits = Limits.model_validate(self.basket.limits)
 
     def search(self, filters: Filters) -> list[Menu]:
-        return search(self.profile, filters)
+        return search(self.limits.apply(self.profile), filters)
 
     def menu(self, restaurant_id: str) -> Menu:
-        return menu(self.profile, restaurant_id)
+        return menu(self.limits.apply(self.profile), restaurant_id)
 
     def _checkout(self) -> tuple[Basket, Checkout]:
-        basket = self.db.get_one(Basket, self.user.id)
+        basket = self.basket
         state = Checkout(self.profile, items=basket.items.copy())
         if basket.preview and basket.preview_owner == self.key and basket.expires_at:
             state.pending = (Preview.model_validate(basket.preview), basket.expires_at)
@@ -49,29 +52,58 @@ class Commerce:
         _, state = self._checkout()
         return state.cart(state.items)
 
-    def add(self, dish_id: str, quantity: int, replace: bool = False) -> Cart:
+    def check_limits(self, cart: Cart) -> None:
+        self.limits.validate_items(
+            self.profile, cart.quantities, cart.total, cart.eta_minutes
+        )
+
+    def add(
+        self,
+        dish_id: str,
+        quantity: int,
+        replace: bool = False,
+        swap_out: str | None = None,
+        expected: dict[str, int] | None = None,
+    ) -> Cart:
         basket, state = self._checkout()
+        if expected is not None and expected != state.items:
+            raise CommerceError("Your cart changed. Please check it again.")
+        if swap_out:
+            if (
+                swap_out not in state.items
+                or quantity <= 0
+                or replace
+                or swap_out == dish_id
+            ):
+                raise CommerceError("Invalid replacement")
+            state.items.pop(swap_out)
         result = state.add(dish_id, quantity, replace)
+        if quantity:
+            self.check_limits(result)
         self._save(basket, state)
         return result
 
     def replace_cart(self, items: dict[str, int]) -> Cart:
         basket, state = self._checkout()
         result = state.update(items)
+        self.check_limits(result)
         self._save(basket, state)
         return result
 
     def preview(self) -> Preview:
         basket, state = self._checkout()
         result = state.preview()
+        self.check_limits(result)
         self._save(basket, state)
         return result
 
     def place(self, confirmation_id: str) -> Order | Preview:
         basket, state = self._checkout()
         result = state.place(digest(confirmation_id))
+        self.check_limits(result)
         self._save(basket, state)
         if isinstance(result, Order):
+            basket.limits = {}
             self.db.add(
                 Purchase(
                     id=result.order_id,

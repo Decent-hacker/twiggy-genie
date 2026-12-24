@@ -10,6 +10,18 @@ FastAPI owns the lifespan of the official Python MCP server. The SDK handles Str
 
 The stateless Streamable HTTP transport checks one bearer header on every request, including discovery. Tools receive identity through a request context. The SDK validates typed inputs and emits structured results. The adapter rejects undeclared fields, hides raw validation inputs and returns generic errors for unexpected failures. MCP bodies are limited to 64 KiB. The SDK checks local hosts by default. With `TWIGGY_PUBLIC_ORIGIN` set, the application requires HTTPS and MCP checks the configured Host and any supplied Origin. Evaluation token issuance is limited to 120 attempts per client address per minute per process.
 
+## Genie
+
+The browser posts one message at a time. FastAPI authenticates the browser cookie or bearer token and creates an official Python MCP client with an in-process HTTP transport. The client sends its bearer header to the same mounted `/mcp` route used externally. There is no model access to credentials, checkout IDs, addresses from the profile or raw restaurant descriptions.
+
+The planner handles explicit commands locally and sends other requests to Gemini's `plan_intent` function. The model can propose a search or an edit. Only application code can submit checkout. Genie asks one question for a missing or non-unique edit target. It resolves suggestions against the current menu and sends expected cart quantities on writes. An optional `swap_out` on `add_to_cart` removes and adds within a single database transaction.
+
+The cart stores additional diet, allergen, total and ETA limits. Each new restriction narrows the allowed set. Profile edits, successful orders and the exact command “reset preferences” clear chat limits. A reset leaves saved profile restrictions in force. Reducing a cap below an existing cart blocks checkout until the conflict is resolved.
+
+Each login has a process-local lock, option IDs and one pending approval. The UI receives a random handle instead of the MCP confirmation ID. The next turn consumes that handle even on refusal or an edit. Only an allowlisted affirmative with the matching unexpired handle can call placement. High-value orders rotate both IDs. A worker restart loses pending approvals and suggestion references. The user can request a fresh preview against the durable cart.
+
+Tool summaries, cart snapshots, previews and text chunks stream as NDJSON. Server-sent events check `track_order` every three seconds and send status changes until delivery or cancellation. History queries scope the latest 20 orders to the authenticated user. “My usual” ranks dishes by frequency in non-cancelled orders and checks the top choice against current menu rules. Neither the chat transcript nor model prompts are stored in PostgreSQL.
+
 ## PostgreSQL ownership
 
 - `users` holds a UUID, case-normalized email and Argon2id password hash, address, optional coordinates, diet, allergens and default budget. Evaluation users have no email or password and their profiles are immutable.
@@ -23,7 +35,7 @@ The import verifies the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploa
 
 Search returns up to three matching dishes per restaurant. Menu and mutation checks use profile diet, declared allergens, city, availability and budget. Jain requires vegetarian plus the Jain flag. Eggetarian allows veg and egg. An unknown allergen fails profile validation. The dataset cannot establish cross-contact safety. The simulator uses the city restaurant centroid until user coordinates exist. Travel minutes are rounded up from great-circle distance at 25 km/h. Cart ETA uses the slowest dish plus one trip. One restaurant per cart, INR item totals only, no invented fees.
 
-The cart stores the preview and a SHA-256 digest of its random confirmation ID for 300 seconds, bound to the issuing login. A new preview replaces the old one. Successful edits invalidate it. Placement consumes the ID under the owner lock, rechecks eligibility and compares the restaurant, line prices, quantities, total and ETA. Above ₹2,000 the first placement returns another preview. A direct client can submit both IDs, so Genie still needs a server-side record of separate human approvals.
+The cart stores the preview and a SHA-256 digest of its random confirmation ID for 300 seconds, bound to the issuing login. A new preview replaces the old one. Successful edits invalidate it. Placement consumes the ID under the owner lock, rechecks eligibility and compares the restaurant, line prices, quantities, total and ETA. Above ₹2,000 the first placement returns another preview. A direct client can submit both IDs, so Genie additionally checks two separate affirmative turns on the server.
 
 ## Order simulator
 
@@ -42,6 +54,6 @@ The app runs a background tick at startup and every five seconds. It uses Postgr
 ## Build sequence
 
 1. **M2** Local REST and MCP share search, cart, ownership and simulation. Validate their public deployment before submission.
-2. **M3/M5** Require HTTPS, explicit allowed hosts and origins, scoped test identities and bounded token issuance. Validate the deployed URL in Inspector. Move hard request constraints into the session so follow-up calls cannot discard them. Keep the profile cap until an explicit change, and never relax dietary restrictions.
-3. **M4/G1/G3** Have Genie call the same MCP endpoint from the server. Persist selected dish IDs, quantities and constraints per conversation. Ask one question when an edit has multiple targets or none. Invalidate consent after any change. Only a fresh affirmative turn against the displayed preview can trigger placement. Stream sanitized tool events and cart snapshots, then order events via SSE.
+2. **M3/M5** Require HTTPS, explicit allowed hosts and origins, scoped test identities and bounded token issuance. Validate the deployed URL in Inspector. Verify that follow-up calls enforce conversational limits stored on the cart. Keep the profile cap until an explicit change, and never relax dietary restrictions.
+3. **M4/G1/G2/G3** Repeat the local chat, consent, memory and live tracking checks on the deployed site. Test reconnects and cross-worker behavior before scaling.
 4. **M6** Run the [evaluation plan](docs/evaluation.md). Prioritize Hinglish and voice after the safety suite passes. Keep group permissions separate from checkout authority.
