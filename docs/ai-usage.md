@@ -48,3 +48,9 @@ Claude Code worked through Switchboard on isolated tasks.
 | `cl-1224-830ae9` | Reject empty or malformed chat streams |
 
 The coordinating assistant integrated the changes, corrected the signup flow, tightened report redaction and consistency checks, configured Railway and ran verification. The live report predates the stricter stream checks. The revised runner rechecked the stored summary and repeated intents 4 and 1 against the deployed application.
+
+## Phase 7
+
+Claude Code used six isolated Switchboard jobs. Jobs `cl-1224-9a64fb` and `cl-1224-411d4d` implemented the catalogue audit and offline evidence checker. Job `cl-1224-5cda29` added multi-turn regressions. Jobs `cl-1224-62d579`, `cl-1224-44a8b7` and `cl-1224-afacb7` drafted response middleware, continuous integration and submission guidance.
+
+The coordinating assistant implemented bounded auth request queues, integrated the middleware, corrected CI configuration and checked the submission mapping against the brief. Tests reproduced misleading replies for unavailable multi-portion requests and ambiguous cancellation. The agent now suggests fewer portions only if a smaller order fits. A bare cancel after placement explains how to request cancellation. The strict score still counts catalogue misses as failures.

@@ -1,9 +1,10 @@
 import os
 from collections import deque
 from hashlib import sha256
+from math import ceil
 from secrets import token_urlsafe
 from threading import Lock
-from time import time
+from time import monotonic, time
 from typing import Annotated
 
 from argon2 import PasswordHasher
@@ -113,31 +114,43 @@ def create_user(db: Session, profile: Profile, **credentials) -> User:
 
 
 class Throttle:
-    """Bound local authentication attempts per client. Use a shared limiter at deployment."""
+    """Bound both requests and tracked addresses within a single worker."""
 
-    def __init__(self, attempts: int = 20):
+    def __init__(self, attempts: int, *, global_attempts: int):
         self.attempts = attempts
+        self.global_attempts = global_attempts
         self.lock = Lock()
         self.hits: dict[str, deque[float]] = {}
+        self.window: deque[tuple[float, str]] = deque()
 
     def __call__(self, request: Request):
         address = request.client.host if request.client else "unknown"
-        now = time()
         with self.lock:
-            if len(self.hits) > 1024:
-                self.hits = {
-                    key: v for key, v in self.hits.items() if v and v[-1] > now - 60
-                }
-            hits = self.hits.setdefault(address, deque())
-            while hits and hits[0] <= now - 60:
-                hits.popleft()
-            if len(hits) >= self.attempts:
-                raise HTTPException(429, "Too many attempts. Try again in a minute.")
-            hits.append(now)
+            now = monotonic()
+            while self.window and self.window[0][0] <= now - 60:
+                _, previous = self.window.popleft()
+                self.hits[previous].popleft()
+                if not self.hits[previous]:
+                    del self.hits[previous]
+
+            hits = self.hits.get(address)
+            retry = 0
+            if len(self.window) >= self.global_attempts:
+                retry = ceil(self.window[0][0] + 60 - now)
+            if hits and len(hits) >= self.attempts:
+                retry = max(retry, ceil(hits[0] + 60 - now))
+            if retry:
+                raise HTTPException(
+                    429,
+                    "Too many attempts. Try again shortly.",
+                    headers={"Retry-After": str(retry)},
+                )
+            self.hits.setdefault(address, deque()).append(now)
+            self.window.append((now, address))
 
 
-limit = Throttle()
-eval_limit = Throttle(120)
+limit = Throttle(20, global_attempts=120)
+eval_limit = Throttle(120, global_attempts=240)
 
 
 @router.post("/auth/signup", status_code=201, dependencies=[Depends(limit)])

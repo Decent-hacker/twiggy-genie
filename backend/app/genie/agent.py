@@ -105,6 +105,10 @@ class Agent:
             return f"Order placed for ₹{order['total']}. Ask me to track your order."
         if text in NO:
             state.waiting = False
+            if not pending and state.order_id:
+                if text == "cancel":
+                    return "To cancel your last order, type “cancel my order”."
+                return "No changes made to your existing order."
             return "No order placed. Your cart is unchanged."
         cart = await self.call("view_cart")
         self.emit(type="cart", cart=cart)
@@ -297,7 +301,7 @@ class Agent:
             maximum = min(maximum, previous["spice_level"] - 1)
             minimum = 0
         candidates = []
-        over = False
+        smaller_order_fits = False
         for menu in menus:
             for d in menu["dishes"]:
                 if key and d["id"] != key or swap and d["id"] == swap["dish_id"]:
@@ -319,7 +323,7 @@ class Agent:
                 if limits.eta is not None and d["eta_minutes"] > limits.eta:
                     continue
                 if quantity * d["price"] > room:
-                    over = True
+                    smaller_order_fits |= d["price"] <= room
                     continue
                 candidates.append((d, menu["name"]))
         candidates.sort(
@@ -327,9 +331,9 @@ class Agent:
         )
         self.state.options = [d["id"] for d, _ in candidates[:3]]
         if not candidates:
-            if over or quantity > 1:
+            if smaller_order_fits:
                 return f"I can’t fit {quantity} portions into your ₹{profile.budget} budget with those filters. Would you like fewer?"
-            return "I couldn’t find a match within your restrictions. Which other dish should I try?"
+            return f"I couldn’t find a match within ₹{profile.budget} and your restrictions. Which other dish should I try?"
         if i.action == "search":
             self.emit(
                 type="options",

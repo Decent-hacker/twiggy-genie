@@ -1,0 +1,102 @@
+name: Verify
+
+# Mirrors scripts/verify.ps1 (ruff, mypy, pytest, frontend build) on Linux.
+# Verification only: no deployment, no repository secrets, no model calls.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # uv version matches the Dockerfile. Python matches scripts/setup.ps1.
+      UV_PYTHON: "3.12"
+      # Keep the planner on its deterministic fallback and the app in local mode.
+      GEMINI_API_KEY: ""
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.13"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install backend dependencies
+        run: uv sync --directory backend --locked
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      # Throwaway passwords for this run only. They never leave the runner.
+      - name: Generate throwaway database passwords
+        run: |
+          admin="$(openssl rand -hex 32)"
+          app="$(openssl rand -hex 32)"
+          echo "::add-mask::$admin"
+          echo "::add-mask::$app"
+          {
+            echo "TWIGGY_ADMIN_PASSWORD=$admin"
+            echo "TWIGGY_PASSWORD=$app"
+          } >> "$GITHUB_ENV"
+
+      # Uses the repo's compose file and scripts/init.sql, so the image
+      # (postgres:17-alpine), role, database and port 127.0.0.1:55432 match
+      # what backend/app/config.py expects locally. DATABASE_URL stays unset.
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait db
+
+      - name: Apply migrations
+        run: uv run --directory backend --locked alembic upgrade head
+
+      # download_dataset.py fetches the pinned archive and rejects any SHA-256
+      # mismatch; seed_database.py validates it and builds data/catalogue.sqlite.
+      - name: Download and seed the catalogue
+        run: |
+          uv run --directory backend --locked python ../scripts/download_dataset.py
+          uv run --directory backend --locked python ../scripts/seed_database.py
+
+      - name: Ruff
+        run: uv run --directory backend --locked ruff check app tests ../scripts
+
+      - name: Mypy
+        run: uv run --directory backend --locked mypy app
+
+      - name: Frontend type check and build
+        run: npm --prefix frontend run build
+
+      - name: Check migrations and run tests against the built app
+        run: |
+          uv run --directory backend --locked alembic check
+          uv run --directory backend --locked pytest -q
+
+      - name: Verify report consistency and audit catalogue matches
+        run: |
+          backend/.venv/bin/python scripts/check_evidence.py --origin https://twiggy-production-335f72fe.up.railway.app --data-dir data/twiggy_genie_v1
+          backend/.venv/bin/python scripts/catalogue_audit.py
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker compose down --volumes

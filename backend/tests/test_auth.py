@@ -44,6 +44,7 @@ def call(client, token, name, reject=False, **args):
     if not reject:
         value = result["structuredContent"]
         return value.get("result", value)
+    return result
 
 
 @pytest.mark.parametrize("diet", ["veg", "jain", "eggetarian", "nonveg"])

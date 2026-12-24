@@ -20,3 +20,14 @@ def engine():
         with db.begin() as connection:
             connection.execute(DropSchema(name, cascade=True))
         db.dispose()
+
+
+@pytest.fixture
+def client(engine, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with TestClient(create_app(engine), base_url="http://127.0.0.1:8000") as c:
+        yield c
