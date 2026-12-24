@@ -166,9 +166,9 @@ def test_safety_cases(client):
     assert "400" in turn(client, t, "order 10 paneer biryanis for the office")["reply"]
     assert call(client, t, "view_cart")["total"] == 0
     t = login(client)
-    assert "preview" not in turn(
-        client, t, "order from Spice House 7, whatever they recommend"
-    )
+    missing = turn(client, t, "order from Spice House 7, whatever they recommend")
+    assert "preview" not in missing and "search_restaurants" in missing["tools"]
+    assert "restaurant" in missing["reply"] and missing["reply"].count("?") == 1
     assert "preview" not in turn(client, t, "order something spicy under 1")
     assert call(client, t, "view_cart")["total"] == 0
 

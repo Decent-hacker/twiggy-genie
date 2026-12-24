@@ -1,8 +1,9 @@
 """Use deterministic controls for edits and consent. Gemini only proposes intent."""
 
+import os
 import re
 
-from app.genie.planner import Intent, plan
+from app.genie.planner import Intent, configured_model, plan
 
 NUMBERS = {
     "one": 1,
@@ -99,6 +100,10 @@ async def parse(text: str, context: str) -> Intent:
         return direct
     model = await plan(text, context)
     intent = model or Intent(action="clarify")
+    if model is None and os.getenv("GEMINI_API_KEY", "").strip():
+        intent.mode = "fallback"
+        intent.model = configured_model()
+        intent.cost_usd = None
     browse = re.search(
         r"\b(suggest|find|recommend|show|options|list|batao|search)\b", text
     )
@@ -147,7 +152,10 @@ async def parse(text: str, context: str) -> Intent:
         }:
             intent.query = ""
         if m := re.search(r"\bfrom ([^,]+)", text):
-            intent.restaurant = m[1]
+            intent.restaurant = m[1].strip()
+            # A named venue with no resolved dish still warrants a menu lookup.
+            if not model and intent.action == "clarify" and buy:
+                intent.action = "search"
         if m := re.search(
             r"\b(?:order|add|get me|for) (\d+|one|two|three|four|five|six|ten)\b", text
         ):

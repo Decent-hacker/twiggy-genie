@@ -49,6 +49,9 @@ class Intent(BaseModel):
     question: str = ""
     input_tokens: int = 0
     output_tokens: int = 0
+    mode: Literal["local", "gemini", "fallback"] = "local"
+    model: str = ""
+    cost_usd: float | None = 0
 
 
 _SYSTEM_PROMPT = """You are the intent planner for a food-ordering assistant. \
@@ -104,7 +107,46 @@ _FUNCTION = {
     },
 }
 
-_INPUT_FIELDS = set(Intent.model_fields) - {"input_tokens", "output_tokens"}
+_INPUT_FIELDS = set(Intent.model_fields) - {
+    "input_tokens",
+    "output_tokens",
+    "mode",
+    "model",
+    "cost_usd",
+}
+
+
+def configured_model() -> str:
+    return os.environ.get("TWIGGY_GENIE_MODEL", "").strip() or _DEFAULT_MODEL
+
+
+def usage_fields(model: str, usage: dict) -> dict:
+    """Standard uncached Gemini text rates, USD. Unknown usage stays unpriced."""
+    prompt = usage.get("promptTokenCount")
+    answer = usage.get("candidatesTokenCount")
+    thinking = usage.get("thoughtsTokenCount", 0)
+    output = (
+        answer + thinking
+        if all(type(n) is int and n >= 0 for n in (answer, thinking))
+        else None
+    )
+    prompt = prompt if type(prompt) is int and prompt > 0 else 0
+    output = output or 0
+    cost = None
+    if (
+        prompt
+        and output
+        and model == "gemini-3.1-flash-lite"
+        and not usage.get("cachedContentTokenCount")
+    ):
+        cost = (prompt * 0.25 + output * 1.50) / 1_000_000
+    return {
+        "mode": "gemini",
+        "model": model,
+        "input_tokens": prompt,
+        "output_tokens": output,
+        "cost_usd": cost,
+    }
 
 
 def _clean(args: dict[str, Any]) -> dict[str, Any]:
@@ -116,7 +158,7 @@ async def plan(message: str, context: str) -> Intent | None:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key or not isinstance(message, str) or not message.strip():
         return None
-    model = os.environ.get("TWIGGY_GENIE_MODEL", "").strip() or _DEFAULT_MODEL
+    model = configured_model()
     if not all(c.isalnum() or c in "-._" for c in model):
         return None
 
@@ -162,8 +204,7 @@ async def plan(message: str, context: str) -> Intent | None:
             return None
         usage = data.get("usageMetadata") or {}
         fields = _clean(args)
-        fields["input_tokens"] = max(int(usage.get("promptTokenCount") or 0), 0)
-        fields["output_tokens"] = max(int(usage.get("candidatesTokenCount") or 0), 0)
+        fields.update(usage_fields(model, usage))
         return Intent.model_validate(fields)
     except (
         httpx.HTTPError,
