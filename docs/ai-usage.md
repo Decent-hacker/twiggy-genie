@@ -98,3 +98,9 @@ The first live run on Phase 8 stopped at row 16 when the local network dropped, 
 A final audit against the brief found two faults that the earlier tests and the 40-intent run had missed. "Show me dosa" could return Gulab Jamun because the query also matched restaurant names. Gemini answered only 12 of 20 probe messages because one overloaded model was tried once. Dish names now take priority, and a second Gemini model is asked when the first fails or stalls. The same size of probe then got 20 of 20 answers. Both fixes have regression tests.
 
 The first CI run failed because a fast single-process test run hit the login rate limit. Tests now clear the counters between cases. Phase 9 was then deployed to Railway (`597de09`) and evaluated again, with 36 of 40 successes, no observed violations and no fallback rows.
+
+## Chat, search and document fixes, 25 December 2026
+
+Two Claude Code sessions led this round. One wrote the follow-up, budget and allergen answers. The other gave three bounded jobs to Twiggy's AI coding assistant in separate worktrees: search wording, the document cleanup, and the no-match replies with the English translation field. Each brief asked for failing tests first.
+
+The lead session checked every result against the raw dataset and a running server, and found faults that the unit tests had missed. "No veg" returned veg noodles because "no" also starts "noodles". "Doosra" alone did not pick the second option. "Add masala dosa and sushi" added only the dosa. The new no-match reply for egg fried rice left out the user's egg allergy, which the 40-intent run caught as a drop from 36 to 35. All four are fixed and have tests. The local run is back to 36 of 40 with no observed violations.

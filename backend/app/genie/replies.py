@@ -40,6 +40,11 @@ _LIMIT_HINT_HI = (
 
 # Replies with no dynamic data.
 _FIXED = {
+    "Nothing fits all your limits together. Which one would you like to change?": (
+        "Saari limits ek saath lagane par kuch nahi mila. Aap kaunsi limit badalna chahenge?"
+    ),
+    "It also conflicts with your diet.": "Yeh aapki diet mein bhi fit nahi hota.",
+    "Which other dish should I try?": "Main kaunsi doosri dish try karun?",
     "Your cart is empty.": "Aapka cart khaali hai.",
     "Your cart is empty. Which dish would you like?": (
         "Aapka cart khaali hai. Aap kaunsi dish lena chahenge?"
@@ -60,6 +65,70 @@ _FIXED = {
 # Replies with dynamic values. Each group is copied through unchanged.
 _AMOUNT = r"(₹\S+)"
 _PATTERNS = (
+    (
+        re.compile(r"Your time limit for this chat is now (\d+) minutes\."),
+        r"Is chat mein aapki time limit ab \1 minute hai.",
+    ),
+    (
+        re.compile(
+            r"I couldn’t find (.+) on any menu, so I added nothing\. Which dish would you like instead\?"
+        ),
+        r"\1 kisi menu mein nahi mila, isliye maine kuch add nahi kiya. Aap iski jagah kaunsi dish lena chahenge?",
+    ),
+    (
+        re.compile(
+            r"I couldn’t find (.+) on any menu\. Which other dish should I try\?"
+        ),
+        r"\1 kisi menu mein nahi mila. Main kaunsi doosri dish try karun?",
+    ),
+    (
+        re.compile(r"It lists (.+), which you avoid\."),
+        r"Isme \1 hai, jo aap avoid karte hain.",
+    ),
+    (
+        re.compile(r"(.+) isn’t sold in (.+) right now\."),
+        r"\1 abhi \2 mein nahi milta.",
+    ),
+    (
+        re.compile(r"(.+) isn’t on (.+)’s menu, where your cart is from\."),
+        r"\1 aapke cart ke restaurant \2 ke menu mein nahi hai.",
+    ),
+    (
+        re.compile(r"(.+) isn’t on (.+)’s menu\."),
+        r"\1 \2 ke menu mein nahi hai.",
+    ),
+    (
+        re.compile(r"(.+) doesn’t fit your diet or allergy restrictions\."),
+        r"\1 aapki diet ya allergy ki wajah se theek nahi hai.",
+    ),
+    (
+        re.compile(r"No (.+) here is that spicy\. These are the closest\."),
+        r"Yahan itna teekha \1 nahi hai. Yeh sabse kareeb hain.",
+    ),
+    (
+        re.compile(r"No (.+) here is that mild\. These are the closest\."),
+        r"Yahan itna halka \1 nahi hai. Yeh sabse kareeb hain.",
+    ),
+    (
+        re.compile(
+            r"The quickest (.+) takes (\d+) min, over your (\d+) min limit\. Say “(allow \d+ minutes)” to change it\."
+        ),
+        r"\1 ke liye kam se kam \2 min lagenge, jo aapki \3 min ki limit se zyada hai. Badalne ke liye “\4” bolein.",
+    ),
+    (
+        re.compile(r"The cheapest (.+) is (₹\d+), over your (₹\d+) limit\."),
+        r"Sabse sasta \1 \2 ka hai, jo aapki \3 ki limit se zyada hai.",
+    ),
+    (
+        re.compile(
+            r"The cheapest (.+) is (₹\d+), over your saved profile budget of (₹\d+)\."
+        ),
+        r"Sabse sasta \1 \2 ka hai, jo aapke profile ke \3 ke budget se zyada hai.",
+    ),
+    (
+        re.compile(r"I couldn’t find a match within (₹\d+) and your restrictions\."),
+        r"Mujhe \1 ke andar aur aapki restrictions ke hisaab se koi match nahi mila.",
+    ),
     (
         re.compile(
             rf"That exceeds your {_AMOUNT} budget\. Would you like fewer portions\?"
@@ -123,6 +192,9 @@ def in_hinglish(reply: str) -> str:
     """Return the Roman Hindi version of a known Genie reply, else ``reply`` itself."""
     if reply in _FIXED:
         return _FIXED[reply]
+    if "\n1. " in reply and reply.endswith(_OPTION_ASK):
+        reason, _, options = reply.partition("\n1. ")
+        return in_hinglish(reason) + "\n" + in_hinglish("1. " + options)
     if hint := _LIMIT_HINT.search(reply):
         return in_hinglish(reply[: hint.start()]) + hint.expand(_LIMIT_HINT_HI)
     for english, hinglish in _TAILS:
@@ -130,5 +202,19 @@ def in_hinglish(reply: str) -> str:
             return reply[: -len(english)] + hinglish
     for pattern, template in _PATTERNS:
         if pattern.fullmatch(reply):
-            return pattern.sub(template, reply)
+            translated = pattern.sub(template, reply)
+            if reply.startswith("The cheapest total with "):
+                translated = translated.replace("total with ", "", 1).replace(
+                    " ka hai,", " ka total hai,", 1
+                )
+            return translated
+    if ". " in reply and (
+        reply.startswith(("The cheapest ", "It also conflicts ", "It lists "))
+        or " isn’t " in reply
+        or " doesn’t fit " in reply
+    ):
+        head, _, tail = reply.partition(". ")
+        translated = in_hinglish(head + ".")
+        if translated != head + ".":
+            return translated + " " + in_hinglish(tail)
     return reply
