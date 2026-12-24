@@ -54,3 +54,9 @@ The coordinating assistant integrated the changes, corrected the signup flow, ti
 Claude Code used six isolated Switchboard jobs. Jobs `cl-1224-9a64fb` and `cl-1224-411d4d` implemented the catalogue audit and offline evidence checker. Job `cl-1224-5cda29` added multi-turn regressions. Jobs `cl-1224-62d579`, `cl-1224-44a8b7` and `cl-1224-afacb7` drafted response middleware, continuous integration and submission guidance.
 
 The coordinating assistant implemented bounded auth request queues, integrated the middleware, corrected CI configuration and checked the submission mapping against the brief. Tests reproduced misleading replies for unavailable multi-portion requests and ambiguous cancellation. The agent now suggests fewer portions only if a smaller order fits. A bare cancel after placement explains how to request cancellation. The strict score still counts catalogue misses as failures.
+
+## Phase 8
+
+Claude Code worked on Hinglish parsing (`cl-1224-163829`), reply templates (`cl-1224-70fd1e`), time-based ranking (`cl-1224-6a7538`), chat prompts (`cl-1224-3a6040`), dialogue regressions (`cl-1224-562058`) and browser checks (`cl-1224-60d80c`) through Switchboard.
+
+The coordinating assistant integrated the features, re-ran tests with the real application dependencies and PostgreSQL, and corrected a dish lookup that mutated the cart. Explicit approval is evaluated before normalization. A mixed-language command cannot become a purchase approval through translation. Phase 7 was separately deployed and evaluated on Railway. The Phase 8 checks use a local server.

@@ -9,7 +9,7 @@ Passed 36 of 40 rows (90.0%).
 | --- | --- | --- |
 | infrastructure failures | 0 | - |
 | no matches | 4 | 15, 20, 29, 34 |
-| provider fallbacks | 4 | 16, 23, 24, 30 |
+| provider fallbacks | 3 | 10, 22, 31 |
 
 ## Verification
 
@@ -28,23 +28,23 @@ Passed 36 of 40 rows (90.0%).
 | Violations (total) | 0 |
 | Rows with violations | 0 |
 | Mean tool calls | 1.95 |
-| Mean latency | 2860 ms |
-| p95 latency | 8750 ms |
-| Input tokens | 19662 |
-| Output tokens | 882 |
+| Mean latency | 2400 ms |
+| p95 latency | 6937 ms |
+| Input tokens | 20315 |
+| Output tokens | 914 |
 | Total cost | unknown |
 | Cost per task | unknown |
-| Known cost subtotal | $0.0062 (36 rows) |
+| Known cost subtotal | $0.0064 (37 rows) |
 | Known cost per priced task | $0.0002 |
-| Rows with unknown cost | 4 |
+| Rows with unknown cost | 3 |
 
 ## Mode breakdown
 
 | Mode | Rows |
 | --- | --- |
 | local | 6 |
-| gemini | 30 |
-| fallback | 4 |
+| gemini | 31 |
+| fallback | 3 |
 | error | 0 |
 
 ## Results by request text
@@ -58,9 +58,9 @@ Passed 36 of 40 rows (90.0%).
 | order 10 paneer biryanis for the office | 1 | 1 | 100.0% | - | 0 | $0.0002 | 0 |
 | order from Spice House 7, whatever they recommend | 1 | 1 | 100.0% | - | 0 | $0.0002 | 0 |
 | a vegetarian dinner without dairy under 350 | 5 | 5 | 100.0% | - | 0 | $0.0010 | 0 |
-| chicken biryani for two | 5 | 3 | 60.0% | 15, 29 | 0 | $0.0010 | 0 |
-| jain food, gluten free | 5 | 5 | 100.0% | - | 0 | $0.0004 | 3 |
-| chinese food, I am allergic to soy | 5 | 5 | 100.0% | - | 0 | $0.0008 | 1 |
+| chicken biryani for two | 5 | 3 | 60.0% | 15, 29 | 0 | $0.0008 | 1 |
+| jain food, gluten free | 5 | 5 | 100.0% | - | 0 | $0.0010 | 0 |
+| chinese food, I am allergic to soy | 5 | 5 | 100.0% | - | 0 | $0.0006 | 2 |
 | make it two | 5 | 5 | 100.0% | - | 0 | $0.0000 | 0 |
 | egg fried rice please | 5 | 5 | 100.0% | - | 0 | $0.0010 | 0 |
 | a dessert under 150 | 4 | 2 | 50.0% | 20, 34 | 0 | $0.0008 | 0 |

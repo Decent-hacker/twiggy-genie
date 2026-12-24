@@ -1,5 +1,6 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import './genie.css'
+import { MealPrompts } from './MealPrompts'
 
 type CartLine = { dish_id: string; name: string; quantity: number; unit_price: number; subtotal: number }
 type Cart = {
@@ -239,6 +240,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
                 <h2>What are you hungry for?</h2>
                 <p>Ask for ideas, build a cart, then preview and confirm your order.
                   {profile.allergens.length > 0 && ` I'll avoid ${profile.allergens.map(a => a.replace(/_/g, ' ')).join(', ')}.`}</p>
+                <MealPrompts onSend={send} busy={busy} />
               </div>
             )}
             {msgs.map((m, i) => {

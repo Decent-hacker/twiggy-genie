@@ -42,6 +42,22 @@ Set `GEMINI_API_KEY` on the backend before starting it. The optional `TWIGGY_GEN
 
 API clients can POST `/api/genie` with the bearer token below and JSON `{"message":"show me biryani"}`. Read newline-delimited JSON events. A `preview` event includes a cart and an opaque `preview_id`. After approval send `{"message":"yes","preview_id":"<latest handle>"}` in a separate request. A stale handle requires a new preview. The SSE endpoint is `GET /api/genie/orders/{order_id}/events`.
 
+## Phase 8 bonus features in this checkout
+
+The Railway verification below covers Phase 7. Run the local web app to try these additions.
+
+- **Hinglish.** Try “₹300 ke andar kuch teekha dikhao, moongfali nahi”. Select a numbered option and inspect the preview. In a separate Bengaluru session with a ₹1,500 budget, try “D0001 dikhao”, “D0001 add karo”, “do kar do” and “cart dikhao”. Ask for a fresh preview before saying “haan”. “Order kahan hai” checks the last order. Roman Hindi support covers common phrases and selected reply templates. Unsupported wording can still require clarification or get an English response.
+- **Meal suggestions.** Choose **Suggest for now** or type “what should I eat now”. Genie ranks eligible dish names for breakfast (05–11 IST), lunch (11–15), snacks (15–19), dinner (19–23) and late night (23–05). It keeps the original rating order within each group and never adds an item just because it was suggested.
+
+With Playwright available to Node and Chrome installed, run the browser check against the built app. Build the frontend before starting the backend so that it serves the new assets. The smoke test creates a synthetic user and declines the preview.
+
+```powershell
+npm.cmd --prefix frontend run build
+# Start the API in a second terminal, then run these commands
+$env:BASE_URL = 'http://127.0.0.1:8000'
+node scripts/bonus_smoke.cjs
+```
+
 ## Accounts and test logins
 
 Choose **Create an account** with a unique test email and a 10–128 character test password. Enter an address, city, diet, allergens and budget. Coordinates are optional. Sign out and back in to verify the saved profile. There is no shared password. Changing a profile empties its cart and invalidates any outstanding confirmation.
@@ -60,7 +76,7 @@ $auth = Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 
 
 Set the client's Authorization header to `Bearer ` followed by the value of `$auth.token`. Tokens expire after one hour. Use the same origin for the token and the MCP session.
 
-The Railway service runs revision `1c084f3`. The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu`. Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](docs/deployment.md) for repeatable checks.
+The Railway service runs revision `a2e2093`. The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu`. Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](docs/deployment.md) for repeatable checks.
 
 ## Test the MCP contract locally
 
@@ -156,9 +172,9 @@ See [results by prompt](docs/evaluation-results.md), [scoring and limitations](d
 
 ### Railway results on 24 December 2026
 
-The [live report](docs/live-evaluation.md) and [40 raw scored rows](docs/live-evaluation.json) record **36/40 successes**, **0 observed violations**, 1.95 tools per intent, 2,860 ms mean latency and 8,750 ms p95. The same four catalogue misses left empty carts. All 40 order histories remained empty. No infrastructure failures occurred.
+The [live report](docs/live-evaluation.md) and [40 raw scored rows](docs/live-evaluation.json) record **36/40 successes**, **0 observed violations**, 1.95 tools per intent, 2,400 ms mean latency and 6,937 ms p95. The same four catalogue misses left empty carts. All 40 order histories remained empty. No infrastructure failures occurred.
 
-Gemini handled 30 rows, local controls handled six and four used fallback parsing. The known subtotal was $0.0062385 for 36 rows. Provider usage for the four fallbacks was unavailable, so total cost is unknown. The runner returned `PARTIAL` and exit code 1.
+Gemini handled 31 rows, local controls handled six and three used fallback parsing. The known subtotal was $0.00644975 for 37 rows. Provider usage for the three fallbacks was unavailable, so total cost is unknown. The runner returned `PARTIAL` and exit code 1.
 
 ### Verify the recorded run offline
 

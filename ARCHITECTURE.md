@@ -60,3 +60,9 @@ The [runbook](docs/deployment.md) describes proxy trust, chat limits and rollbac
 The ASGI response middleware marks API and MCP responses as non-cacheable and forwards streaming body chunks unchanged. The built SPA uses same-origin scripts and styles. Swagger and ReDoc keep their own script loading behaviour. HTTPS responses set HSTS for the current host only.
 
 The [live evaluation](docs/live-evaluation.md) covers single-turn behaviour. The remote SDK and Chrome checks separately exercise approval, rejection, cancellation and session isolation.
+
+## Mixed-language turns and meal suggestions
+
+Genie checks explicit consent against the original turn before normalizing Roman Hindi commands. The normalizer maps recognised phrases to the existing intent parser. A dish-code lookup uses a read-only menu request. Cart edits and any later approval still pass through the same MCP tools. Only known reply templates change language.
+
+For a current-meal request, the server determines the meal from Indian Standard Time. It applies a stable ranking by dish-name keywords after the existing eligibility and budget checks. Restaurant descriptions never influence this ranking. The three displayed IDs remain in the conversation so selecting an option uses the same dish even when the meal window changes.
