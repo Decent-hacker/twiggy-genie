@@ -20,7 +20,7 @@ Tests: [accounts](../backend/tests/test_auth.py), [commerce ownership](../backen
 - Hindi and Hinglish text is checked for consent before translation, so a translated phrase can never become a yes.
 - A group link lets a signed-in guest add dishes, not order. It lasts one hour, is stored as a digest and stops at checkout.
 
-Tests: [multi-turn safety](../backend/tests/test_phase7_dialogue.py), [Hinglish consent](../backend/tests/test_bonus_dialogue.py), [groups](../backend/tests/test_groups.py).
+Tests: [multi-turn safety](../backend/tests/test_phase7_dialogue.py), [which words count as a yes](../backend/tests/test_chat_consent.py), [Hinglish consent](../backend/tests/test_bonus_dialogue.py), [groups](../backend/tests/test_groups.py).
 
 ## Prompt injection
 

@@ -30,11 +30,22 @@ _TAILS = (
     (_OPTION_ASK, _OPTION_ASK_HI),
 )
 
+# How to change a chat budget. The command to type stays in English.
+_LIMIT_HINT = re.compile(
+    r" You set a (₹\S+) limit in this chat\. Say “(raise my budget to ₹\d+)” to change it\."
+)
+_LIMIT_HINT_HI = (
+    r" Is chat mein aapki limit \1 hai. Badalne ke liye “\2” likhein ya bolein."
+)
+
 # Replies with no dynamic data.
 _FIXED = {
     "Your cart is empty.": "Aapka cart khaali hai.",
     "Your cart is empty. Which dish would you like?": (
         "Aapka cart khaali hai. Aap kaunsi dish lena chahenge?"
+    ),
+    "Your cart is empty, so there’s no delivery time yet. Which dish would you like?": (
+        "Aapka cart khaali hai, isliye abhi delivery time nahi hai. Aap kaunsi dish lena chahenge?"
     ),
     "How many portions would you like?": "Aap kitne portions lena chahenge?",
     "How many portions should I set?": "Main kitne portions set karun?",
@@ -80,6 +91,28 @@ _PATTERNS = (
         r"\1 ka order place ho gaya. Order track karne ke liye mujhse bol dijiye.",
     ),
     (
+        re.compile(
+            r"About (\d+) min after you order\. Say “checkout” when you’re ready\."
+        ),
+        r"Order karne ke baad lagbhag \1 min lagenge. Ready ho to “checkout” bolein.",
+    ),
+    (
+        re.compile(rf"Your budget for this chat is now {_AMOUNT}\."),
+        r"Is chat ke liye aapka budget ab \1 hai.",
+    ),
+    (
+        re.compile(
+            rf"Your budget for this chat is now {_AMOUNT}\. Which dish or cuisine would you like\?"
+        ),
+        r"Is chat ke liye aapka budget ab \1 hai. Aap kaunsi dish ya cuisine lena chahenge?",
+    ),
+    (
+        re.compile(
+            r"Order status — ([a-z ]+)\. The estimate at checkout was (\d+) min\."
+        ),
+        r"Order ka status — \1. Checkout par estimate \2 min tha.",
+    ),
+    (
         re.compile(r"Order status — (.+)\.", re.DOTALL),
         r"Order ka status — \1.",
     ),
@@ -90,6 +123,8 @@ def in_hinglish(reply: str) -> str:
     """Return the Roman Hindi version of a known Genie reply, else ``reply`` itself."""
     if reply in _FIXED:
         return _FIXED[reply]
+    if hint := _LIMIT_HINT.search(reply):
+        return in_hinglish(reply[: hint.start()]) + hint.expand(_LIMIT_HINT_HI)
     for english, hinglish in _TAILS:
         if reply.endswith(english) and len(reply) > len(english):
             return reply[: -len(english)] + hinglish
