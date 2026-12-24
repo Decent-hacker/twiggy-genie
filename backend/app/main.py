@@ -68,6 +68,7 @@ def create_app(engine: Engine | None = None, frontend: Path | None = None) -> Fa
             422,
         )
 
+    @app.head("/api/health", include_in_schema=False)
     @app.get("/api/health")
     def health():
         return {

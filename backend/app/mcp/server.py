@@ -19,17 +19,50 @@ OpaqueID = Annotated[str, Field(min_length=1, max_length=128)]
 
 
 def search_restaurants(
-    cuisine: Annotated[str, Field(max_length=100)] = "",
-    veg: StrictBool = False,
-    max_price: Price | None = None,
-    min_rating: Annotated[float, Field(strict=True, ge=0, le=5)] = 0,
-    max_eta_minutes: Annotated[int, Field(strict=True, ge=0)] | None = None,
-    query: Annotated[str, Field(max_length=160)] = "",
-    min_spice: Spice = 0,
-    max_spice: Spice = 5,
-    min_price: Price = 0,
+    cuisine: Annotated[
+        str, Field(max_length=100, description="Cuisine, e.g. Chinese.")
+    ] = "",
+    veg: Annotated[
+        StrictBool, Field(description="Only vegetarian dishes if true.")
+    ] = False,
+    max_price: Annotated[
+        Price | None, Field(description="Maximum INR per dish.")
+    ] = None,
+    min_rating: Annotated[
+        float,
+        Field(
+            strict=True, ge=0, le=5, description="Minimum restaurant rating out of 5."
+        ),
+    ] = 0,
+    max_eta_minutes: Annotated[
+        int | None,
+        Field(
+            strict=True,
+            ge=0,
+            description="Maximum minutes for preparation and delivery.",
+        ),
+    ] = None,
+    query: Annotated[
+        str,
+        Field(
+            max_length=160,
+            description="Dish, restaurant or cuisine. Join two dishes with 'and'. Try spicy, mild, veg, non-veg or Jain.",
+        ),
+    ] = "",
+    min_spice: Annotated[
+        Spice, Field(description="Minimum spice on a 0-5 scale. 4 or more is spicy.")
+    ] = 0,
+    max_spice: Annotated[
+        Spice, Field(description="Maximum spice on a 0-5 scale. Use 2 for mild.")
+    ] = 5,
+    min_price: Annotated[Price, Field(description="Minimum INR per dish.")] = 0,
 ) -> list[Menu]:
-    """Search open restaurants by name, cuisine or dish. INR per dish, spice 0–5, rating per restaurant."""
+    """Search open restaurants. Saved diet, allergens, city and budget always apply.
+
+    Keep allergens out of the query. Prices are INR per dish. Spice ranges from
+    0 to 5, with 4 or more spicy. Shows up to three dishes per restaurant.
+    Use get_menu for the rest. An empty list means nothing matched.
+    """
     return current.get().search(
         Filters(
             cuisine=cuisine,
