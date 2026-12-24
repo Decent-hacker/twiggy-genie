@@ -1,0 +1,13 @@
+**
+!backend/
+!backend/app/
+!backend/app/**/*.py
+!backend/app/*.py
+!backend/alembic.ini
+!backend/db_migrations/
+!backend/db_migrations/**/*.py
+!backend/db_migrations/env.py
+!backend/pyproject.toml
+!backend/uv.lock
+!scripts/
+!scripts/*.py

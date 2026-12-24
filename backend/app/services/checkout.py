@@ -103,6 +103,8 @@ class Session:
             cart.quantities != preview.quantities
             or cart.total != preview.total
             or cart.eta_minutes != preview.eta_minutes
+            or cart.lines != preview.lines
+            or cart.restaurant_id != preview.restaurant_id
             or not self.items
         ):
             raise CommerceError("Preview again")

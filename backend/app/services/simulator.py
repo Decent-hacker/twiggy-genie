@@ -8,13 +8,22 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.database.models import Purchase
+from app.mcp.contracts import OrderStatus
 from app.services.errors import CommerceError
 
-STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
+STAGES: tuple[OrderStatus, ...] = (
+    "PLACED",
+    "ACCEPTED",
+    "PREPARING",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+)
 STAGE_SECONDS = 30
 
 
-def status_at(previous: str, created: float, now: float, cancel: bool = False) -> str:
+def status_at(
+    previous: OrderStatus, created: float, now: float, cancel: bool = False
+) -> OrderStatus:
     if previous == "CANCELLED":
         return previous
     # Persisted progress never moves backwards after a clock adjustment.
