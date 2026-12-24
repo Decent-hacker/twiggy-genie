@@ -3,10 +3,19 @@
 import os
 import re
 
-from app.genie.phrases import new_budget, number, one_more, several, wants_other
+from app.genie.limits import ALLERGENS
+from app.genie.phrases import (
+    missing_dish,
+    new_budget,
+    new_eta,
+    number,
+    one_more,
+    several,
+    wants_other,
+)
 from app.genie.planner import Intent, configured_model, plan
 from app.services.catalogue import restaurants
-from app.services.match import NAMES
+from app.services.match import NAMES, understand
 
 # Whole messages only. "Yes, but make it two" is not listed, so it buys nothing.
 HINDI_YES = {
@@ -51,6 +60,8 @@ def control(text: str) -> Intent | None:
     text = text.replace("’", "'")
     text = re.sub(r"^(?:(?:actually|okay|ok|please|also|and)[, ]+)+", "", text)
     text = re.sub(r"(?:[, ]+(?:please|instead))+$", "", text)
+    if eta := new_eta(text):
+        return Intent(action="clarify", new_eta=eta)
     budget = new_budget(text)
     if budget is not None:
         return Intent(
@@ -62,6 +73,8 @@ def control(text: str) -> Intent | None:
         return Intent(action="set", quantity=more[0], target=more[1], more=True)
     if wants_other(text):
         return Intent(action="clarify", question=AMBIGUOUS)
+    if unknown := missing_dish(text):
+        return Intent(action="clarify", missing_dish=unknown)
     if items := several(text):
         venue = VENUE.search(text)
         # An unknown restaurant still needs the usual question about its name.
@@ -158,11 +171,15 @@ def constrain(intent: Intent, text: str) -> None:
         intent.max_price = int(m[1].replace(",", ""))
     if m := re.search(r"(\d+)\s*(?:min|minute)", text):
         intent.max_eta_minutes = int(m[1])
-    if re.search(r"\b(mild|not spicy|no spice|less spicy|kam teekha)\b", text):
+    if re.search(
+        r"\b(mild|not too spicy|not spicy|non[ -]spicy|no spicy|no spice|less spicy|kam teekha)\b",
+        text,
+    ):
         intent.min_spice = 0
         intent.max_spice = 2
     elif re.search(r"\b(spicy|teekha|teekhi)\b", text):
         intent.min_spice = 4
+        intent.max_spice = None
 
 
 async def parse(text: str, context: str) -> Intent:
@@ -212,23 +229,35 @@ async def parse(text: str, context: str) -> Intent:
             intent.action = "search"
         if food and (not intent.query or not model):
             intent.query = food[1]
-        if intent.query.lower() in {
-            "food",
-            "meal",
-            "lunch",
-            "dinner",
-            "veg",
-            "vegetarian",
-            "light",
-            "jain",
-            "spicy",
-            "something spicy",
-            "jain food",
-            "light lunch",
-            "light jain lunch",
-            "mild",
-        }:
-            intent.query = ""
+        if not model or intent.action == "search":
+            # Keep all requested dishes and modifiers when the whole query is known.
+            words = re.sub(
+                r"^(?:show|find|suggest|recommend|list|search|add|order|get me|i want)(?: me| for)? ",
+                "",
+                wanted,
+            ).strip()
+            query_words = understand(words)
+            partial = len(query_words.parts) > 1 and (
+                not query or query in query_words.parts
+            )
+            if (
+                query_words.valid
+                and (query_words.parts or query_words.veg or query_words.nonveg)
+                and (not buy or food)
+                and (not model or partial)
+            ):
+                intent.query = words
+                intent.action = "add" if buy else "search"
+            elif (
+                not model
+                and browse
+                and not food
+                and not venue
+                and re.fullmatch(r"[a-z]+", words)
+                and not query_words.valid
+                and words != "options"
+            ):
+                intent.query = words
         if m := re.search(r"\bfrom ([^,]+)", text):
             intent.restaurant = m[1].strip()
             # A named venue with no resolved dish still warrants a menu lookup.
@@ -239,6 +268,20 @@ async def parse(text: str, context: str) -> Intent:
         ):
             intent.quantity = number(m[1])
     constrain(intent, text)
+    english = intent.english.casefold()
+    if english:
+        translated = Intent(action="clarify")
+        constrain(translated, english)
+        for field in ("max_price", "max_eta_minutes"):
+            value = getattr(translated, field)
+            previous = getattr(intent, field)
+            if value is not None and (previous is None or value < previous):
+                setattr(intent, field, value)
+        if intent.min_spice is None and intent.max_spice is None:
+            intent.min_spice, intent.max_spice = (
+                translated.min_spice,
+                translated.max_spice,
+            )
     # "One more for my brother" names no dish, so it means the one in the cart.
     if (
         intent.action == "add"
@@ -250,12 +293,16 @@ async def parse(text: str, context: str) -> Intent:
     ):
         intent.action, intent.more = "set", True
         intent.quantity = intent.quantity or 1
-    if not model and re.search(r"\b(allergic|allergy|without|avoid|no|free)\b", text):
-        from app.genie.limits import ALLERGENS
-
-        if not any(
-            re.search(rf"\b(?:{pattern})\b", text) for pattern in ALLERGENS.values()
-        ):
-            intent.action = "clarify"
-            intent.question = WHICH_ALLERGEN
+    check = (
+        text if not model else re.sub(r"\bno (?:spice|thanks|onions?)\b", "", english)
+    )
+    if (
+        not intent.allergens
+        and re.search(r"\b(allergic|allergy|allergies|without|avoid|no|free)\b", check)
+        and not any(
+            re.search(rf"\b(?:{pattern})\b", check) for pattern in ALLERGENS.values()
+        )
+    ):
+        intent.action = "clarify"
+        intent.question = WHICH_ALLERGEN
     return intent

@@ -236,12 +236,16 @@ def _follow_ups(t: str, s: set[str]) -> str | None:
     if s & _NEG:
         return None
     words = "|".join(_FIRST_THREE)
+    # "Doosra" alone picks the second option. "Do" alone does not: it also means "give".
+    numbers = {"ek", "do", "teen", "1", "2", "3"}
+    alone = "|".join(w for w in _FIRST_THREE if w not in numbers)
     m = re.fullmatch(
-        rf"(?:option\s+)?(?P<n>{words})\s+(?:number\s+)?(?:wala|wali|wale)(?:\s+{_TAKE})?",
+        rf"(?:option\s+)?(?:(?P<n>{words})\s+(?:number\s+)?(?:wala|wali|wale)"
+        rf"|(?P<alone>{alone}))(?:\s+{_TAKE})?",
         t,
     )
     if m:
-        return f"{_FIRST_THREE[m['n']]} one"
+        return f"{_FIRST_THREE[m['n'] or m['alone']]} one"
     m = re.fullmatch(
         rf"(?:(?P<n>{_NUM})\s+aur|aur\s+(?P<one>ek|1))(?:\s+(?P<t>.+?))?(?:\s+{_TAKE})?",
         t,

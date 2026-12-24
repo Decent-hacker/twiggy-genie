@@ -8,7 +8,7 @@ import re
 from typing import NamedTuple
 
 from app.genie.limits import ALLERGENS
-from app.services.match import is_dish
+from app.services.match import is_dish, understand
 
 NUMBERS = {
     "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
@@ -92,6 +92,15 @@ def new_budget(text: str) -> int | None:
 
 
 # --- delivery time ----------------------------------------------------------
+
+
+def new_eta(text: str) -> int | None:
+    m = re.fullmatch(
+        r"(?:(?:raise my time limit to|allow) ([1-9]\d*) minutes?|([1-9]\d*) minutes? is fine)",
+        text,
+    )
+    return int(m[1] or m[2]) if m else None
+
 
 _ETA = re.compile(
     r"(?:how (?:long|soon|much time)|when (?:will|would|can|does|is)"
@@ -197,8 +206,114 @@ def several(text: str) -> list[tuple[int, str]]:
     items = []
     for part in parts:
         item = _ITEM.fullmatch(part)
-        if not item or len(item["name"]) < 3 or not is_dish(item["name"]):
+        if not item or len(item["name"]) < 3:
+            return []
+        query = understand(item["name"])
+        if not query.valid or len(query.parts) != 1 or not is_dish(query.parts[0]):
             return []
         count = item["count"] or (everyone[1] if everyone else "one")
         items.append((number(count) or 0, item["name"]))
     return items if all(count > 0 for count, _ in items) else []
+
+
+_PLAIN = re.compile(r"[a-z]+(?: [a-z]+){0,2}")
+_NOT_FOOD = frozenset(
+    [
+        "i",
+        "me",
+        "my",
+        "it",
+        "its",
+        "this",
+        "that",
+        "them",
+        "make",
+        "made",
+        "keep",
+        "give",
+        "get",
+        "show",
+        "find",
+        "track",
+        "cancel",
+        "remove",
+        "delete",
+        "swap",
+        "replace",
+        "change",
+        "set",
+        "order",
+        "place",
+        "pay",
+        "checkout",
+        "confirm",
+        "deliver",
+        "send",
+        "bring",
+        "call",
+        "tell",
+        "ask",
+        "one",
+        "more",
+        "another",
+        "extra",
+        "less",
+        "with",
+        "for",
+        "to",
+        "in",
+        "on",
+        "at",
+        "of",
+        "is",
+        "are",
+        "be",
+        "please",
+        "then",
+        "also",
+        "quickly",
+        "fast",
+        "quick",
+        "now",
+        "today",
+        "cheap",
+        "cheapest",
+        "best",
+        "hot",
+        "cold",
+        "fresh",
+        "sweet",
+        "healthy",
+        "large",
+        "small",
+        "regular",
+        "combo",
+        "family",
+        "drink",
+        "drinks",
+        "side",
+        "sides",
+    ]
+)
+
+
+def missing_dish(text: str) -> str:
+    """ "Sushi" for "add dosa and sushi", so the dosa is not added on its own."""
+    m = _ADD.fullmatch(text)
+    parts = _SPLIT.split(_REST.sub("", m["rest"])) if m else []
+    if not 2 <= len(parts) <= 5:
+        return ""
+    names = [item["name"] for part in parts if (item := _ITEM.fullmatch(part))]
+    if len(names) < len(parts) or not any(map(is_dish, names)):
+        return ""
+    # "Add dosa and make it spicy" is an instruction, not a second dish.
+    return next(
+        (
+            name
+            for name in names
+            if _PLAIN.fullmatch(name)
+            and not _NOT_FOOD & set(name.split())
+            and not understand(name).valid
+        ),
+        "",
+    )

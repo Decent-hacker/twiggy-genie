@@ -5,7 +5,7 @@ import json
 import re
 import secrets
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import product
 from time import monotonic
 
@@ -34,9 +34,9 @@ from app.genie.planner import Intent
 from app.genie.replies import in_hinglish
 from app.genie.weather_rank import COOL, HOT, RAIN, rank_for_weather
 from app.mcp.contracts import Cart, Profile
-from app.services.catalogue import allowed, dishes, restaurants
+from app.services.catalogue import allowed, dishes, restaurants, travel
 from app.services.errors import CommerceError
-from app.services.match import named, relevance
+from app.services.match import Query, base, named, part_rank, relevance, understand
 
 
 @dataclass
@@ -44,9 +44,30 @@ class Conversation:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     pending: tuple[str, str, float] | None = None
     options: list[str] = field(default_factory=list)
+    option_quantity: int = 1
+    option_swap: str = ""
     order_id: str = ""
     touched: float = field(default_factory=monotonic)
     waiting: bool = False
+
+
+def filters(i: Intent, name: str) -> Query:
+    query = understand(name)
+    if i.min_spice is None and i.max_spice is None:
+        return query
+    return replace(
+        query,
+        min_spice=i.min_spice or 0,
+        max_spice=5 if i.max_spice is None else i.max_spice,
+    )
+
+
+def fits_diet(query: Query, dish: dict) -> bool:
+    return (
+        (not query.veg or dish["veg_type"] == "veg")
+        and (not query.nonveg or dish["veg_type"] != "veg")
+        and (not query.jain or dish["jain_friendly"])
+    )
 
 
 def describe(cart: dict) -> str:
@@ -268,7 +289,12 @@ class Agent:
             )
             if index > len(state.options):
                 return "Which of the listed options should I add?"
-            intent = Intent(action="add", query=state.options[index - 1])
+            intent = Intent(
+                action="swap" if state.option_swap else "add",
+                target=state.option_swap,
+                quantity=state.option_quantity,
+                query=state.options[index - 1],
+            )
         else:
             context = json.dumps(
                 {
@@ -294,6 +320,8 @@ class Agent:
         limits, profile, self.saved_budget = await self.save(intent, text)
         if intent.new_budget is not None:
             return self.budget_changed(intent.new_budget, profile, cart)
+        if intent.new_eta is not None:
+            return f"Your time limit for this chat is now {intent.new_eta} minutes."
         action = intent.action
         warning = clash(cart, profile)
         browsing = intent.query or re.search(
@@ -311,6 +339,11 @@ class Agent:
             state.waiting = True
             if intent.question == WHICH_ALLERGEN:
                 return intent.question
+            if intent.missing_dish:
+                return (
+                    f"I couldn’t find {intent.missing_dish} on any menu, so I added "
+                    "nothing. Which dish would you like instead?"
+                )
             return AMBIGUOUS
         if action == "cart":
             return f"{describe(cart)}. {warning}" if warning else describe(cart)
@@ -361,8 +394,10 @@ class Agent:
                 query=dish,
             )
         if action in ("set", "remove", "swap"):
-            if action == "swap" and not re.search(
-                r"\b(swap|replace|change|instead|badal)\w*", text
+            if (
+                action == "swap"
+                and not (choice and state.options)
+                and not re.search(r"\b(swap|replace|change|instead|badal)\w*", text)
             ):
                 return "Which dish should I replace?"
             if (
@@ -409,7 +444,7 @@ class Agent:
         if (
             state.waiting
             and action == "search"
-            and intent.query
+            and understand(intent.query).parts  # "Spicy" alone names no dish to add.
             and not re.search(r"show|suggest|find", text)
         ):
             intent.action = "add"
@@ -473,19 +508,19 @@ class Agent:
         self, i: Intent, cart: dict, profile: Profile, limits: Limits
     ) -> str:
         """Add every requested dish from one restaurant, or change nothing."""
-        minimum = i.min_spice or 0
-        maximum = 5 if i.max_spice is None else i.max_spice
         here = cart["restaurant_id"]
         room = profile.budget - cart["total"]
 
         def choices(menu: dict, name: str) -> list[dict]:
+            query = filters(i, name)
             rank = relevance(name)
             return sorted(
                 (
                     d
                     for d in menu["dishes"]
                     if rank(d["name"], "", "") is not None
-                    and minimum <= d["spice_level"] <= maximum
+                    and fits_diet(query, d)
+                    and query.min_spice <= d["spice_level"] <= query.max_spice
                     and (limits.eta is None or d["eta_minutes"] <= limits.eta)
                 ),
                 key=lambda d: (
@@ -501,11 +536,12 @@ class Agent:
         menus = [await self.call("get_menu", restaurant_id=here)] if here else []
         for _, name in i.items:
             if not here:
+                query = filters(i, name)
                 menus = await self.call(
                     "search_restaurants",
                     query=name,
-                    min_spice=minimum,
-                    max_spice=maximum,
+                    min_spice=query.min_spice,
+                    max_spice=query.max_spice,
                     max_eta_minutes=limits.eta,
                     max_price=profile.budget,
                 )
@@ -562,6 +598,144 @@ class Agent:
             "those within your limits. Which dish should I start with?"
         )
 
+    def no_match(
+        self,
+        i: Intent,
+        profile: Profile,
+        limits: Limits,
+        query: Query,
+        key: str,
+        here: str | None,
+        swap_id: str,
+        quantity: int,
+        spent: int,
+        cart_eta: int,
+    ) -> tuple[str, list[tuple[dict, str]]]:
+        """Check the unfiltered catalogue because menus hide unsafe and costly dishes."""
+        missing = f"I couldn’t find a match within ₹{profile.budget} and your restrictions. Which other dish should I try?"
+        # A milder swap from level zero has no possible spice level.
+        if not query.valid and not (swap_id and query.max_spice < 0):
+            if re.fullmatch(r"[a-z]+(?: [a-z]+){0,3}", query.unknown):
+                return f"I couldn’t find {query.unknown} on any menu.", []
+            return missing, []
+        food = base(dishes[key]["name"]) if key else " and ".join(query.parts)
+        words = set(food.split()) - {"and", "veg", "non", "jain"}
+        label = food or "dish"
+        rank = relevance(food)
+        sold = safe = False
+        listed: list[dict] = []  # Every dish of this name, in any city.
+        related = []
+        spice = []
+        time = []
+        price = []
+        for d in dishes.values():
+            r = restaurants[d["restaurant_id"]]
+            match = (
+                d["id"] == key
+                if key
+                else rank(d["name"], r["name"], r["cuisine"]) is not None
+            )
+            if match and food:
+                listed.append(d)
+            if (
+                not r["is_open"]
+                or r["city"] != profile.city
+                or (here and r["id"] != here)
+                or d["id"] == swap_id
+            ):
+                continue
+            sold |= match
+            if not allowed(profile, d) or not fits_diet(query, d):
+                continue
+            safe |= match
+            if r["rating"] < (i.min_rating or 0) or (
+                not match and not words.intersection(base(d["name"]).split())
+            ):
+                continue
+            eta = d["prep_minutes"] + travel(r, profile)
+            pair = ({**d, "eta_minutes": eta}, r["name"])
+            hot = query.min_spice <= d["spice_level"] <= query.max_spice
+            quick = limits.eta is None or max(cart_eta, eta) <= limits.eta
+            affordable = spent + quantity * d["price"] <= profile.budget
+            if not match:
+                if hot and quick and affordable:
+                    related.append(pair)
+            elif quick and affordable and not hot:
+                spice.append(pair)
+            elif hot and affordable and not quick:
+                time.append(pair)
+            elif hot and quick and not affordable:
+                price.append(pair)
+
+        # Say so even when the dish isn't sold here, or the user may look elsewhere.
+        why = ""
+        unsafe = set(profile.allergens).intersection(*(d["allergens"] for d in listed))
+        if listed and unsafe:
+            names = listing([LABELS[a] for a in sorted(unsafe)])
+            why = f" It lists {names}, which you avoid."
+        if not sold:
+            if here:
+                where = f"on {restaurants[here]['name']}’s menu"
+                if not i.restaurant:
+                    where += ", where your cart is from"
+            else:
+                where = f"sold in {profile.city} right now"
+            reason = f"{label.title()} isn’t {where}.{why}"
+            anyone = profile.model_copy(update={"allergens": []})
+            if listed and not any(allowed(anyone, d) for d in listed):
+                reason += " It also conflicts with your diet."
+            if not related:
+                return f"{reason} {missing}", []
+            if quantity > 1:
+                reason += f" I couldn’t find a match within ₹{profile.budget} and your restrictions."
+            return reason, related
+        if not safe:
+            reason = f"{label.title()} doesn’t fit your diet or allergy restrictions."
+            return reason + why, related
+        if spice:
+            level = "spicy" if query.min_spice else "mild"
+            return f"No {label} here is that {level}. These are the closest.", spice
+        if time:
+            need = max(cart_eta, min(d["eta_minutes"] for d, _ in time))
+            return (
+                (
+                    f"The quickest {label} takes {need} min, over your {limits.eta} min limit. "
+                    f"Say “allow {need} minutes” to change it."
+                ),
+                time,
+            )
+        if price:
+            lowest = min(d["price"] for d, _ in price)
+            need = spent + quantity * lowest
+            subject = (
+                label
+                if quantity == 1 and not spent
+                else f"total with {quantity} × {label}"
+            )
+            if need > self.saved_budget:
+                reason = f"The cheapest {subject} is ₹{need}, over your saved profile budget of ₹{self.saved_budget}."
+                if spent + lowest <= profile.budget:
+                    return (
+                        reason
+                        + " "
+                        + f"I can’t fit {quantity} portions into your ₹{profile.budget} budget with those filters. Would you like fewer?",
+                        [],
+                    )
+                return reason, []
+            return (
+                f"The cheapest {subject} is ₹{need}, over your ₹{profile.budget} limit."
+                + self.way_out(limits, profile, need),
+                [
+                    (d, r)
+                    for d, r in price
+                    if spent + quantity * d["price"] <= self.saved_budget
+                ],
+            )
+        return (
+            "Nothing fits all your limits together. Which one would you like to change?",
+            [],
+        )
+
     async def select(
         self,
         i: Intent,
@@ -580,53 +754,67 @@ class Agent:
             return "How many portions would you like?"
         query = i.query.strip().lower()
         key = query.upper() if re.fullmatch(r"d\d{4}", query) else ""
-        if "shellfish" in profile.allergens and re.search(
-            r"\b(prawn|shrimp|crab)", text
+        if (
+            "shellfish" in profile.allergens
+            and re.search(r"\b(prawn|shrimp|crab)", text)
+            and "prawn" not in query
         ):
             return "I can’t add shellfish with your allergy. Would you like a vegetarian alternative?"
-        if "egg" in profile.allergens and re.search(r"\beggs?\b", query):
-            return "That dish contains egg, which you avoid. Would you like an egg-free alternative?"
-        if profile.diet in {"veg", "jain"} and re.search(
-            r"\b(chicken|mutton|prawn|fish|egg)\b", query
-        ):
-            return "That conflicts with your diet. Would you like a vegetarian alternative?"
-        room = profile.budget - cart["total"] + (swap["subtotal"] if swap else 0)
-        minimum = i.min_spice or 0
-        maximum = 5 if i.max_spice is None else i.max_spice
+        spent = cart["total"] - (swap["subtotal"] if swap else 0)
+        swap_id = swap["dish_id"] if swap else ""
+        here = cart["restaurant_id"]
+        cart_eta = cart["eta_minutes"]
+        if swap:
+            prep = [
+                dishes[line["dish_id"]]["prep_minutes"]
+                for line in cart["lines"]
+                if line["dish_id"] != swap_id
+            ]
+            cart_eta = max(prep) + travel(restaurants[here], profile) if prep else 0
+        parsed = filters(i, "" if key else query)
         rating = i.min_rating or 0
-        if cart["restaurant_id"] or key or i.restaurant:
-            if cart["restaurant_id"]:
-                menus = [
-                    await self.call("get_menu", restaurant_id=cart["restaurant_id"])
-                ]
-            elif key:
-                if key not in dishes:
-                    return "I couldn’t find that dish. Which dish do you mean?"
-                menus = [
-                    await self.call(
-                        "get_menu", restaurant_id=dishes[key]["restaurant_id"]
-                    )
-                ]
-            else:
-                menus = await self.call("search_restaurants", query=i.restaurant)
-            if i.restaurant:
-                menus = [
-                    m for m in menus if m["name"].casefold() == i.restaurant.casefold()
-                ]
-                if not menus:
-                    return "I couldn’t find that exact restaurant. Which restaurant did you mean?"
-                menus = [
-                    await self.call("get_menu", restaurant_id=menus[0]["restaurant_id"])
-                ]
+        if key and key not in dishes:
+            return "I couldn’t find that dish. Which dish do you mean?"
+        if i.restaurant:
+            # Search omits restaurants when every dish is filtered out.
+            places = (
+                [restaurants[here]]
+                if here
+                else await self.call("search_restaurants", query=i.restaurant)
+            )
+            exact = next(
+                (r for r in places if r["name"].casefold() == i.restaurant.casefold()),
+                None,
+            )
+            if not exact and not here:
+                exact = next(
+                    (
+                        r
+                        for r in restaurants.values()
+                        if r["is_open"]
+                        and r["city"] == profile.city
+                        and r["name"].casefold() == i.restaurant.casefold()
+                    ),
+                    None,
+                )
+            here = (exact.get("restaurant_id") or exact["id"]) if exact else None
+            if not here:
+                return "I couldn’t find that exact restaurant. Which restaurant did you mean?"
+        if here or key:
+            menus = [
+                await self.call(
+                    "get_menu", restaurant_id=here or dishes[key]["restaurant_id"]
+                )
+            ]
         else:
             menus = await self.call(
                 "search_restaurants",
                 query=query,
-                min_spice=minimum,
-                max_spice=maximum,
+                min_spice=i.min_spice or 0,
+                max_spice=5 if i.max_spice is None else i.max_spice,
                 min_rating=rating,
                 max_eta_minutes=limits.eta,
-                max_price=profile.budget,
+                max_price=max(0, (profile.budget - spent) // quantity),
             )
         if swap and re.search(r"less spicy|milder|mild|kam teekha", text):
             previous = next(
@@ -634,11 +822,13 @@ class Agent:
             )
             if not previous:
                 return "I can’t verify the original spice level. Which dish should replace it?"
-            maximum = min(maximum, previous["spice_level"] - 1)
-            minimum = 0
+            parsed = replace(
+                parsed,
+                min_spice=0,
+                max_spice=min(parsed.max_spice, previous["spice_level"] - 1),
+            )
         candidates = []
         rank = relevance("" if key else query)
-        cheapest = 0  # Lowest price that fits as a smaller order.
         for menu in menus:
             for d in menu["dishes"]:
                 if key and d["id"] != key or swap and d["id"] == swap["dish_id"]:
@@ -646,17 +836,40 @@ class Agent:
                 if rank(d["name"], menu["name"], menu["cuisine"]) is None:
                     continue
                 if (
-                    not minimum <= d["spice_level"] <= maximum
+                    not parsed.min_spice <= d["spice_level"] <= parsed.max_spice
+                    or not fits_diet(parsed, d)
                     or menu["rating"] < rating
                 ):
                     continue
-                if limits.eta is not None and d["eta_minutes"] > limits.eta:
+                if (
+                    limits.eta is not None
+                    and max(cart_eta, d["eta_minutes"]) > limits.eta
+                ):
                     continue
-                if quantity * d["price"] > room:
-                    if d["price"] <= room:
-                        cheapest = min(cheapest or d["price"], d["price"])
+                if spent + quantity * d["price"] > profile.budget:
                     continue
                 candidates.append((d, menu["name"]))
+        reason = ""
+        if not candidates:
+            reason, candidates = self.no_match(
+                i,
+                profile,
+                limits,
+                parsed,
+                key,
+                here,
+                swap_id,
+                quantity,
+                spent,
+                cart_eta,
+            )
+            if not candidates:
+                self.state.options = []
+                return (
+                    reason
+                    if reason.endswith("?")
+                    else reason + " Which other dish should I try?"
+                )
         candidates.sort(
             key=lambda pair: (
                 rank(pair[0]["name"], pair[1], "") != 0,  # exact dish first
@@ -669,25 +882,34 @@ class Agent:
             candidates = rank_for_meal(candidates, meal)
         if climate:
             candidates = rank_for_weather(candidates, climate[0])
-        self.state.options = [d["id"] for d, _ in candidates[:3]]
-        if not candidates:
-            if cheapest:
-                need = profile.budget - room + quantity * cheapest
-                return (
-                    f"I can’t fit {quantity} portions into your ₹{profile.budget} budget with those filters. Would you like fewer?"
-                    + self.way_out(limits, profile, need)
-                )
-            return f"I couldn’t find a match within ₹{profile.budget} and your restrictions. Which other dish should I try?"
-        if i.action == "search":
+        if i.action == "search" or reason:
+            if len(parsed.parts) > 1 and not reason:
+                # Reserve a spot for each dish across restaurants, too.
+                first = []
+                for part in parsed.parts:
+                    matches = part_rank(part)
+                    for d, name in candidates:
+                        cuisine = restaurants[d["restaurant_id"]]["cuisine"]
+                        if matches(d["name"], name, cuisine) is None:
+                            continue
+                        if (d, name) not in first:
+                            first.append((d, name))
+                        break
+                candidates = first + [pair for pair in candidates if pair not in first]
+            self.state.options = [d["id"] for d, _ in candidates[:3]]
+            self.state.option_quantity = quantity
+            self.state.option_swap = swap_id
             self.emit(
-                type="options",
+                type="close_options" if reason else "options",
+                **({"reason": reason} if reason else {}),
                 dishes=[
                     {"id": d["id"], "eta_minutes": d["eta_minutes"]}
                     for d, _ in candidates[:3]
                 ],
             )
             return (
-                (f"Your {meal} picks (IST)\n" if meal else "")
+                (reason + "\n" if reason else "")
+                + (f"Your {meal} picks (IST)\n" if meal else "")
                 + (forecast(profile.city, *climate) if climate else "")
                 + "\n".join(
                     f"{n}. {d['name']} from {r} · ₹{d['price']} · {d['eta_minutes']} min · spice {d['spice_level']}/5"

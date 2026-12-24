@@ -54,7 +54,7 @@ Tests: [response headers](../backend/tests/test_response_headers.py), [chat limi
 
 ## What leaves the server
 
-- **Google Gemini:** the message, cart dish names and one flag, for messages that local rules cannot read.
+- **Google Gemini:** the message, cart dish names and one flag, for messages that local rules cannot read. Its English translation of the message is used once for limits and is not stored or logged.
 - **Open-Meteo:** the city's approximate position, only for weather suggestions.
 - **The browser's speech service:** Chrome or Edge may send microphone audio to its maker when voice input is used. Twiggy receives only the text the user sends.
 
