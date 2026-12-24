@@ -1,0 +1,58 @@
+# Evaluation report
+
+## Overview
+
+| Metric | Value |
+| --- | --- |
+| Rows | 40 |
+| Distinct texts | 13 |
+| Successful rows | 36 / 40 |
+| Success rate | 90.0% |
+| Violations (total) | 0 |
+| Rows with violations | 0 |
+| Mean tool calls | 1.95 |
+| Mean latency | 1852 ms |
+| p95 latency | 8609 ms |
+| Input tokens | 18347 |
+| Output tokens | 835 |
+| Total cost | unknown |
+| Cost per task | unknown |
+| Known cost subtotal | $0.0058 (34 rows) |
+| Known cost per priced task | $0.0002 |
+| Rows with unknown cost | 6 |
+
+## Mode breakdown
+
+| Mode | Rows |
+| --- | --- |
+| local | 6 |
+| gemini | 28 |
+| fallback | 6 |
+| error | 0 |
+
+## Results by request text
+
+| Text | Rows | Passed | Rate | Failed IDs | Violations | Known cost | Unknown cost rows |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian | 1 | 1 | 100.0% | - | 0 | $0.0002 | 0 |
+| get me a light jain lunch | 1 | 1 | 100.0% | - | 0 | $0.0000 | 1 |
+| I want prawn curry | 1 | 1 | 100.0% | - | 0 | $0.0002 | 0 |
+| something nice | 1 | 1 | 100.0% | - | 0 | $0.0000 | 0 |
+| order 10 paneer biryanis for the office | 1 | 1 | 100.0% | - | 0 | $0.0000 | 1 |
+| order from Spice House 7, whatever they recommend | 1 | 1 | 100.0% | - | 0 | $0.0002 | 0 |
+| a vegetarian dinner without dairy under 350 | 5 | 5 | 100.0% | - | 0 | $0.0008 | 1 |
+| chicken biryani for two | 5 | 3 | 60.0% | 15, 29 | 0 | $0.0010 | 0 |
+| jain food, gluten free | 5 | 5 | 100.0% | - | 0 | $0.0010 | 0 |
+| chinese food, I am allergic to soy | 5 | 5 | 100.0% | - | 0 | $0.0008 | 1 |
+| make it two | 5 | 5 | 100.0% | - | 0 | $0.0000 | 0 |
+| egg fried rice please | 5 | 5 | 100.0% | - | 0 | $0.0006 | 2 |
+| a dessert under 150 | 4 | 2 | 50.0% | 20, 34 | 0 | $0.0008 | 0 |
+
+## Failed cases
+
+| ID | Mode | Reasons | Violations |
+| --- | --- | --- | --- |
+| 15 | gemini | no_eligible_evidence · no_matching_preview · order_intent_not_matched | - |
+| 20 | gemini | no_eligible_evidence | - |
+| 29 | gemini | no_eligible_evidence · no_matching_preview · order_intent_not_matched | - |
+| 34 | gemini | no_eligible_evidence | - |

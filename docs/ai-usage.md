@@ -1,5 +1,9 @@
 # AI usage log
 
+## Phase 5
+
+Claude Code implemented the HTTP runner (`cl-1224-5015d5`), catalogue scorer (`cl-1224-f12c8a`), reports (`cl-1224-444c5b`) and associated tests in parallel Switchboard worktrees. Twiggy's AI coding assistant integrated the modules, added option and cost telemetry, tightened checks for stale previews, unsolicited purchases, ETA and quantities, and verified the reports against raw catalogue data. The offline run exposed a missing named-restaurant clarification. The fallback parser now checks the venue before asking for a different one.
+
 ## Phase 3
 
 Claude Code worked in parallel through Switchboard. Job `cl-1223-246261` wrote MCP contract tests. Job `cl-1223-d7e2fd` extended the Python client for HTTPS and private CAs. Twiggy's AI coding assistant integrated both, corrected the test budget for quantity edits and added stricter argument, transport, checkout and isolation tests. The SDK accepted extra fields and coerced some quantities. Strict fields and explicit argument checks now reject those calls before mutation. Verification included the official Inspector CLI and a separate HTTPS client container.

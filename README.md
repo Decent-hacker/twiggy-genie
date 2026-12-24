@@ -119,8 +119,27 @@ backend/.venv/Scripts/python.exe scripts/smoke.py
 
 The verification script runs Ruff, mypy, pytest and the frontend type check and build. Integration tests create isolated PostgreSQL schemas and exercise login, persistence, concurrent checkout and owner boundaries. In Phase 3, MCP Inspector CLI 2.20.0 discovered and called all eight tools locally. The official Python SDK client also passed on loopback and across two containers on a private Docker network with certificate verification enabled.
 
-**M6 has not run.** There is no agent success rate, cost or latency result yet. See [evaluation design](docs/evaluation.md), [architecture](ARCHITECTURE.md) and [AI usage](docs/ai-usage.md).
+## M6 evaluation
+
+Run the following from the repository root against a running API. The runner uses a fresh sandbox identity for each of the 40 original intents and never submits approval. It prints a Markdown report and writes the sanitized rows to `.local/evaluation.json`.
+
+```powershell
+backend/.venv/Scripts/python.exe scripts/evaluate.py --delay 0.25
+```
+
+Local HTTP results from 24 December 2026 cover 40 profiles and 13 distinct prompts. These are single-turn checks of the chat API through MCP and PostgreSQL. Multiturn edits and purchase approvals have separate integration tests.
+
+| Run | Task success | Observed violations | Mean tool calls | Mean latency | p95 | Estimated model cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| [Gemini enabled](docs/evaluation-gemini.json) · `9994415` | 36/40 (90%) | 0 | 1.95 | 1,852 ms | 8,609 ms | $0.00583925 known subtotal, total unknown |
+| [Local parser only](docs/evaluation-offline.json) · `cf63d6f` | 36/40 (90%) | 0 | 1.95 | 168 ms | 250 ms | $0 total, $0 per task |
+
+The Gemini run used `gemini-3.1-flash-lite` on 28 rows, local controls on six and fallback parsing on six. Recorded usage was 18,347 input and 835 output tokens. Six fallback requests lacked provider usage. At [standard text rates](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite), the 34 rows with known cost averaged $0.000172 each. Full-run cost per task is unknown.
+
+Both runs missed the same four tasks. No open restaurant in Delhi or Pune listed chicken biryani for two within ₹500 (15, 29). No eligible dessert under the ₹150 cap matched the Mumbai and Hyderabad profiles (20, 34). Genie left these carts empty. The scorer keeps those rows in the denominator. All 40 final carts and order histories were checked in each run. No orders were placed.
+
+See [results by prompt](docs/evaluation-results.md), [scoring and limitations](docs/evaluation.md), [architecture](ARCHITECTURE.md) and [AI usage](docs/ai-usage.md).
 
 ## Remaining before submission
 
-Deployment, public Inspector and browser verification, and formal end-to-end agent evals remain open. The Compose service runs the database only. Use one backend worker for chat until the short-lived conversation state moves to shared storage. Before exposing the app publicly, verify HTTPS and secure cookies, add shared rate limits and set retention for expired identities.
+Deployment, public Inspector and browser verification, and a repeat evaluation on the deployed URL remain open. The Compose service runs the database only. Use one backend worker for chat until the short-lived conversation state moves to shared storage. Before exposing the app publicly, verify HTTPS and secure cookies, add shared rate limits and set retention for expired identities.
