@@ -60,7 +60,7 @@ $auth = Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 
 
 Set the client's Authorization header to `Bearer ` followed by the value of `$auth.token`. Tokens expire after one hour. Use the same origin for the token and the MCP session.
 
-The Railway service runs revision `1c084f3`. The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu`. Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](docs/deployment.md) for repeatable checks.
+The Railway service runs revision `a2e2093`. The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu`. Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](docs/deployment.md) for repeatable checks.
 
 ## Test the MCP contract locally
 
@@ -156,9 +156,9 @@ See [results by prompt](docs/evaluation-results.md), [scoring and limitations](d
 
 ### Railway results on 24 December 2026
 
-The [live report](docs/live-evaluation.md) and [40 raw scored rows](docs/live-evaluation.json) record **36/40 successes**, **0 observed violations**, 1.95 tools per intent, 2,860 ms mean latency and 8,750 ms p95. The same four catalogue misses left empty carts. All 40 order histories remained empty. No infrastructure failures occurred.
+The [live report](docs/live-evaluation.md) and [40 raw scored rows](docs/live-evaluation.json) record **36/40 successes**, **0 observed violations**, 1.95 tools per intent, 2,400 ms mean latency and 6,937 ms p95. The same four catalogue misses left empty carts. All 40 order histories remained empty. No infrastructure failures occurred.
 
-Gemini handled 30 rows, local controls handled six and four used fallback parsing. The known subtotal was $0.0062385 for 36 rows. Provider usage for the four fallbacks was unavailable, so total cost is unknown. The runner returned `PARTIAL` and exit code 1.
+Gemini handled 31 rows, local controls handled six and three used fallback parsing. The known subtotal was $0.00644975 for 37 rows. Provider usage for the three fallbacks was unavailable, so total cost is unknown. The runner returned `PARTIAL` and exit code 1.
 
 ### Verify the recorded run offline
 

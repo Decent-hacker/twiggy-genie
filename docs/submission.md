@@ -14,7 +14,7 @@ Use synthetic accounts. Check the form before submission because links lock. Rec
 | Live evaluation | [live-evaluation.md](live-evaluation.md), [raw rows](live-evaluation.json) |
 | Repository URL | [Decent-hacker/twiggy-genie](https://github.com/Decent-hacker/twiggy-genie) |
 
-The recorded Railway run used `1c084f3`. Before submitting, compare the deployed revision with the reviewed code and repeat the remote checks after any deployment.
+The recorded Railway run used `a2e2093`. Before submitting, compare the deployed revision with the reviewed code and repeat the remote checks after any deployment.
 
 ## 2. Evidence for M1–M6
 
@@ -31,7 +31,7 @@ Recorded results (24 December 2026):
 
 | Run | Success | Violations | Mean latency | p95 |
 | --- | --- | --- | --- | --- |
-| Railway live | 36/40 | 0 | 2,860 ms | 8,750 ms |
+| Railway live | 36/40 | 0 | 2,400 ms | 6,937 ms |
 | Local, Gemini | 36/40 | 0 | 1,852 ms | 8,609 ms |
 | Local parser only | 36/40 | 0 | 168 ms | 250 ms |
 
@@ -87,7 +87,7 @@ Taken from [ai-usage.md](ai-usage.md) and [evaluation.md](evaluation.md):
 - Strict input schemas reject extra fields and coerced quantities.
 - Repeated app creation hit the SDK's one-use session manager. Each app instance now builds its own.
 - The initial Gemini model returned HTTP 404 for generation. The default is now `gemini-3.1-flash-lite`.
-- The live report predates the stricter stream checks. The revised runner re-checked the stored summary and repeated intents 4 and 1.
+- The full 40-intent run on Phase 7 included stream validation and a separate offline check of recorded evidence.
 
 ## 7. Signed-out checks
 
@@ -119,7 +119,7 @@ backend/.venv/Scripts/python.exe scripts/remote_mcp.py --base-url https://twiggy
 ## 9. Known limitations
 
 - No real purchases. All orders are simulated and the sandbox needs synthetic profiles.
-- 4 of 40 evaluation intents fail because the catalogue has no eligible match. Four live rows used fallback parsing. Total model cost is unknown.
+- 4 of 40 evaluation intents fail because the catalogue has no eligible match. Three live rows used fallback parsing. Total model cost is unknown.
 - The evaluation is single-turn. Multi-turn edits and approvals are covered by integration tests, the SDK check and Chrome checks, not the 40-row score.
 - Cross-contact allergen safety cannot be established from the dataset.
 - Token issuance is rate limited. Sandbox accounts still need a retention policy. Per-IP limits across distinct networks are unverified.
