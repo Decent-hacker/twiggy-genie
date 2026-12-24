@@ -1,69 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="1100" viewBox="0 0 1320 1100" role="img" aria-labelledby="title desc">
-<title id="title">Twiggy Genie • Proposed system architecture</title>
-<desc id="desc">Genie and external assistants call the same authenticated MCP endpoint. The Commerce API and MCP tools share backend policy checks. PostgreSQL stores carts, one-time approvals and order events.</desc>
-<defs><marker id="end" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#536879"/></marker></defs>
-<rect width="1320" height="1100" fill="#f6f8fb"/>
-<g font-family="Arial, Helvetica, sans-serif" fill="#152d40">
-<text x="56" y="53" font-size="20" font-weight="700" fill="#b94313" text-anchor="start">TWIGGY  /  GENIE</text>
-<text x="1264" y="53" font-size="17" font-weight="700" fill="#536879" text-anchor="end">PROPOSED DESIGN</text>
-<text x="56" y="108" font-size="43" font-weight="700" fill="#102b41" text-anchor="start">Food ordering through one shared MCP server</text>
-<rect x="56" y="152" width="380" height="128" rx="16" fill="#fff3e9" stroke="#eeb48a" stroke-width="1.6"/>
-<text x="78" y="188" font-size="24" font-weight="700" fill="#142f43" text-anchor="start">Genie web app</text>
-<text x="78" y="224" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">React • Chat, voice and live cart</text>
-<text x="78" y="252" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">SSE replies and order updates</text>
-<rect x="470" y="152" width="380" height="128" rx="16" fill="#fff" stroke="#cedae3" stroke-width="1.6"/>
-<text x="492" y="188" font-size="24" font-weight="700" fill="#142f43" text-anchor="start">External MCP clients</text>
-<text x="492" y="224" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">Claude, Cursor, MCP Inspector</text>
-<text x="492" y="252" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">Automated ordering tests</text>
-<rect x="884" y="152" width="380" height="128" rx="16" fill="#fff" stroke="#cedae3" stroke-width="1.6"/>
-<text x="906" y="188" font-size="24" font-weight="700" fill="#142f43" text-anchor="start">Authentication API</text>
-<text x="906" y="224" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">Sign up, log in and edit profile</text>
-<text x="906" y="252" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">POST /api/eval/token</text>
-<rect x="56" y="336" width="380" height="128" rx="16" fill="#fff3e9" stroke="#eeb48a" stroke-width="1.6"/>
-<text x="78" y="372" font-size="24" font-weight="700" fill="#142f43" text-anchor="start">Genie agent</text>
-<text x="78" y="408" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">LangGraph • LLM • MCP client</text>
-<text x="78" y="436" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">Context, preferences and approval</text>
-<rect x="884" y="336" width="380" height="128" rx="16" fill="#fff" stroke="#cedae3" stroke-width="1.6"/>
-<text x="906" y="372" font-size="24" font-weight="700" fill="#142f43" text-anchor="start">Commerce REST API</text>
-<text x="906" y="408" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">Menus, carts and order history</text>
-<text x="906" y="436" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">User identity from verified session</text>
-<path d="M246 280V333" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<path d="M660 280V497" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<path d="M246 464V497" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<path d="M1074 280V333" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<text x="675" y="388" font-size="17" font-weight="600" fill="#536879" text-anchor="start">Bearer token</text>
-<rect x="56" y="500" width="794" height="160" rx="16" fill="#17364d" stroke="#17364d" stroke-width="1.6"/>
-<text x="80" y="538" font-size="25" font-weight="700" fill="#ffffff" text-anchor="start">Remote MCP server</text>
-<text x="826" y="538" font-size="19" font-weight="600" fill="#b6e8ef" text-anchor="end">Streamable HTTP  /mcp</text>
-<text x="80" y="571" font-size="19" font-weight="400" fill="#d4e5ef" text-anchor="start">Validate bearer token and typed tool inputs and outputs</text>
-<text x="80" y="608" font-size="20" font-weight="600" fill="#ffffff" text-anchor="start">search_restaurants   •   get_menu   •   add_to_cart   •   view_cart</text>
-<text x="80" y="638" font-size="20" font-weight="600" fill="#ffffff" text-anchor="start">preview_order   •   place_order   •   track_order   •   cancel_order</text>
-<path d="M452 660V709" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<path d="M1074 464V709" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<text x="1091" y="575" font-size="17" font-weight="600" fill="#536879" text-anchor="start">Shared rules</text>
-<rect x="56" y="712" width="1208" height="100" rx="16" fill="#ddf4eb" stroke="#8cc9b6" stroke-width="1.6"/>
-<text x="80" y="750" font-size="25" font-weight="700" fill="#105b4b" text-anchor="start">Commerce services and policy checks</text>
-<text x="80" y="785" font-size="21" font-weight="400" fill="#164c44" text-anchor="start">Verify ownership, diet, allergens, budget and opening hours. Treat restaurant text as untrusted data.</text>
-<path d="M246 812V849" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<path d="M246 980V1017" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<path d="M660 812V849" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<path d="M660 980V1017" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<path d="M1074 812V849" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<path d="M1074 980V1017" fill="none" stroke="#536879" stroke-width="2.4" marker-end="url(#end)"/>
-<rect x="56" y="852" width="380" height="128" rx="16" fill="#fff" stroke="#cedae3" stroke-width="1.6"/>
-<text x="78" y="888" font-size="24" font-weight="700" fill="#142f43" text-anchor="start">Catalogue and search</text>
-<text x="78" y="924" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">Filter eligible dishes and rank</text>
-<text x="78" y="952" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">ETA = prep time + travel time</text>
-<rect x="470" y="852" width="380" height="128" rx="16" fill="#fff" stroke="#cedae3" stroke-width="1.6"/>
-<text x="492" y="888" font-size="24" font-weight="700" fill="#142f43" text-anchor="start">Cart and checkout</text>
-<text x="492" y="924" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">One-use ID tied to cart and user</text>
-<text x="492" y="952" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">Ask again above ₹2,000</text>
-<rect x="884" y="852" width="380" height="128" rx="16" fill="#fff" stroke="#cedae3" stroke-width="1.6"/>
-<text x="906" y="888" font-size="24" font-weight="700" fill="#142f43" text-anchor="start">Orders and simulator</text>
-<text x="906" y="924" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">Place, track and cancel orders</text>
-<text x="906" y="952" font-size="19" font-weight="400" fill="#152d40" text-anchor="start">Persist each status transition</text>
-<rect x="56" y="1020" width="1208" height="60" rx="16" fill="#e5edf5" stroke="#cad9e6" stroke-width="1.6"/>
-<text x="80" y="1058" font-size="22" font-weight="700" fill="#17364d" text-anchor="start">PostgreSQL</text>
-<text x="254" y="1058" font-size="20" font-weight="400" fill="#152d40" text-anchor="start">Profiles and memory   /   Catalogue   /   Carts   /   Confirmations   /   Orders and events</text>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="1110" viewBox="0 0 760 1110" role="img" aria-labelledby="title desc">
+  <title id="title">Twiggy Genie architecture</title>
+  <desc id="desc">React calls the FastAPI routes. Genie uses Gemini for intent planning and Open-Meteo for weather. Its MCP client calls the same eight tools at /mcp as Claude and Cursor. REST and MCP share commerce checks in one FastAPI service. PostgreSQL stores account and order state. SQLite provides the read-only catalogue.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
+      <path d="M0 0 6 3 0 6Z" fill="#245775"/>
+    </marker>
+  </defs>
+  <rect width="760" height="1110" fill="#f8fafc"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="22" text-anchor="middle" fill="#112f43">
+    <text x="380" y="48" font-size="32" font-weight="bold">Twiggy Genie</text>
+
+    <g stroke-width="2">
+      <rect x="21" y="82" width="198" height="158" rx="16" fill="#fff2e6" stroke="#cf8652"/>
+      <rect x="246" y="82" width="212" height="158" rx="16" fill="#f2edff" stroke="#9885bf"/>
+      <rect x="485" y="82" width="254" height="158" rx="16" fill="#fff2e6" stroke="#cf8652"/>
+      <rect x="12" y="302" width="736" height="606" rx="22" fill="#e5f1fa" stroke="#6089a6"/>
+      <g fill="#fff" stroke="#88a8bd">
+        <rect x="32" y="340" width="176" height="318" rx="12"/>
+        <rect x="253" y="340" width="198" height="318" rx="12"/>
+        <rect x="496" y="340" width="232" height="318" rx="12"/>
+      </g>
+      <rect x="32" y="752" width="696" height="130" rx="14" fill="#d8f5ea" stroke="#39856f"/>
+      <rect x="32" y="963" width="331" height="122" rx="14" fill="#fff" stroke="#7091a8"/>
+      <rect x="397" y="963" width="331" height="122" rx="14" fill="#fff" stroke="#7091a8"/>
+    </g>
+
+    <g fill="none" stroke="#245775" stroke-width="3" marker-end="url(#arrow)">
+      <path d="M120 240V337"/>
+      <path d="M352 340V243"/>
+      <path d="M612 240V337"/>
+      <path d="M208 497H250"/>
+      <path d="M451 497H493"/>
+      <path d="M120 658V749"/>
+      <path d="M612 658V749"/>
+      <path d="M198 882V960"/>
+      <path d="M562 882V960"/>
+    </g>
+
+    <g font-weight="bold" font-size="24">
+      <text x="120" y="126">React app</text>
+      <text x="352" y="126">External APIs</text>
+      <text x="612" y="126">MCP clients</text>
+    </g>
+    <text x="120" y="172">Browser chat</text>
+    <text x="120" y="207">and live cart</text>
+    <text x="352" y="172">Gemini</text>
+    <text x="352" y="207">Open-Meteo</text>
+    <text x="612" y="172">Claude</text>
+    <text x="612" y="207">Cursor</text>
+
+    <g font-size="24" font-weight="bold">
+      <text x="120" y="386">REST API</text>
+      <text x="352" y="386">Genie agent</text>
+      <text x="612" y="386">MCP server</text>
+    </g>
+    <text x="120" y="426">/api</text>
+    <text x="120" y="483">Accounts</text>
+    <text x="120" y="518">Profiles</text>
+    <text x="120" y="553">Chat</text>
+    <text x="120" y="588">Cart</text>
+    <text x="120" y="623">Orders</text>
+
+    <text x="352" y="426">Planner</text>
+    <text x="352" y="483">Code rules</text>
+    <text x="352" y="518">for edits and</text>
+    <text x="352" y="553">approval</text>
+    <text x="352" y="623" font-weight="bold">MCP client</text>
+
+    <text x="612" y="426">/mcp</text>
+    <g font-size="20">
+      <text x="612" y="463">search_restaurants</text>
+      <text x="612" y="488">get_menu</text>
+      <text x="612" y="513">add_to_cart</text>
+      <text x="612" y="538">view_cart</text>
+      <text x="612" y="563">preview_order</text>
+      <text x="612" y="588">place_order</text>
+      <text x="612" y="613">track_order</text>
+      <text x="612" y="638">cancel_order</text>
+    </g>
+
+    <text x="380" y="713" font-size="28" font-weight="bold" fill="#174c71">One FastAPI service</text>
+    <text x="380" y="791" font-size="26" font-weight="bold" fill="#115545">Shared commerce service</text>
+    <text x="380" y="829">Checks diet, allergens and budget</text>
+    <text x="380" y="861">Ownership and consent (confirmation ID)</text>
+
+    <text x="198" y="1001" font-size="25" font-weight="bold">PostgreSQL</text>
+    <text x="198" y="1035">users, logins, carts, orders</text>
+    <text x="198" y="1065">Persistent state</text>
+    <text x="562" y="1001" font-size="25" font-weight="bold">SQLite catalogue</text>
+    <text x="562" y="1035">Restaurants and dishes</text>
+    <text x="562" y="1065">Read-only at runtime</text>
+  </g>
 </svg>

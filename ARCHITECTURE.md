@@ -1,10 +1,10 @@
 # Twiggy architecture
 
-## Running locally
+## Diagram
 
-![Proposed architecture](docs/architecture.svg)
+[![React sends chat to Genie, which calls the same MCP server as Claude and Cursor. REST and MCP share commerce checks, PostgreSQL and a read-only SQLite catalogue.](docs/architecture.svg)](docs/architecture.svg)
 
-FastAPI owns the lifespan of the official Python MCP server. The SDK handles Streamable HTTP at `/mcp`. REST covers account creation, login, logout, profiles, health and evaluation identities. The browser uses an HttpOnly SameSite Strict cookie and a custom header. MCP requires a bearer token.
+FastAPI owns the lifespan of the official Python MCP server. The SDK handles Streamable HTTP at `/mcp`. REST covers accounts, profiles, health, evaluation identities, chat, group carts and commerce. The browser uses an HttpOnly SameSite Strict cookie and a custom header. MCP requires a bearer token.
 
 ## MCP boundary
 
@@ -14,7 +14,7 @@ The stateless Streamable HTTP transport checks one bearer header on every reques
 
 The browser posts one message at a time. FastAPI authenticates the browser cookie or bearer token and creates an official Python MCP client with an in-process HTTP transport. The client sends its bearer header to the same mounted `/mcp` route used externally. There is no model access to credentials, checkout IDs, addresses from the profile or raw restaurant descriptions.
 
-The planner handles explicit commands locally and sends other requests to Gemini's `plan_intent` function. If the first model fails or takes over 2.5 seconds, a second model is asked too and the first valid answer is used. After eight seconds, or if both fail, a local parser reads the message. The model can propose a search or an edit. Only application code can submit checkout. Questions about listed allergens and delivery time are answered by code from the catalogue, the cart or the order, and they never change a limit. A request for several dishes finds one restaurant that has all of them within budget, or adds nothing. Genie asks one question for a missing or non-unique edit target. It resolves suggestions against the current menu and sends expected cart quantities on writes. An optional `swap_out` on `add_to_cart` removes and adds within a single database transaction.
+The planner handles explicit commands locally. With `GEMINI_API_KEY` set, it sends other requests to Gemini's `plan_intent` function. `TWIGGY_GENIE_MODEL` defaults to `gemini-3.1-flash-lite`. The backup is `gemini-3.5-flash-lite`. If the first model fails or takes over 2.5 seconds, a second model is asked too and the first valid answer is used. Without a key, after eight seconds or if both fail, a local parser reads the message. The model can propose a search or an edit. Only application code can submit checkout. Questions about listed allergens and delivery time are answered by code from the catalogue, the cart or the order, and they never change a limit. A request for several dishes finds one restaurant that has all of them within budget, or adds nothing. Genie asks one question for a missing or non-unique edit target. It resolves suggestions against the current menu and sends expected cart quantities on writes. An optional `swap_out` on `add_to_cart` removes and adds within a single database transaction.
 
 The cart stores additional diet, allergen, total and ETA limits. Each new restriction narrows the allowed set. The one exception is the chat budget: a direct request such as “raise my budget to ₹600” replaces it, and the saved profile budget is still the ceiling. Diet and allergens can never be relaxed in chat. Profile edits, successful orders and the exact command “reset preferences” clear chat limits. A reset leaves saved profile restrictions in force. Reducing a cap below an existing cart blocks checkout until the conflict is resolved.
 
@@ -22,18 +22,70 @@ Each login has a process-local lock, option IDs and one pending approval. The UI
 
 Tool summaries, cart snapshots, previews and text chunks stream as NDJSON. Server-sent events check `track_order` every three seconds and send status changes until delivery or cancellation. History queries scope the latest 20 orders to the authenticated user. “My usual” ranks dishes by frequency in non-cancelled orders and checks the top choice against current menu rules. Neither the chat transcript nor model prompts are stored in PostgreSQL.
 
-## PostgreSQL ownership
+## Data model
 
-- `users` holds a UUID, case-normalized email and Argon2id password hash, address, optional coordinates, diet, allergens and default budget. Evaluation users have no email or password and their profiles are immutable.
-- `logins` stores a token digest, user foreign key and absolute expiry. Logout revokes only that login. Sessions expire after an hour. The signup and login limiter is process-local.
-- `carts` has one row per owner. A cart is shared across logins. Its single pending preview is bound to the issuing login. A profile change clears the cart to prevent stale dietary or address assumptions.
-- `orders` stores an owner, creation time, address, city and JSON snapshot. Each lookup filters by both order and user ID. The server derives identity from the login. No tool takes an owner ID.
+The [models](backend/app/database/models.py) and [migrations](backend/db_migrations/versions) define four application tables in PostgreSQL. All columns are required unless marked nullable. Times are Unix seconds. Deleting a user cascades to their logins, cart and orders. Logging out deletes only that login.
 
-Both transports use `services/commerce.py`. Each request revalidates its token inside a database transaction and locks the user row. This serializes same-user calls, including reads, in exchange for straightforward checkout and profile consistency. Different owners can proceed independently. The transaction commits before a result is sent. Absolute timestamps survive process restarts.
+### users
+
+| Column | Type | Rule |
+| --- | --- | --- |
+| `id` | UUID | Primary key. The app generates a UUIDv4 |
+| `email` | VARCHAR | Unique, nullable. The app case-folds it before storage |
+| `password_hash` | VARCHAR | Nullable. Argon2id hash. Both credentials must be present or both null |
+| `address` | VARCHAR | Delivery address. Signup requires a nonblank value |
+| `city` | VARCHAR | Profile city used to filter restaurants |
+| `diet` | VARCHAR | Must be `veg`, `jain`, `eggetarian` or `nonveg` |
+| `allergens` | JSONB | List of allergens to avoid |
+| `budget` | INTEGER | Must be positive, in rupees |
+| `latitude` | FLOAT | Nullable. API accepts −90 to 90 |
+| `longitude` | FLOAT | Nullable. API accepts −180 to 180 and requires both coordinates together |
+
+Evaluation users have no email or password. Their profiles are immutable.
+
+### logins
+
+| Column | Type | Rule |
+| --- | --- | --- |
+| `digest` | VARCHAR | Primary key. SHA-256 digest of the bearer token |
+| `user_id` | UUID | Indexed foreign key to `users.id` with `ON DELETE CASCADE` |
+| `expires_at` | FLOAT | Indexed. Login expires one hour after issue |
+
+### carts
+
+| Column | Type | Rule |
+| --- | --- | --- |
+| `user_id` | UUID | Primary key and foreign key to `users.id` with `ON DELETE CASCADE`. One cart per account |
+| `items` | JSONB | Dish IDs mapped to quantities. The app starts with `{}` |
+| `limits` | JSONB | Chat restrictions. Database default `{}` |
+| `preview_owner` | VARCHAR | Nullable. Issuing login digest, checked by the app without a foreign key |
+| `preview` | JSONB | Nullable. Cart snapshot with a digest of the confirmation ID |
+| `expires_at` | FLOAT | Nullable. Preview expires after 300 seconds |
+| `invite_digest` | VARCHAR | Unique, nullable. SHA-256 digest of the current group link token |
+| `invite_until` | FLOAT | Nullable. Group link expires after one hour |
+
+All logins share the cart. A profile change clears the cart, pending approval and invite.
+
+### orders
+
+| Column | Type | Rule |
+| --- | --- | --- |
+| `id` | VARCHAR | Primary key. Random order ID |
+| `user_id` | UUID | Indexed foreign key to `users.id` with `ON DELETE CASCADE` |
+| `snapshot` | JSONB | Order details and current simulated status |
+| `created_at` | FLOAT | Placement time used by the simulator |
+| `address` | VARCHAR | Delivery address at placement |
+| `city` | VARCHAR | Delivery city at placement |
+
+## Ownership and checkout
+
+The server derives identity from the login. No tool accepts an owner ID. Each lookup for a specific order filters by both order and user ID.
+
+REST and MCP use the same [commerce service](backend/app/services/commerce.py). Each request revalidates its token inside a database transaction and locks the user row. This serializes same-user calls, including reads, in exchange for straightforward checkout and profile consistency. Different owners can proceed independently. The transaction commits before a result is sent. Absolute timestamps survive process restarts.
 
 The import verifies the [v1 archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) against the first observed SHA-256, validates all IDs and menu links, and rebuilds two SQLite tables. Restaurant descriptions are dropped before insertion. Raw files and tokens stay outside Git. The process reads the catalogue once at startup.
 
-Search returns up to three matching dishes per restaurant. If any catalogue dish carries the requested words, only dish names match, so "dosa" cannot return desserts from "Dosa Junction 7". Other words match restaurant names and cuisines. Menu and mutation checks use profile diet, declared allergens, city, availability and budget. Jain requires vegetarian plus the Jain flag. Eggetarian allows veg and egg. An unknown allergen fails profile validation. The dataset cannot establish cross-contact safety. The simulator uses the city restaurant centroid until user coordinates exist. Travel minutes are rounded up from great-circle distance at 25 km/h. Cart ETA uses the slowest dish plus one trip. One restaurant per cart, INR item totals only, no invented fees.
+Search returns up to three matching dishes per restaurant. If any catalogue dish carries the requested words, only dish names match, so "dosa" cannot return desserts from "Dosa Junction 7". Other words match restaurant names and cuisines. Filler words such as "food" are ignored. "Spicy", "mild", "veg", "non-veg" and "jain" become filters, and "masala dosa and idli" looks for both. A word the search does not know matches nothing, so "peanut free dosa" never returns an unchecked dish. Menu and mutation checks use profile diet, declared allergens, city, availability and budget. Jain requires vegetarian plus the Jain flag. Eggetarian allows veg and egg. An unknown allergen fails profile validation. The dataset cannot establish cross-contact safety. The simulator uses the city restaurant centroid until user coordinates exist. Travel minutes are rounded up from great-circle distance at 25 km/h. Cart ETA uses the slowest dish plus one trip. One restaurant per cart, INR item totals only, no invented fees.
 
 The cart stores the preview and a SHA-256 digest of its random confirmation ID for 300 seconds, bound to the issuing login. A new preview replaces the old one. Successful edits invalidate it. Placement consumes the ID under the owner lock, rechecks eligibility and compares the restaurant, line prices, quantities, total and ETA. Above ₹2,000 the first placement returns another preview. A direct client can submit both IDs, so Genie additionally checks two separate affirmative turns on the server.
 
@@ -42,6 +94,17 @@ The cart stores the preview and a SHA-256 digest of its random confirmation ID f
 Simulation time is independent of the delivery estimate. At 0, 30, 60, 90 and 120 seconds the stages are PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED. Cancellation is allowed before 60 seconds. CANCELLED and DELIVERED are terminal.
 
 The app runs a background tick at startup and every five seconds. It uses PostgreSQL row locks with SKIP LOCKED to avoid competing with cancellations and other workers. Tracking and order history calculate the same elapsed-time state under a lock, so a slow tick or restart cannot extend the cancellation window. Progress never moves backwards. The database stores the current snapshot. The authenticated SSE endpoint calls track_order every three seconds and pushes status changes to the chat. The stream closes on cancellation or delivery.
+
+## Trade-offs
+
+| Choice | Reason | Cost |
+| --- | --- | --- |
+| Shared REST and MCP checks | Both paths enforce the same restrictions | Rule changes affect both clients |
+| Genie calls MCP in process | Chat exercises the public tool contract | Every turn opens a session |
+| Code handles consent | A model reply cannot place an order | Some phrases require a clearer yes |
+| One lock per owner | Keeps cart edits and checkout consistent | Requests for one user run in sequence |
+| Drop restaurant descriptions | Keeps planted instructions out of model input | Genie loses the descriptions |
+| One worker | Chat handles and counters stay in memory | Restarts clear them and scaling requires shared storage |
 
 ## Primary references and decisions
 
