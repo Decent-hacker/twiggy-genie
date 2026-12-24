@@ -27,6 +27,8 @@ def number(text):
 
 
 def control(text: str) -> Intent | None:
+    if m := re.fullmatch(r"(?:show|find|suggest) (d\d{4})", text):
+        return Intent(action="search", query=m[1].upper())
     if text in {
         "my usual",
         "order my usual",

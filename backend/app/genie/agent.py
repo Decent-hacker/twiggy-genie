@@ -8,9 +8,12 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from time import monotonic
 
+from app.genie.daypart import meal_now, rank_for_meal
+from app.genie.hinglish import normalize
 from app.genie.intent import AMBIGUOUS, NO, YES, parse
 from app.genie.limits import Limits
 from app.genie.planner import Intent
+from app.genie.replies import in_hinglish
 from app.mcp.contracts import Cart, Profile
 from app.services.errors import CommerceError
 
@@ -92,7 +95,10 @@ class Agent:
     async def turn(self, text: str, handle: str | None) -> str:
         state = self.state
         pending, state.pending = state.pending, None
-        text = text.strip().casefold().rstrip("!.? ").strip()
+        raw = text.strip().casefold()
+        text = raw.rstrip("!.? ").strip()
+        if text in YES and "?" in raw:
+            return "No order placed. Please preview again when you’re ready to confirm."
         if text in YES:
             if not pending or handle != pending[0] or monotonic() >= pending[2]:
                 return "I need a fresh preview before checkout. Please choose Preview order."
@@ -102,7 +108,8 @@ class Agent:
             state.order_id = order["order_id"]
             state.options = []
             self.emit(type="order", order=order)
-            return f"Order placed for ₹{order['total']}. Ask me to track your order."
+            reply = f"Order placed for ₹{order['total']}. Ask me to track your order."
+            return in_hinglish(reply) if text in {"haan", "हाँ"} else reply
         if text in NO:
             state.waiting = False
             if not pending and state.order_id:
@@ -110,6 +117,20 @@ class Agent:
                     return "To cancel your last order, type “cancel my order”."
                 return "No changes made to your existing order."
             return "No order placed. Your cart is unchanged."
+        # Only the original message above can grant consent.
+        normalized = normalize(text)
+        if normalized != text and normalized in YES | {
+            "cancel order",
+            "cancel my order",
+            "cancel the order",
+            "reset preferences",
+        }:
+            return "Which action did you mean? Your cart is unchanged."
+        reply = await self.respond(normalized)
+        return in_hinglish(reply) if normalized != text else reply
+
+    async def respond(self, text: str) -> str:
+        state = self.state
         cart = await self.call("view_cart")
         self.emit(type="cart", cart=cart)
         if text == "reset preferences":
@@ -121,7 +142,12 @@ class Agent:
             r"(?:add |get |order |choose )?(?:the )?(?:option )?(first|second|third|[123])(?: one)?",
             text,
         )
-        if choice and state.options:
+        meal = (
+            meal_now() if text in {"suggest for now", "what should i eat now"} else None
+        )
+        if meal:
+            intent = Intent(action="search")
+        elif choice and state.options:
             index = {"first": 1, "second": 2, "third": 3}.get(choice[1]) or int(
                 choice[1]
             )
@@ -229,10 +255,16 @@ class Agent:
         ):
             intent.action = "add"
         state.waiting = False
-        return await self.select(intent, cart, profile, limits, text)
+        return await self.select(intent, cart, profile, limits, text, meal)
 
     async def select(
-        self, i: Intent, cart: dict, profile: Profile, limits: Limits, text: str
+        self,
+        i: Intent,
+        cart: dict,
+        profile: Profile,
+        limits: Limits,
+        text: str,
+        meal: str | None = None,
     ) -> str:
         swap = target(cart, i.target) if i.action == "swap" else None
         quantity = (
@@ -329,6 +361,8 @@ class Agent:
         candidates.sort(
             key=lambda pair: (-pair[0]["rating"], pair[0]["price"], pair[0]["id"])
         )
+        if meal:
+            candidates = rank_for_meal(candidates, meal)
         self.state.options = [d["id"] for d, _ in candidates[:3]]
         if not candidates:
             if smaller_order_fits:
@@ -343,7 +377,8 @@ class Agent:
                 ],
             )
             return (
-                "\n".join(
+                (f"Your {meal} picks (IST)\n" if meal else "")
+                + "\n".join(
                     f"{n}. {d['name']} from {r} · ₹{d['price']} · {d['eta_minutes']} min · spice {d['spice_level']}/5"
                     for n, (d, r) in enumerate(candidates[:3], 1)
                 )
