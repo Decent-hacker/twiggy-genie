@@ -1,0 +1,81 @@
+# API reference
+
+Run commands from the repository root after [setup](../README.md#setup). Use only made-up data. All orders are simulated.
+
+## Accounts
+
+API clients can POST `/api/auth/signup` with `email`, `password` and a nested `profile` containing `city`, `diet`, `allergens` and `budget` plus a nonblank `address`. POST `/api/auth/login` with email and password. A profile change clears the cart and cancels pending confirmation. Use the returned bearer token for GET or PUT `/api/profile`, POST `/api/auth/logout` or MCP. PUT replaces the full profile. Browser requests use `X-Twiggy-Client: web` with an HttpOnly cookie scoped to `/api`. The MCP endpoint only accepts bearer tokens.
+
+## Chat and tracking
+
+API clients can POST `/api/genie` with the bearer token below and JSON `{"message":"show me dosa"}`. Read newline-delimited JSON events. A `preview` event includes a cart and an opaque `preview_id`. After approval send `{"message":"yes","preview_id":"<latest handle>"}` in a separate request. A stale handle requires a new preview. The SSE endpoint is `GET /api/genie/orders/{order_id}/events`.
+
+## Local MCP check
+
+```powershell
+$profile = '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":1500}'
+$auth = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/eval/token -ContentType application/json -Body $profile
+```
+
+Each POST creates a fresh one-hour sandbox identity. Configure MCP Inspector with Streamable HTTP, URL `http://127.0.0.1:8000/mcp` and an Authorization header containing `Bearer ` followed by the value of `$auth.token`. Keep tokens out of logs and Git.
+
+Try `search_restaurants`, `get_menu(restaurant_id="R001")`, `add_to_cart(dish_id="D0001")`, `view_cart` and `preview_order`. Show the cart and obtain approval before `place_order(confirmation_id=...)`. Read the SDK's structured `result` for placement. A second preview requires a fresh approval. Use the resulting order ID with `track_order` or `cancel_order`.
+
+The server rejects unknown arguments. For cart edits, use `add_to_cart(dish_id="D0001", quantity=2, replace=true)` to set the quantity, or zero with `replace=true` to remove the line. Search and placement wrap their structured values in `result`. Other tools return an object directly. Check `isError` before reading structured data.
+
+Confirmation IDs last 300 seconds and work once on the issuing login. A new preview or successful cart edit invalidates the previous ID. Above ₹2,000 the first submission returns another preview with a fresh ID. Ask again and submit the second ID only after approval. Only a response with an `order_id` indicates a purchase.
+
+## Commerce API
+
+Use the [local token](#local-mcp-check) with `Authorization: Bearer <token>`. In the local API docs, choose **Authorize** and paste just the token to try the commerce routes. All paths below start with `/api`. Browser sessions can also use the same cookie and custom header as the profile editor.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/restaurants` | Open restaurants in the profile city, up to three matching dishes each |
+| GET | `/restaurants/{restaurant_id}/menu` | Full eligible menu with prep, travel and ETA in minutes |
+| GET | `/cart` | Quantities, line items, INR total and ETA |
+| POST | `/cart/items` | Increment with `{"dish_id":"D0001","quantity":1}` |
+| PUT | `/cart/items/{dish_id}` | Set the absolute quantity with `{"quantity":2}` |
+| DELETE | `/cart/items/{dish_id}` | Remove one line |
+| PUT | `/cart` | Replace atomically with `{"quantities":{"D0004":1}}` |
+| DELETE | `/cart` | Clear the cart, including after a restaurant closes |
+| POST | `/orders/preview` | Review the cart and issue a five-minute confirmation |
+| POST | `/orders` | Submit `{"confirmation_id":"..."}` after approval. Above ₹2,000 ask again using the returned second preview |
+| GET | `/orders` | Newest orders first, optional `limit` from 1 to 100, default 20 |
+| GET | `/orders/{order_id}` | Current status of an owned order |
+| POST | `/orders/{order_id}/cancel` | Cancel before preparation. Repeating a completed cancellation is safe |
+
+Search accepts `cuisine`, `query` (restaurant, cuisine, dish or words such as “spicy dosa”), `veg`, `min_price`, `max_price`, `min_rating` (restaurant), `min_spice`, `max_spice` and `max_eta_minutes`. Numeric bounds are inclusive. Prices apply per dish. The profile budget also applies to the entire cart. The archive includes spice level 0 despite the dataset guide's 1–5 range.
+
+```powershell
+$headers = @{ Authorization = "Bearer $($auth.token)" }
+$api = "http://127.0.0.1:8000/api"
+Invoke-RestMethod "$api/restaurants?veg=true&max_price=300&min_spice=4&max_eta_minutes=30" -Headers $headers
+Invoke-RestMethod "$api/restaurants/R001/menu" -Headers $headers
+Invoke-RestMethod "$api/cart/items" -Method Post -Headers $headers -ContentType application/json -Body '{"dish_id":"D0004"}'
+$preview = Invoke-RestMethod "$api/orders/preview" -Method Post -Headers $headers
+$preview
+```
+
+Expect 401 for invalid sessions, 404 for inaccessible resources, 409 for cart and checkout conflicts, and 422 for invalid input. A successful cart mutation invalidates the previous preview.
+
+## Group orders
+
+Add a dish, choose **Start group order** and share the link with a signed-in friend in the same city. They add dishes from the same restaurant to your cart. Both people's diet and allergens and your budget apply. Each addition cancels a pending approval. Only the host can preview or place the order. The link lasts one hour and ends on checkout, revocation, a host profile change, an emptied cart or a change of restaurant.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET, POST, DELETE | `/api/group` | Host: status, create or replace the link, revoke it |
+| GET | `/api/group/shared` | Guest: shared cart and eligible menu, with an `X-Twiggy-Invite` header |
+| POST | `/api/group/shared/items` | Guest with the same header: add `{"dish_id":"D0001","quantity":1}` |
+
+## Remote MCP setup
+
+Build with `docker build -t twiggy-api .`. See the [deployment runbook](deployment.md) for proxy and cookie settings. Supply `DATABASE_URL` at runtime and let the container run `alembic upgrade head` before serving. Set `TWIGGY_PUBLIC_ORIGIN` to the exact HTTPS origin, e.g. `https://twiggy.example.org`. The MCP URL ends in `/mcp`. Keep the origin variable unset for local development.
+
+Terminate TLS at Uvicorn or a trusted proxy that preserves Host and forwards the original scheme. Restrict forwarded headers to that proxy. Configure Inspector with the public URL and a token from the same server. The smoke test creates sandbox accounts, places a simulated order and cancels it.
+
+```powershell
+backend/.venv/Scripts/python.exe scripts/smoke.py --base-url https://twiggy.example.org
+# For private TLS, append --ca-file path/to/ca.pem
+```
