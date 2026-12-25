@@ -161,7 +161,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
     return () => watcher.disconnect()
   }, [toEnd])
 
-  useEffect(() => { if (drawerOpen) listRef.current?.querySelector('button')?.focus() }, [drawerOpen])
+  useEffect(() => { if (drawerOpen) listRef.current?.querySelector('button')?.focus({ preventScroll: true }) }, [drawerOpen])
   function closePanels() {
     if (sheetOpen) cartButton.current?.focus()
     else if (drawerOpen) listButton.current?.focus()
@@ -200,7 +200,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
       if (event.type === 'language') replyLanguage = event.language
       if (event.type === 'text') spoken += event.text
       if (event.type === 'preview') setPreviewId(event.preview_id ?? '')
-      if (event.type === 'stopped' || (event.type === 'order' && !event.kept)) setPreviewId('')
+      if (event.type === 'stopped' || event.type === 'error' || (event.type === 'order' && !event.kept)) setPreviewId('')
       setTurns(all => {
         const next = [...all.slice(0, -1), applyEvent(all[all.length - 1], event)]
         return event.type === 'order' ? withStatus(next, event.order.order_id, event.order.status) : next

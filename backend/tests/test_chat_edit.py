@@ -2,10 +2,12 @@
 
 import pytest
 from sqlalchemy import select
+from starlette.concurrency import run_in_threadpool
 from test_auth import SIGNUP, auth, call
 from test_chats import login, new_chat, post, quantities, read, read_events, say
 
 from app.database.models import Basket, Purchase
+from app.genie.agent import Agent
 from app.genie.language import CODES, REPLIES
 
 
@@ -227,3 +229,48 @@ def test_the_kept_order_is_explained_in_the_users_language(client, code):
     r = post(client, t, chat, "show cart", edit_turn_id=placed["id"], language=code)
     edited = read_events(r)
     assert edited["notes"][0] == REPLIES[code]["edit_order_kept"].format(total=total)
+
+
+@pytest.mark.parametrize("message", ["show cart", "add D0001", "set D0001 to 3"])
+def test_a_dish_added_while_the_reply_starts_is_not_lost(client, monkeypatch, message):
+    """A friend can add a dish between saving the message and reading the cart."""
+    t = login(client)
+    chat = new_chat(client, t)
+    say(client, t, chat, "add D0001")
+    original = Agent.turn
+
+    async def friend_first(self, *args):
+        await run_in_threadpool(call, client, t, "add_to_cart", dish_id="D0003")
+        return await original(self, *args)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Agent, "turn", friend_first)
+        second = say(client, t, chat, message)
+    assert quantities(client, t)["D0003"] == 1
+    edited = say(client, t, chat, "show my cart", edit_turn_id=second["id"])
+    assert quantities(client, t)["D0003"] == 1
+    assert edited["notes"] == [REPLIES["en"]["edit_cart_kept"]]
+
+
+def test_the_steps_of_a_reply_are_not_taken_for_someone_elses(client):
+    """Adding, changing, swapping and removing are this chat's own changes."""
+    t = login(client)
+    chat = new_chat(client, t)
+    say(client, t, chat, "show vegetarian food under 300")
+    first = say(client, t, chat, "option 1")
+    for message in ("make it two", "swap it for something less spicy", "option 1"):
+        say(client, t, chat, message)
+    (dish,) = quantities(client, t)
+    say(client, t, chat, f"remove {dish}")
+    edited = say(client, t, chat, "show cart", edit_turn_id=first["id"])
+    assert edited["notes"] == [] and quantities(client, t) == {}
+
+
+def test_a_rule_the_user_cleared_does_not_come_back(client, engine):
+    t = login(client)
+    chat = new_chat(client, t)
+    first = say(client, t, chat, "show food without peanuts")
+    say(client, t, chat, "reset preferences")
+    say(client, t, chat, "show cart")
+    edited = say(client, t, chat, "show my cart", edit_turn_id=first["id"])
+    assert limits(engine)["allergens"] == [] and edited["notes"] == []

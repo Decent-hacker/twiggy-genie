@@ -80,11 +80,13 @@ def listed(engine, key: str, query: str) -> list[dict]:
     with Session(engine) as db:
         stmt = select(Chat).where(Chat.user_id == identity(db, key).id)
         if query:
-            said = select(ChatTurn.chat_id).where(
-                ChatTurn.message.icontains(query, autoescape=True)
+            said = (
+                select(ChatTurn.chat_id)
+                .where(ChatTurn.chat_id == Chat.id)
+                .where(ChatTurn.message.icontains(query, autoescape=True))
             )
             stmt = stmt.where(
-                or_(Chat.title.icontains(query, autoescape=True), Chat.id.in_(said))
+                or_(Chat.title.icontains(query, autoescape=True), said.exists())
             )
         rows = db.scalars(stmt.order_by(Chat.updated_at.desc(), Chat.id).limit(100))
         return [_summary(chat) for chat in rows]
@@ -177,7 +179,7 @@ def _put_back(shop: Commerce, removed: list[ChatTurn]) -> list[str]:
     # A gap between two messages, or after the last one, is somebody else's change.
     unbroken = all(
         a.after and a.after["items"] == b.before["items"] for a, b in pairwise(removed)
-    )
+    ) and not any(turn.after and turn.after["mixed"] for turn in removed)
     if not unbroken or not last or last["items"] != shop.basket.items:
         return ["edit_cart_kept"]
     try:
@@ -218,8 +220,13 @@ def begin(
         # Price and time belong to the chat. Diet and allergens only get stricter,
         # so an allergy in a removed message still counts.
         own = Limits.model_validate(memory["limits"])
-        rules = [shop.limits, own]
-        rules += [Limits.model_validate(t.after["limits"]) for t in removed if t.after]
+        said: list[Limits] = []
+        for old in removed:
+            if old.after:
+                said.append(Limits.model_validate(old.after["limits"]))
+                if not said[-1].allergens and said[-1].diet == DIETS[0]:
+                    said = []  # Only "reset preferences" empties them.
+        rules = [shop.limits, own, *said]
         limits = Limits(
             budget=own.budget,
             eta=own.eta,

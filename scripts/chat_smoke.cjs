@@ -82,6 +82,9 @@ async function main() {
     await context.addInitScript(() => {
       window.__csp = 0;
       document.addEventListener('securitypolicyviolation', () => { window.__csp++; });
+      // Headless Chrome has no voices, so note what would be said.
+      window.__said = [];
+      window.speechSynthesis.speak = words => { window.__said.push(words.text); };
     });
     const page = await context.newPage();
     let pageErrors = 0;
@@ -145,6 +148,16 @@ async function main() {
       await lastReply(page).getByRole('button', { name: 'Copy reply' }).click();
       await lastReply(page).getByRole('button', { name: 'Copied' }).waitFor();
       assert((await page.evaluate(() => navigator.clipboard.readText())).length > 5);
+    });
+
+    await step('read aloud reads one reply and stops', async () => {
+      const reply = lastReply(page);
+      await reply.getByRole('button', { name: 'Read aloud' }).click();
+      const said = await page.evaluate(() => window.__said);
+      assert(said.length === 1 && said[0].length > 5 && !said[0].includes('₹'), 'one reply, prices in words');
+      await reply.getByRole('button', { name: 'Stop reading' }).click();
+      await reply.getByRole('button', { name: 'Read aloud' }).waitFor();
+      assert((await page.evaluate(() => window.__said)).length === 1);
     });
 
     await step('a placed order survives an edit', async () => {
@@ -264,6 +277,11 @@ async function main() {
 
     await step('phone: cart sheet and chat list work with the keyboard', async () => {
       const cart = page.getByRole('button', { name: /^Cart/ });
+      // The page itself must stay still. Only the messages scroll.
+      await page.evaluate(() => {
+        window.__moved = 0;
+        document.querySelector('.genie').addEventListener('scroll', e => { window.__moved = Math.max(window.__moved, e.target.scrollTop); });
+      });
       await cart.focus();
       await page.keyboard.press('Enter');
       const sheet = page.getByRole('dialog', { name: 'Your cart' });
@@ -279,6 +297,12 @@ async function main() {
       await page.keyboard.press('Escape');
       await sheet.waitFor({ state: 'hidden' });
       assert(await cart.evaluate(el => document.activeElement === el), 'focus comes back');
+      await page.keyboard.press('Enter');
+      await sheet.waitFor();
+      await page.keyboard.press('Escape');
+      await box(page).focus();  // Typing at once, while the sheet is still closing.
+      await page.waitForTimeout(400);
+      assert(await page.evaluate(() => window.__moved) === 0, 'the page moved');
       const menu = page.getByRole('button', { name: 'Your chats' });
       await menu.focus();
       await page.keyboard.press('Enter');
