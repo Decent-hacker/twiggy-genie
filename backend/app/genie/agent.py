@@ -16,6 +16,7 @@ from app.genie.hinglish import CLARIFY, affirms, normalize
 from app.genie.intent import HINDI_YES, NO, WHICH_ALLERGEN, WHICH_BUDGET, YES, parse
 from app.genie.language import (
     answer,
+    asks,
     current,
     label,
     listing,
@@ -207,6 +208,8 @@ class Agent:
     async def turn(self, text: str, handle: str | None, hint: str | None = None) -> str:
         """``hint`` is the language the user picked or spoke, if the page knows it."""
         state = self.state
+        # Direction marks come along when text is copied from an Urdu reply.
+        text = re.sub("[\u200e\u200f\u2066-\u2069]", "", text)
         pending, state.pending = state.pending, None
         previous = state.language
         written = written_in(text, hint, previous)
@@ -216,11 +219,11 @@ class Agent:
             self.emit(type="language", language=state.language)
         roman = state.language == "en"  # Hinglish is answered in Roman Hindi.
         raw = text.strip().casefold()
-        said = answer(raw, written, previous, hint)
+        said = answer(raw, written, previous)
         text = raw.rstrip("!.?।॥。！？؟ ").strip()
         # "Yes, please" and "yes please" are the same words.
         agreed = re.sub(r"[\s,]+", " ", text)
-        if said == "question" or (agreed in YES and re.search(r"[?？؟]", raw)):
+        if said == "question" or (agreed in YES and asks(raw)):
             return say("yes_was_a_question")
         if said == "yes" or agreed in YES:
             if not pending or handle != pending[0] or monotonic() >= pending[2]:
@@ -242,8 +245,12 @@ class Agent:
         foreign = written not in ("", "en", "hi")
         normalized = text if foreign else normalize(romanize(text))
         roman = roman and normalized != text
+        if said == "unsure" and not pending:
+            return say("preview_expired")
         # "do kar do" uses the same words but is an edit, so a rewrite wins.
-        if pending and affirms(text) and normalized in {text, CLARIFY}:
+        if pending and (
+            said == "unsure" or (affirms(text) and normalized in {text, CLARIFY})
+        ):
             # Close to a yes, but not clear enough to spend money. Show it again.
             cart = await self.call("view_cart")
             self.emit(type="cart", cart=cart)
@@ -307,8 +314,7 @@ class Agent:
                 }
             )
             intent = await parse(text, context)
-            if written not in ("", "en"):
-                protect(intent, raw, written, "" if foreign else text)
+            protect(intent, raw, written, "" if foreign else text)
             if outdoors and intent.action in {"add", "search", "clarify"}:
                 intent.query = weather.food_only(intent.query)
                 # An unverified allergy still needs an answer before any search.
@@ -328,12 +334,17 @@ class Agent:
                 return say("try_again")  # Local rules only read English and Hindi.
             # The translation may steer a search or an edit. It never confirms one.
             text = intent.english.casefold().rstrip("!.? ") or text
-            if asks_eta(text):
-                return await self.arrival(text, cart)
-            if question := allergen_question(text):
-                ids = [l["dish_id"] for l in cart["lines"]] + state.options
-                return allergen_answer(question, ids)
         limits, profile, self.saved_budget = await self.save(intent, text)
+        if foreign and intent.question != WHICH_ALLERGEN:
+            # Saved first, because the same message may name an allergy.
+            reply = ""
+            if asks_eta(text):
+                reply = await self.arrival(text, cart)
+            elif question := allergen_question(text):
+                ids = [l["dish_id"] for l in cart["lines"]] + state.options
+                reply = allergen_answer(question, ids)
+            if reply:
+                return f"{reply} {clash(cart, profile)}".strip()
         if intent.new_budget is not None:
             return self.budget_changed(intent.new_budget, profile, cart)
         if intent.new_eta is not None:

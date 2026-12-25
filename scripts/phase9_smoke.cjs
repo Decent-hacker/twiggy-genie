@@ -287,6 +287,26 @@ async function voiceDraft(owner, calls) {
   assert(posts.join() === 'auto,hi,hi' && calls() === callsBefore);
   await box.fill('');
 
+  // Typing while a clip is being read wins over the late transcript.
+  let late;
+  const held = new Promise(resolve => { late = resolve; });
+  await owner.unroute('**/api/voice/transcribe?*');
+  await owner.route('**/api/voice/transcribe?*', async route => {
+    posts.push('late');
+    await held;
+    await route.fulfill({ json: { text: 'yes', language: 'en', detected: false, provider: 'sarvam' } }).catch(() => {});
+  });
+  await mic.click();
+  await stop.click();
+  await owner.getByText('Writing what you said').waitFor();
+  await box.pressSequentially('no peanuts');
+  late();
+  await owner.waitForTimeout(500);
+  assert(await box.inputValue() === 'no peanuts');
+  await mic.waitFor();
+  posts.pop();
+  await box.fill('');
+
   await owner.setViewportSize({ width: 390, height: 844 });
   const cart = owner.getByRole('button', { name: /^Cart/ });
   if (await cart.getAttribute('aria-expanded') === 'true') await cart.click();

@@ -14,6 +14,8 @@ from app.database.models import Basket, Login, User
 from app.main import create_app
 
 URL = "/api/voice/transcribe"
+WEBM = b"\x1a\x45\xdf\xa3"
+OGG = b"OggS" + bytes(10)
 WEB = {"X-Twiggy-Client": "web", "Content-Type": "audio/webm;codecs=opus"}
 
 
@@ -83,7 +85,7 @@ def test_validation_precedes_providers_and_limit(api, monkeypatch):
     )
     error(client.post(URL, headers=oversized, content=b"x"), 413, "too_long")
     error(client.post(URL, headers=WEB), 422, "too_quiet")
-    error(client.post(URL + "?language=xx", headers=WEB, content=b"x"), 422, "failed")
+    error(client.post(URL + "?language=xx", headers=WEB, content=WEBM), 422, "failed")
     audio = {**WEB, "Content-Type": "audio/wav"}
     error(client.post(URL, headers=audio, content=b"broken"), 502, "failed")
     error(client.post(URL, headers=audio, content=wav(31)), 413, "too_long")
@@ -124,23 +126,26 @@ def test_stream_stops_on_first_excess_byte(api):
 
 def test_second_login_and_global_limit(api, monkeypatch):
     client, calls = api
-    assert client.post(URL, headers=WEB, content=bytes(1_000_000)).status_code == 200
+    assert (
+        client.post(URL, headers=WEB, content=WEBM.ljust(1_000_000)).status_code == 200
+    )
     monkeypatch.setenv("TWIGGY_VOICE_PER_USER_PER_MINUTE", "1")
     monkeypatch.setenv("TWIGGY_VOICE_GLOBAL_PER_MINUTE", "2")
     token = client.post("/api/auth/login", json=ACCOUNT).json()["token"]
 
     def send(token):
         return client.post(
-            URL, headers={**auth(token), "Content-Type": "audio/ogg"}, content=b"x"
+            URL, headers={**auth(token), "Content-Type": "audio/ogg"}, content=OGG
         )
 
     error(send(token), 429, "busy")
 
-    def another_user():
-        return client.post("/api/eval/token", json=SIGNUP["profile"]).json()["token"]
+    def another_user(name):
+        body = {**SIGNUP, "email": f"{name}@example.com"}
+        return client.post("/api/auth/signup", json=body).json()["token"]
 
-    assert send(another_user()).status_code == 200
-    error(send(another_user()), 429, "busy")
+    assert send(another_user("second")).status_code == 200
+    error(send(another_user("third")), 429, "busy")
     assert len(calls) == 2
 
 
@@ -149,7 +154,7 @@ def test_configuration_and_provider_errors(api, monkeypatch):
     monkeypatch.setenv("TWIGGY_VOICE_PER_USER_PER_MINUTE", "2")
 
     def send():
-        return client.post(URL + "?language=ta", headers=WEB, content=b"x")
+        return client.post(URL + "?language=ta", headers=WEB, content=WEBM)
 
     monkeypatch.delenv("SARVAM_API_KEY")
     error(send(), 503, "not_configured")
@@ -163,3 +168,50 @@ def test_configuration_and_provider_errors(api, monkeypatch):
     for status, expected, code in [(402, 429, "busy"), (500, 502, "failed")]:
         message = error(send(), expected, code)
         assert "Tamil" in message and "typ" in message.lower()
+
+
+def cluster(milliseconds):
+    return b"\x1f\x43\xb6\x75\x01\xff\xff\xff\xff\xff\xff\xff\xe7\x83" + (
+        milliseconds.to_bytes(3, "big")
+    )
+
+
+def mp4(seconds, *, fragment=False):
+    rate = (48_000).to_bytes(4, "big")
+    time = (seconds * 48_000).to_bytes(4, "big")
+    head = b"\0\0\0\x18ftypisom" + b"mdhd" + bytes(12) + rate
+    if fragment:
+        return head + bytes(4) + b"tfdt" + bytes(4) + time
+    return head + time
+
+
+@pytest.mark.parametrize(
+    ("mime", "clip"),
+    [
+        ("audio/webm", lambda s: WEBM + cluster(0) + cluster(s * 1000)),
+        ("audio/ogg", lambda s: b"OggS\0\0" + (s * 48_000).to_bytes(8, "little")),
+        ("audio/mp4", mp4),
+        ("audio/mp4", lambda s: mp4(s, fragment=True)),
+        ("audio/wav", wav),
+    ],
+)
+def test_thirty_seconds_is_the_limit_in_every_format(api, mime, clip):
+    client, calls = api
+    headers = {**WEB, "Content-Type": mime}
+    assert client.post(URL, headers=headers, content=clip(29)).status_code == 200
+    error(client.post(URL, headers=headers, content=clip(90)), 413, "too_long")
+    assert len(calls) == 1
+
+
+def test_a_long_recording_cannot_pose_as_another_type(api):
+    client, calls = api
+    error(client.post(URL, headers=WEB, content=wav(90)), 502, "failed")
+    assert not calls
+
+
+def test_free_test_accounts_cannot_use_paid_speech(api):
+    client, calls = api
+    token = client.post("/api/eval/token", json=SIGNUP["profile"]).json()["token"]
+    headers = {**auth(token), "Content-Type": "audio/webm"}
+    error(client.post(URL, headers=headers, content=WEBM), 403, "failed")
+    assert not calls

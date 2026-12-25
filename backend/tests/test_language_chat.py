@@ -45,7 +45,7 @@ class Shop:
         self.state = Conversation()
         self.tools, self.events, self.saved = [], [], []
         self.cart = Session(PROFILE).cart({DISH: 1}).model_dump()
-        self.planned = 0
+        self.heard = []
 
     async def call(self, name, **_):
         self.tools.append(name)
@@ -66,7 +66,7 @@ class Shop:
         return None
 
     async def parse(self, text, context):
-        self.planned += 1
+        self.heard.append(text)
         return self.intent.model_copy(deep=True)
 
     def say(self, text, *, preview=True, hint=None):
@@ -129,6 +129,34 @@ def test_a_yes_from_another_language_or_a_longer_one_never_orders(shop, word):
     assert "place_order" not in chat.tools
 
 
+@pytest.mark.parametrize(
+    ("word", "code"), [("أجّل", "ar"), ("¿Sí", "es"), ("ええ", "ja")]
+)
+def test_postpone_a_question_and_um_never_order(shop, word, code):
+    chat = shop()
+    chat.say("preview order", hint=code)
+    chat.say(word, hint=code)
+    assert "place_order" not in chat.tools
+
+
+@pytest.mark.parametrize(("word", "code"), [("ja", "de"), ("ஆம்", "ta")])
+def test_a_yes_in_a_new_language_shows_the_order_again_first(shop, word, code):
+    chat = shop()
+    chat.say("preview order")
+    again = chat.say(word, hint=code)
+    assert "place_order" not in chat.tools
+    assert f"“{WORDS[code]['yes'][0]}”" in again
+    chat.say(word, hint=code)
+    assert chat.tools.count("place_order") == 1
+
+
+def test_an_allergy_beside_a_question_is_saved_before_the_answer(shop):
+    chat = shop(action="track", english="how long will it take")
+    reply = chat.say("Tengo alergia al maní, ¿cuánto tarda?")
+    assert "peanut" in chat.saved[0].allergens
+    assert str(chat.cart["eta_minutes"]) in reply
+
+
 def test_a_yes_that_only_the_translation_contains_never_orders(shop):
     chat = shop(action="preview", english="yes")
     chat.say("preview order")
@@ -165,6 +193,13 @@ def test_the_model_cannot_drop_an_allergy_in_a_hindi_message(shop):
     chat = shop(action="cart", english="show my cart")
     chat.say("मुझे मूंगफली से एलर्जी है")
     assert "peanut" in chat.saved[0].allergens
+
+
+def test_a_command_copied_from_a_right_to_left_reply_still_works(shop):
+    chat = shop(action="cancel")
+    chat.state.order_id = "o1"
+    chat.say("\u2068show my cart\u2069")
+    assert chat.heard == ["show my cart"]
 
 
 def test_english_and_hinglish_send_no_language_event(shop):

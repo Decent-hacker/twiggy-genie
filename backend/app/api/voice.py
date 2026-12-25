@@ -1,6 +1,4 @@
 import asyncio
-import io
-import wave
 from collections import deque
 from math import ceil
 from threading import Lock
@@ -14,9 +12,11 @@ from starlette.concurrency import run_in_threadpool
 from app.api.auth import credential, identity
 from app.api.public_limits import _positive_int
 from app.services import speech
+from app.services.audio import seconds
 
 router = APIRouter(prefix="/api/voice")
 MAX_BYTES = 1_000_000
+MAX_SECONDS = 30.5
 MAX_TRACKED_USERS = 4096
 _lock = Lock()
 _window: deque[tuple[float, UUID]] = deque()
@@ -69,24 +69,12 @@ def _guard(user: UUID) -> None:
 
 def _authorize(engine, key: str) -> UUID:
     with Session(engine) as db:
-        return identity(db, key).id
-
-
-def _check_wav(audio: bytes) -> None:
-    try:
-        with wave.open(io.BytesIO(audio)) as clip:
-            frames = clip.getnframes()
-            if not clip.getframerate():
-                raise _error("failed")
-            if frames > 30 * clip.getframerate():
-                raise _error("too_long")
-            if (
-                len(clip.readframes(frames))
-                != frames * clip.getnchannels() * clip.getsampwidth()
-            ):
-                raise _error("failed")
-    except (wave.Error, EOFError, RuntimeError):
-        raise _error("failed") from None
+        user = identity(db, key)
+        if user.email is None:
+            # Test tokens are free to create, which would defeat the limit per user.
+            message = "Voice needs a signed-in account. Please type instead."
+            raise HTTPException(403, {"code": "failed", "message": message})
+        return user.id
 
 
 async def _read(request: Request) -> tuple[bytes, str]:
@@ -96,10 +84,10 @@ async def _read(request: Request) -> tuple[bytes, str]:
             415, {"code": "failed", "message": "Use a WebM, MP4, Ogg or WAV recording."}
         )
     try:
-        length = int(request.headers.get("content-length", "0"))
+        size = int(request.headers.get("content-length", "0"))
     except ValueError:
         raise _error("failed") from None
-    if length > MAX_BYTES:
+    if size > MAX_BYTES:
         raise _error("too_long")
     data = bytearray()
     async for chunk in request.stream():
@@ -109,8 +97,12 @@ async def _read(request: Request) -> tuple[bytes, str]:
     if not data:
         raise _error("too_quiet")
     audio = bytes(data)
-    if mime == "audio/wav":
-        _check_wav(audio)
+    try:
+        length = seconds(audio, mime)
+    except ValueError:
+        raise _error("failed") from None
+    if length > MAX_SECONDS:
+        raise _error("too_long")
     return audio, mime
 
 

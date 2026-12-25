@@ -9,6 +9,7 @@ export interface VoiceInputProps {
   onLanguage: (language: Language) => void
   onDraft: (text: string, language: string | undefined, detected: boolean) => void
   edited?: boolean
+  typed: number
   hush: () => void
 }
 
@@ -38,6 +39,7 @@ function getCtor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
 }
 
+const LONG = 'That clip was too long. Try again in under 30 seconds.'
 const QUIET = 'Didn’t hear anything. Tap the mic and try again.'
 const RETRY = 'Couldn’t transcribe that. Tap the mic to try again or type instead.'
 const FALLBACK = "Our speech service didn't answer. Tap the mic to try your browser's."
@@ -109,7 +111,7 @@ async function transcribe(clip: Blob, language: Language, ctl: AbortController) 
     if (!res.ok) {
       switch (data?.detail?.code) {
         case 'too_quiet': return { error: QUIET }
-        case 'too_long': return { error: 'That clip was too long. Try again in under 30 seconds.' }
+        case 'too_long': return { error: LONG }
         case 'busy':
         case 'failed':
         case 'not_configured': return { error: FALLBACK }
@@ -127,7 +129,7 @@ async function transcribe(clip: Blob, language: Language, ctl: AbortController) 
 
 type Session = { ctl: AbortController; stop?: () => void; correcting: boolean }
 
-export function VoiceInput({ busy, language, onLanguage, onDraft, edited, hush }: VoiceInputProps) {
+export function VoiceInput({ busy, language, onLanguage, onDraft, edited, typed, hush }: VoiceInputProps) {
   const [phase, setPhase] = useState<keyof typeof phases>('idle')
   const [message, setMessage] = useState('')
   const [heard, setHeard] = useState<Language>()
@@ -153,6 +155,10 @@ export function VoiceInput({ busy, language, onLanguage, onDraft, edited, hush }
     setMenu(null)
     setHeard(undefined)
   }, [busy, cancel])
+
+  // A late transcript must never replace what the user typed since: it could turn
+  // a "no" into a "yes".
+  useEffect(() => { if (current.current) cancel() }, [typed, cancel])
 
   useEffect(() => {
     if (edited === false) return
@@ -220,8 +226,9 @@ export function VoiceInput({ busy, language, onLanguage, onDraft, edited, hush }
         if (detected) clip.current = audio
       }
       if (current.current !== session) return
-      const draft = text.replace(/\s+/g, ' ').trim().slice(0, 1000)
+      const draft = text.replace(/\s+/g, ' ').trim()
       if (!draft) { setMessage(QUIET); return }
+      if (draft.length > 1000) { setMessage(LONG); return }
       setHeard(detected)
       onDraft(draft, choice.code === 'auto' ? detected?.code : choice.code, !!detected)
       setMessage(READY)
