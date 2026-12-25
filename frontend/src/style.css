@@ -1,7 +1,7 @@
 * { box-sizing: border-box }
-body { margin: 0; color: #381735; background: #fffdf8; font: 16px/1.45 'Segoe UI', sans-serif }
+body { margin: 0; color: var(--page-ink); background: var(--page); font: 16px/1.45 'Segoe UI', sans-serif }
 main { display: grid; grid-template-columns: 44% 1fr; min-height: 100dvh }
-aside { position: sticky; top: 0; height: 100dvh; background: #ffbe43; padding: 5vw; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center }
+aside { position: sticky; top: 0; height: 100dvh; background: var(--hero); padding: 5vw; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center }
 strong { position: absolute; top: 5vh; font: bold 1.9rem Georgia, serif; letter-spacing: -.065em }
 img { width: min(100%, 410px); max-height: 46vh }
 h1,h2 { line-height: 1.1; font: bold clamp(2rem, 3.3vw, 3rem)/1.1 Georgia, serif; letter-spacing: -.055em; margin: 0 0 25px }
@@ -10,23 +10,23 @@ p { margin: 0; max-width: 38ch }
 article { display: grid; place-items: center; padding: 44px 6% }
 form { width: min(100%, 440px); display: grid; gap: 16px }
 label,legend { font-size: .94rem; font-weight: 600 }
-input, select, button { font: inherit; color: inherit; background: white; border: 1px solid #bcaeb9; border-radius: 10px; padding: 12px; margin-top: 5px; width: 100%; font-weight: 400 }
-input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #a2374f; outline-offset: 2px }
+input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--field-line); border-radius: 10px; padding: 12px; margin-top: 5px; width: 100%; font-weight: 400 }
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
 fieldset { padding: 0; margin: 0; border: 0; min-width: 0 }
 legend { margin-bottom: 4px }
-.choice { display: inline-flex; gap: 6px; align-items: center; margin: 4px 6px 1px 0; padding: 7px 10px; border-radius: 18px; background: #f4eee6; font-weight: 500; cursor: pointer }
-.choice:has(:checked) { background: #ffe3a1 }
-.choice input { width: 16px; height: 16px; margin: 0; accent-color: #572253 }
-button { color: white; font-weight: 650; background: #572253; border: none; cursor: pointer; padding: 14px }
-button:hover { background: #381735 }
+.choice { display: inline-flex; gap: 6px; align-items: center; margin: 4px 6px 1px 0; padding: 7px 10px; border-radius: 18px; background: var(--choice); font-weight: 500; cursor: pointer }
+.choice:has(:checked) { background: var(--choice-on) }
+.choice input { width: 16px; height: 16px; margin: 0; accent-color: var(--plum) }
+button { color: white; font-weight: 650; background: var(--plum); border: none; cursor: pointer; padding: 14px }
+button:hover { background: var(--plum-d) }
 button:disabled { opacity: .6 }
-.link { background: transparent; color: #572253; padding: 4px; font-size: .95rem }
+.link { background: transparent; color: var(--plum-text); padding: 4px; font-size: .95rem }
 .link:hover { background: transparent; text-decoration: underline }
 summary { cursor: pointer; font-weight: 600 }
-article p,details { font-size: .88rem; color: #645460 }
+article p,details { font-size: .88rem; color: var(--page-ink-2) }
 details p { margin: 8px 0 }
-[role=status] { color: #902343; font-weight: 600 }
+[role=status] { color: var(--bad); font-weight: 600 }
 [role=status]:empty { display: none }
 @media (max-width: 740px) {
   main { display: block }
@@ -39,3 +39,8 @@ details p { margin: 8px 0 }
   form { min-width: 0 }
   .pair { grid-template-columns: repeat(2,minmax(0,1fr)) }
 }
+.demo { display: grid; gap: 2px; padding: 14px; border-radius: 14px; background: var(--action); color: #fff; text-align: center }
+.demo:hover { background: var(--action-d) }
+.demo small { font-weight: 400 }
+.or { display: flex; align-items: center; gap: 10px; max-width: none }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--field-line) }
