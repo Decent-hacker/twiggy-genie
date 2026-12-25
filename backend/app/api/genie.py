@@ -5,26 +5,31 @@ import os
 import re
 from collections import Counter
 from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from time import monotonic
 from typing import Literal
+from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.api.auth import COOKIE, credential, identity
+from app.api.chats import BUSY
 from app.api.public_limits import guard_chat
 from app.database.models import Purchase
 from app.genie.agent import Agent, Conversation
-from app.genie.language import say, say_error
+from app.genie.language import current, reply_in, say, say_error
 from app.genie.limits import Limits
 from app.genie.planner import Intent
+from app.services import chats
 from app.services.commerce import Commerce
 from app.services.errors import CommerceError
 
@@ -52,6 +57,75 @@ class Turn(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     preview_id: str | None = Field(default=None, max_length=128)
     language: Language | None = None
+    chat_id: UUID | None = None  # Save this turn in a chat.
+    edit_turn_id: UUID | None = None  # Replace that message and everything after it.
+
+    @model_validator(mode="after")
+    def edits_a_chat(self):
+        if self.edit_turn_id and not self.chat_id:
+            raise ValueError("edit_turn_id needs a chat_id")
+        return self
+
+
+PATIENCE = 45  # Seconds. A reply has 30, and the step it is in may still finish.
+
+
+@dataclass
+class Track:
+    """What this chat did to the cart, from its own tool results.
+
+    The cart in the database may already hold a friend's dish.
+    """
+
+    items: dict[str, int]
+    limits: Limits
+    orders: list[str]
+    events: list[dict] = field(default_factory=list)
+    placed: list[dict] = field(default_factory=list)
+
+    def tool(self, name: str, result: dict) -> None:
+        if name == "place_order" and "order_id" in result:
+            self.items, self.limits = {}, Limits()
+            self.orders.append(result["order_id"])
+            self.placed.append(result)
+        elif name in {"view_cart", "add_to_cart", "preview_order", "place_order"}:
+            self.items = result["quantities"]
+
+
+class Reply:
+    """A running reply in a saved chat. It belongs to the server, not to the page."""
+
+    def __init__(self) -> None:
+        self.stopped = False
+        self.work: asyncio.Task | None = None
+        self.task: asyncio.Task | None = None
+
+    def stop(self) -> None:
+        self.stopped = True
+        if self.work:
+            self.work.cancel()
+
+
+async def complete(work):
+    """Stopping never cuts a change in half. It finishes first, then the turn ends."""
+    task = asyncio.ensure_future(work)
+    cancelled = None
+    while not task.done():
+        try:
+            await asyncio.wait({task})
+        except asyncio.CancelledError as error:
+            cancelled = error
+    if cancelled:
+        task.exception()  # Mark it as seen.
+        raise cancelled
+    return task.result()
+
+
+async def stop_all(app) -> None:
+    replies = list(app.state.replies.values())
+    for reply in replies:
+        reply.stop()
+    await asyncio.gather(*(r.task for r in replies), return_exceptions=True)
 
 
 def remember(engine, key: str, intent: Intent | None, text: str):
@@ -111,7 +185,7 @@ def history(engine, key, usual):
 
 
 @asynccontextmanager
-async def connect(app, token, emit):
+async def connect(app, token, emit, track: Track | None = None):
     origin = os.getenv("TWIGGY_PUBLIC_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
 
     async with (
@@ -124,7 +198,7 @@ async def connect(app, token, emit):
     ):
         await session.initialize()
 
-        async def call(name, **kwargs):
+        async def run(name, kwargs):
             result = await session.call_tool(name, kwargs)
             emit(
                 type="tool",
@@ -139,25 +213,132 @@ async def connect(app, token, emit):
                     reason
                     or "I couldn’t complete that request. Please check your cart."
                 )
-            return result.structuredContent.get("result", result.structuredContent)
+            data = result.structuredContent.get("result", result.structuredContent)
+            if track:
+                track.tool(name, data)
+            return data
+
+        async def call(name, **kwargs):
+            return await (complete(run(name, kwargs)) if track else run(name, kwargs))
 
         yield call
 
 
-async def run_turn(app, key, token, turn, state, emit):
+async def run_turn(app, key, token, turn, state, emit, track: Track | None = None):
     async def save(intent, text):
-        return await run_in_threadpool(remember, app.state.engine, key, intent, text)
+        work = run_in_threadpool(remember, app.state.engine, key, intent, text)
+        if not track:
+            return await work
+        result = await complete(work)
+        track.limits = result[0]
+        return result
 
     async def recall(usual):
         return await run_in_threadpool(history, app.state.engine, key, usual)
 
-    async with connect(app, token, emit) as call:
+    # An edited message must never use an approval from before the edit.
+    handle = None if turn.edit_turn_id else turn.preview_id
+    async with connect(app, token, emit, track) as call:
         try:
-            return await Agent(state, call, emit, save, recall).turn(
-                turn.message, turn.preview_id, turn.language
+            return await Agent(state, call, emit, save, recall, bool(track)).turn(
+                turn.message, handle, turn.language
             )
         except CommerceError as error:
             return say_error(str(error))
+
+
+def conversation(app, key: str) -> Conversation:
+    conversations: dict[str, Conversation] = app.state.conversations
+    now = monotonic()
+    for name, entry in list(conversations.items()):
+        if not entry.lock.locked() and now - entry.touched > 3600:
+            conversations.pop(name)
+    return conversations.setdefault(key, Conversation())
+
+
+async def run_saved(app, key, token, turn: Turn, reply: Reply, emit):
+    """One turn of a saved chat: put it in the database, run it, save the result."""
+    engine = app.state.engine
+    assert turn.chat_id
+    start = await run_in_threadpool(
+        chats.begin,
+        engine,
+        key,
+        turn.chat_id,
+        turn.edit_turn_id,
+        turn.message,
+        turn.language,
+    )
+    track = Track(start.items, start.limits, start.orders)
+    name = f"{key} {turn.chat_id}"
+    state = conversation(app, name)
+    state.touched = monotonic()
+    for name, value in start.memory.items():
+        setattr(state, name, value)
+    if turn.edit_turn_id:
+        state.pending = None
+
+    def send(**event):
+        track.events.append(event)
+        emit(**event)
+
+    async def work():
+        async with asyncio.timeout(30):
+            text = await run_turn(app, key, token, turn, state, send, track)
+        for chunk in re.findall(r"\S+\s*", text):
+            send(type="text", text=chunk)
+            await asyncio.sleep(0)
+
+    send(type="turn", turn_id=str(start.turn_id))
+    current.set(reply_in(turn.message, turn.language, state.language))
+    for order in start.kept:
+        if order["status"] != "CANCELLED":
+            send(type="note", text=say("edit_order_kept", total=order["total"]))
+        send(type="order", order=order, kept=True)
+    for note in start.notes:
+        send(type="note", text=say(note))
+    reply.work = asyncio.create_task(work())
+    if reply.stopped:
+        reply.work.cancel()
+    finished, _ = await asyncio.wait({reply.work}, timeout=PATIENCE)
+    status = "done"
+    error: BaseException | None
+    if not finished:
+        # A step is stuck. Let go of it, and of the memory it could still write to.
+        reply.work.cancel()
+        app.state.conversations.pop(name, None)
+        error = TimeoutError()
+    elif reply.work.cancelled():
+        error = asyncio.CancelledError()
+    else:
+        error = reply.work.exception()
+    if error:
+        if reply.stopped and finished:
+            status, state.pending = "stopped", None
+        else:
+            failed(error)
+            send(type="error", text=say("error_unfinished"))
+    # The order went through, but the reply ended before it could say so.
+    shown = {e["order"]["order_id"] for e in track.events if e["type"] == "order"}
+    for order in track.placed:
+        if order["order_id"] not in shown:
+            send(type="order", order=order)
+    after = {
+        "items": track.items,
+        "limits": track.limits.model_dump(),
+        **{name: getattr(state, name) for name in chats.FRESH},
+    }
+    if track.placed:
+        after["order_id"] = track.placed[-1]["order_id"]
+    await run_in_threadpool(
+        chats.finish, engine, start.turn_id, track.events, after, track.orders, status
+    )
+    if status == "stopped":
+        emit(type="stopped")
+
+
+def failed(error):
+    logging.getLogger(__name__).warning("Genie turn failed (%s)", type(error).__name__)
 
 
 def authorize(engine, key):
@@ -208,12 +389,12 @@ async def chat(turn: Turn, request: Request):
     await run_in_threadpool(authorize, app.state.engine, key)
     guard_chat(request)
     token = bearer(request)
-    conversations: dict[str, Conversation] = app.state.conversations
-    now = monotonic()
-    for name, entry in list(conversations.items()):
-        if not entry.lock.locked() and now - entry.touched > 3600:
-            conversations.pop(name)
-    state = conversations.setdefault(key, Conversation())
+    if turn.chat_id:
+        await run_in_threadpool(
+            chats.check, app.state.engine, key, turn.chat_id, turn.edit_turn_id
+        )
+        return saved(app, key, token, turn)
+    state = conversation(app, key)
     queue: asyncio.Queue = asyncio.Queue()
 
     async def produce():
@@ -234,9 +415,7 @@ async def chat(turn: Turn, request: Request):
             RuntimeError,
             ValueError,
         ) as exc:
-            logging.getLogger(__name__).warning(
-                "Genie turn failed (%s)", type(exc).__name__
-            )
+            failed(exc)
             emit(
                 type="error",
                 text=say("error_unfinished"),
@@ -247,14 +426,54 @@ async def chat(turn: Turn, request: Request):
     async def stream():
         task = asyncio.create_task(produce())
         try:
-            while (event := await queue.get()) is not None:
-                yield json.dumps(event, ensure_ascii=False) + "\n"
+            async for line in lines(queue):
+                yield line
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
 
+    return ndjson(stream())
+
+
+async def lines(queue):
+    while (event := await queue.get()) is not None:
+        yield json.dumps(event, ensure_ascii=False) + "\n"
+
+
+def ndjson(stream):
     return StreamingResponse(
-        stream(),
+        stream,
         media_type="application/x-ndjson",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
+
+
+def saved(app, key, token, turn: Turn):
+    """Start the reply here, so a refresh or a closed tab does not lose it."""
+    replies: dict[UUID, Reply] = app.state.replies
+    chat_id = turn.chat_id
+    assert chat_id
+    # Nothing is awaited between this check and the next line, so of two requests
+    # at the same moment only one gets through.
+    if chat_id in replies:
+        raise HTTPException(409, BUSY)
+    reply = replies[chat_id] = Reply()
+    queue: asyncio.Queue = asyncio.Queue()
+
+    def emit(**event):
+        queue.put_nowait(event)
+
+    async def run():
+        try:
+            await run_saved(app, key, token, turn, reply, emit)
+        except CommerceError as error:
+            emit(type="error", text=say_error(str(error)))
+        except (HTTPException, SQLAlchemyError, RuntimeError, ValueError) as error:
+            failed(error)
+            emit(type="error", text=say("error_unfinished"))
+        finally:
+            replies.pop(chat_id)
+            queue.put_nowait(None)
+
+    reply.task = asyncio.create_task(run())
+    return ndjson(lines(queue))
