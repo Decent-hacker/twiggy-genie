@@ -4,6 +4,7 @@ import { GroupOrder } from './GroupOrder'
 import { MealPrompts } from './MealPrompts'
 import { VoiceInput } from './VoiceInput'
 import { useReadAloud } from './useReadAloud'
+import { findLanguage, savedLanguage } from './languages'
 
 type CartLine = { dish_id: string; name: string; quantity: number; unit_price: number; subtotal: number }
 type Cart = {
@@ -18,6 +19,7 @@ type Profile = { city: string; diet: string; budget: number; allergens: string[]
 type Props = { profile: Profile; onProfile: () => void; onLogout: () => void }
 
 type GenieEvent =
+  | { type: 'language'; language: string }
   | { type: 'tool'; name: string; summary: string }
   | { type: 'text'; text: string }
   | { type: 'cart'; cart: Cart }
@@ -28,6 +30,7 @@ type GenieEvent =
 type Msg = {
   id: number
   role: 'user' | 'genie'
+  language?: string
   text: string
   tools: { name: string; summary: string }[]
   preview?: Cart
@@ -54,6 +57,10 @@ function parseEvent(line: string): GenieEvent | null {
   try { v = JSON.parse(line) } catch { return null }
   if (!isObj(v) || typeof v.type !== 'string') return null
   switch (v.type) {
+    case 'language': {
+      const lang = findLanguage(v.language)
+      return lang && lang.code !== 'auto' ? { type: 'language', language: lang.code } : null
+    }
     case 'tool': return typeof v.name === 'string' ? { type: 'tool', name: v.name, summary: String(v.summary ?? '') } : null
     case 'text': return typeof v.text === 'string' ? { type: 'text', text: v.text } : null
     case 'cart': return isObj(v.cart) ? { type: 'cart', cart: v.cart as Cart } : null
@@ -76,6 +83,8 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [cart, setCart] = useState<Cart | null>(null)
   const [input, setInput] = useState('')
+  const [language, setLanguage] = useState(savedLanguage)
+  const [voice, setVoice] = useState<{ language?: string; edited: boolean }>()
   const [busy, setBusy] = useState(false)
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
@@ -139,8 +148,9 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
     setPreviewId(null)
     loadCart()
   }, [loadCart])
-  const draft = useCallback((text: string) => {
+  const draft = useCallback((text: string, language: string | undefined, detected: boolean) => {
     setInput(text)
+    setVoice({ language: detected ? language : undefined, edited: false })
     inputRef.current?.focus()
   }, [])
 
@@ -148,14 +158,17 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [msgs, busy])
 
-  const send = useCallback(async (raw: string) => {
+  const send = useCallback(async (raw: string, detected?: string) => {
     const message = raw.trim()
     if (!message || busyRef.current) return
     busyRef.current = true
     setBusy(true)
     hush()
     let spoken = ''
+    let replyLanguage = 'en'
+    const messageLanguage = language.code === 'auto' ? detected : language.code
     setInput('')
+    setVoice(undefined)
     setCartOpen(false)
     const pid = previewRef.current
     previewRef.current = null
@@ -165,7 +178,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
     const uid = gid - 1
     setMsgs(m => [
       ...m,
-      { id: uid, role: 'user', text: message, tools: [] },
+      { id: uid, role: 'user', text: message, language: messageLanguage, tools: [] },
       { id: gid, role: 'genie', text: '', tools: [] },
     ])
     const patch = (fn: (m: Msg) => Msg) => {
@@ -174,6 +187,10 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
     const handle = (ev: GenieEvent) => {
       if (!aliveRef.current) return
       switch (ev.type) {
+        case 'language':
+          replyLanguage = ev.language
+          patch(m => ({ ...m, language: ev.language }))
+          break
         case 'tool': patch(m => ({ ...m, tools: [...m.tools, { name: ev.name, summary: ev.summary }] })); break
         case 'text': spoken += ev.text; patch(m => ({ ...m, text: m.text + ev.text })); break
         case 'cart': setCart(ev.cart); break
@@ -194,7 +211,8 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
       }
     }
     try {
-      const body: { message: string; preview_id?: string } = { message }
+      const body: { message: string; preview_id?: string; language?: string } = { message }
+      if (messageLanguage) body.language = messageLanguage
       if (pid) body.preview_id = pid
       const res = await fetch('/api/genie', {
         method: 'POST',
@@ -227,12 +245,12 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
       busyRef.current = false
       if (aliveRef.current) {
         setBusy(false)
-        speak(spoken)
+        speak(spoken, findLanguage(replyLanguage)?.locale)
       }
     }
-  }, [hush, speak])
+  }, [hush, speak, language])
 
-  const submit = (e: FormEvent) => { e.preventDefault(); void send(input) }
+  const submit = (e: FormEvent) => { e.preventDefault(); void send(input, voice?.language) }
   const lines = cartLines(cart)
   const count = lines.reduce((n, l) => n + l.quantity, 0)
 
@@ -280,7 +298,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
                     </ul>
                   )}
                   {thinking && <div className="g-dots" role="status" aria-label="Genie is thinking"><i /><i /><i /></div>}
-                  {m.text && <p className="g-text">{m.text}</p>}
+                  {m.text && <p className="g-text" dir="auto" lang={m.language ?? 'en'}>{m.text}</p>}
                   {m.preview && <CartView cart={m.preview} title="Order preview" />}
                   {m.preview && last && previewId && !busy && (
                     <div className="g-confirm" role="group" aria-label="Confirm order">
@@ -309,8 +327,12 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
             ))}
           </div>
           <form className="g-form" onSubmit={submit}>
-            <input ref={inputRef} value={input} onChange={e => setInput(e.target.value)} placeholder="Ask Genie…" aria-label="Message Genie" maxLength={1000} autoComplete="off" />
-            <VoiceInput busy={busy} onDraft={draft} />
+            <input ref={inputRef} value={input} dir="auto" onChange={e => {
+              setInput(e.target.value)
+              if (voice) setVoice(e.target.value ? { ...voice, edited: true } : undefined)
+            }} placeholder="Ask Genie…" aria-label="Message Genie" maxLength={1000} autoComplete="off" />
+            <VoiceInput busy={busy} onDraft={draft} language={language} onLanguage={setLanguage}
+              edited={voice?.edited} hush={hush} />
             <button type="submit" className="g-send" disabled={busy || !input.trim()}>{busy ? '…' : 'Send'}</button>
           </form>
         </section>
