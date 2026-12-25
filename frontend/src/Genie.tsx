@@ -84,6 +84,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
   const [cart, setCart] = useState<Cart | null>(null)
   const [input, setInput] = useState('')
   const [language, setLanguage] = useState(savedLanguage)
+  const [typed, setTyped] = useState(0)
   const [voice, setVoice] = useState<{ language?: string; edited: boolean }>()
   const [busy, setBusy] = useState(false)
   const [previewId, setPreviewId] = useState<string | null>(null)
@@ -298,7 +299,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
                     </ul>
                   )}
                   {thinking && <div className="g-dots" role="status" aria-label="Genie is thinking"><i /><i /><i /></div>}
-                  {m.text && <p className="g-text" dir="auto" lang={m.language ?? 'en'}>{m.text}</p>}
+                  {m.text && <p className="g-text" dir={m.role === 'genie' && findLanguage(m.language)?.rtl ? 'rtl' : 'auto'} lang={m.language ?? 'en'}>{m.text}</p>}
                   {m.preview && <CartView cart={m.preview} title="Order preview" />}
                   {m.preview && last && previewId && !busy && (
                     <div className="g-confirm" role="group" aria-label="Confirm order">
@@ -329,10 +330,11 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
           <form className="g-form" onSubmit={submit}>
             <input ref={inputRef} value={input} dir="auto" onChange={e => {
               setInput(e.target.value)
+              setTyped(n => n + 1)
               if (voice) setVoice(e.target.value ? { ...voice, edited: true } : undefined)
             }} placeholder="Ask Genie…" aria-label="Message Genie" maxLength={1000} autoComplete="off" />
             <VoiceInput busy={busy} onDraft={draft} language={language} onLanguage={setLanguage}
-              edited={voice?.edited} hush={hush} />
+              edited={voice?.edited} typed={typed} hush={hush} />
             <button type="submit" className="g-send" disabled={busy || !input.trim()}>{busy ? '…' : 'Send'}</button>
           </form>
         </section>

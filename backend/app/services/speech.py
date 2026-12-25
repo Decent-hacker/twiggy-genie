@@ -185,7 +185,10 @@ async def transcribe(
                         )
                     else:
                         text, code = _read_gemini(body)
-                    text = text.strip()[:1000]
+                    text = text.strip()
+                    if len(text) > 1000:
+                        # Cutting it could remove an allergy at the end.
+                        raise SpeechError("too_long")
                     if not text:
                         # Blank can also mean a language this service doesn't know.
                         if not (sarvam and auto and "gemini" in available):

@@ -80,8 +80,8 @@ def test_the_preview_asks_for_a_yes_that_works(code):
     current.set(code)
     asked = say("preview_ask", cart="1 × Yes Thali · ₹100 · 20 min")
     yes, no = re.findall(r"“([^”]+)”", asked)
-    assert answer(yes, code, code, None) == "yes"
-    assert answer(no, code, code, None) == "no"
+    assert answer(yes, code, code) == "yes"
+    assert answer(no, code, code) == "no"
     assert yes in say("preview_ask_again", cart="x")
 
 
@@ -94,18 +94,29 @@ def test_no_phrase_is_yes_in_one_language_and_no_in_another():
 @pytest.mark.parametrize("code", OTHERS)
 def test_only_the_whole_message_is_a_yes(code):
     for yes in WORDS[code]["yes"]:
-        assert answer(yes + "!", code, code, None) == "yes"
-        assert answer(yes + "?", code, code, None) == "question"
+        assert answer(yes + "!", code, code) == "yes"
+        assert answer(yes + "?", code, code) == "question"
         for no in WORDS[code]["no"]:
-            assert answer(f"{yes} {no}", code, code, None) != "yes"
-        assert answer(f"{yes} 2 dosa", code, code, None) == ""
+            assert answer(f"{yes} {no}", code, code) != "yes"
+        assert answer(f"{yes} 2 dosa", code, code) == ""
 
 
-@pytest.mark.parametrize("word", ["ja", "oui", "sí", "sim"])
-def test_a_foreign_yes_counts_only_in_a_chat_in_that_language(word):
+@pytest.mark.parametrize("word", ["ja", "oui", "sí", "sim", "ஆம்", "হ্যাঁ", "はい"])
+def test_a_yes_counts_only_in_a_chat_in_that_language(word):
     code = written_in(word)
-    assert answer(word, code, "en", None) == ""
-    assert answer(word, code, code, None) == "yes"
+    assert answer(word, code, "en") == "unsure"
+    assert answer(word, code, code) == "yes"
+
+
+@pytest.mark.parametrize("word", ["أجّل", "اجل", "ええ"])
+def test_words_close_to_postpone_or_um_are_not_a_yes(word):
+    code = written_in(word)
+    assert answer(word, code, code) == ""
+
+
+@pytest.mark.parametrize("word", ["¿Sí", "¿Sí?", "sí?"])
+def test_a_question_is_not_a_yes(word):
+    assert answer(word, "es", "es") == "question"
 
 
 @pytest.mark.parametrize("word", ["ja", "Oui", "não", "nein danke", "sí"])
@@ -119,7 +130,7 @@ def test_one_short_answer_does_not_change_the_language(word):
 )
 def test_words_that_only_sometimes_agree_are_not_a_yes(word):
     for code in CODES:
-        assert answer(word, code, code, code) != "yes"
+        assert answer(word, code, code) != "yes"
 
 
 @pytest.mark.parametrize("code", CODES)
@@ -135,7 +146,14 @@ def test_the_language_of_a_sentence(code):
         ("2", None, "ja", "ja"),
         ("set D0001 to 2", None, "ur", "ur"),
         ("raise my budget to ₹600", None, "bn", "bn"),
-        ("show me some dosa please", None, "ta", "ta"),
+        ("Show me rice", None, "ta", "ta"),
+        ("remove Masala Dosa (Large)", None, "ta", "ta"),
+        ("show me some dosa please", None, "ta", "en"),
+        ("add paneer, tenho alergia ao leite", None, "en", "pt"),
+        ("add paneer, tenho alergia ao leite", "pt", "en", "pt"),
+        ("डोसा द्या", None, "en", "mr"),
+        ("वडा पाव द्या", None, "hi", "mr"),
+        ("bin pyaz dosa", None, "en", "en"),
         ("I want two dosas", None, "ta", "en"),
         ("I want two dosas", "ta", "en", "ta"),
         ("नमस्ते", "mr", "en", "mr"),
@@ -185,6 +203,67 @@ def test_a_dropped_diet_is_kept_and_nonveg_is_not_veg(code):
         assert not intent.diet, word
 
 
+@pytest.mark.parametrize(
+    ("code", "text", "wrong"),
+    [
+        ("ml", "എനിക്ക് മുട്ടക്കോസ് അലർജി ഉണ്ട്", "egg"),
+        ("fr", "Je suis allergique à la noix de muscade", "tree_nut"),
+        ("es", "Soy alérgico a la nuez moscada", "tree_nut"),
+        ("ar", "لدي حساسية من جوز الهند", "tree_nut"),
+        ("ja", "ココナッツミルクアレルギーです", "dairy"),
+        ("hi", "मुझे नारियल के दूध से एलर्जी है", "dairy"),
+    ],
+)
+def test_a_food_the_menu_cannot_check_is_asked_about(code, text, wrong):
+    intent = Intent(action="search", english="show me something")
+    protect(intent, text, code)
+    assert wrong not in intent.allergens
+    assert intent.question == WHICH_ALLERGEN
+
+
+@pytest.mark.parametrize("code", OTHERS)
+def test_an_allergen_the_model_named_in_the_users_language_is_known(code):
+    for allergen in ALLERGENS:
+        name = WORDS[code][allergen][0].strip()
+        intent = Intent(action="search", english="show me food", allergens=[name])
+        protect(intent, ALLERGY[code].format(name), code)
+        assert allergen in intent.allergens
+        assert set(intent.allergens) <= set(ALLERGENS)
+        assert intent.question != WHICH_ALLERGEN
+
+
+def test_every_allergy_in_a_sentence_is_kept():
+    intent = Intent(action="search")
+    protect(
+        intent,
+        "मुझे दूध और मूंगफली से एलर्जी है, पनीर दिखाओ",
+        "hi",
+        "show milk and allergic to peanut paneer",
+    )
+    assert "dairy" in intent.allergens
+
+
+def test_a_foreign_allergy_inside_an_english_message_is_kept():
+    intent = Intent(action="add", query="paneer")
+    protect(intent, "add paneer, alergia leche", "en", "add paneer, alergia leche")
+    assert intent.allergens == ["dairy"]
+
+
+@pytest.mark.parametrize(
+    ("code", "text", "english", "diet"),
+    [
+        ("es", "Soy vegetariano, muéstrame verduras", "show me vegetables", "veg"),
+        ("mr", "मला जैन थाळी पाहिजे", "show thali", "jain"),
+        ("gu", "હું જૈન છું, થાળી બતાવો", "i am veg, show thali", "jain"),
+        ("hi", "वेजिटेबल पुलाव दिखाओ", "show vegetable pulao", ""),
+    ],
+)
+def test_a_diet_the_planner_weakened_is_kept(code, text, english, diet):
+    intent = Intent(action="search", english=english)
+    protect(intent, text, code)
+    assert intent.diet == diet
+
+
 def test_a_dish_the_user_wants_is_not_read_as_an_allergy():
     text = ALLERGY["hi"].format("मूंगफली") + " दूध वाली मिठाई"
     intent = Intent(
@@ -194,6 +273,18 @@ def test_a_dish_the_user_wants_is_not_read_as_an_allergy():
     )
     protect(intent, text, "hi")
     assert intent.allergens == ["peanut"]
+
+
+@pytest.mark.parametrize("code", ["ur", "ar"])
+def test_right_to_left_text_cannot_reorder_a_price_or_number(code):
+    current.set(code)
+    shown = say(
+        "option", n=1, dish="Dosa", restaurant="Cafe 5", price=272, eta=17, spice=2
+    )
+    for value in ("1", "Dosa", "Cafe 5", "₹272", "17", "2/5"):
+        assert f"\u2068{value}\u2069" in shown
+    assert "\u2068₹2,000\u2069" in say("preview_ask_again", cart="x")
+    assert "\u2068“remove Dosa”\u2069" in say("clash", reasons="x", dish="Dosa")
 
 
 def test_shop_errors_are_translated_and_unknown_ones_are_kept():

@@ -80,7 +80,7 @@ def vocabulary():
 )
 def test_sarvam_form(run, language, code):
     result = run(
-        first("od-IN" if language == "auto" else code, text="  " + "x" * 1002),
+        first("od-IN" if language == "auto" else code, text="  " + "x" * 1000),
         language=language,
     )
     assert result == {
@@ -194,6 +194,12 @@ def test_stalled_sarvam_leaves_time_for_gemini(run, monkeypatch):
 def test_a_picked_language_is_named_when_the_service_does_not(run):
     assert run(500, second(""), language="bn")["language"] == "bn"
     assert run(500, second(""))["language"] == ""
+
+
+def test_a_transcript_is_never_cut_short(run):
+    # The end of a long message may hold the allergy.
+    with pytest.raises(speech.SpeechError, match="too_long"):
+        run(first(text="show dosa " * 100 + "I am allergic to peanuts"))
 
 
 def test_blank_on_auto_may_be_a_language_sarvam_does_not_know(run):
