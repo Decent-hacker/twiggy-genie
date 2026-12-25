@@ -28,6 +28,9 @@ Set these on the app service. Use Railway reference variables for the database s
 | `TWIGGY_SECURE_COOKIE` | `1` | Marks the session cookie `Secure` even if the proxy hides the original scheme. |
 | `FORWARDED_ALLOW_IPS` | the proxy's address(es), not `*` | Passed to Uvicorn `--forwarded-allow-ips` (default `127.0.0.1`). It is a trust allowlist for `X-Forwarded-*`. See below. |
 | `GEMINI_API_KEY` | secret | Set as a Railway secret variable. Without it the Genie planner can't use Gemini. Optional `TWIGGY_GENIE_MODEL` overrides the first model; `gemini-3.5-flash-lite` is the backup. A free-tier key allows 15 requests per minute per model for the whole site, so enable billing before judging. Failures are logged as `Gemini unavailable: <model>=<reason>`. |
+| `SARVAM_API_KEY` | secret, optional | Speech in English and the Indian languages. Without it Gemini is used, and voice in Tamil and Urdu is unavailable. Failures are logged as `sarvam=<reason>` or `gemini=<reason>`. |
+| `TWIGGY_VOICE_PER_USER_PER_MINUTE` | integer > 0 (default 10) | Voice clips per account, 60 s window. |
+| `TWIGGY_VOICE_GLOBAL_PER_MINUTE` | integer > 0 (default 60) | Voice clips across all accounts. |
 | `TWIGGY_CHAT_PER_IP_PER_MINUTE` | integer > 0 (default 60) | Per client IP, 60 s window. |
 | `TWIGGY_CHAT_GLOBAL_PER_MINUTE` | integer > 0 (default 120) | Across all clients. |
 | `TWIGGY_CHAT_MAX_TURNS` | optional integer > 0 | Total chat turns per process boot, so a restart resets it. Use it as a cost ceiling. The live service uses 5,000. |
@@ -50,7 +53,7 @@ The frontend is built inside the Docker build (`npm ci && npm run build` in the 
 
 ## 5. Revision pinning
 
-- Deploy from a specific commit, not a moving branch tip: after review, point the service at the intended branch/commit and record the deployed SHA next to your verification output. The live service tracks `main` pinned to `597de09`, so merging a pull request does not change the site. Update the pinned commit to release.
+- Deploy from a specific commit, not a moving branch tip: after review, point the service at the intended branch/commit and record the deployed SHA next to your verification output. Merging a pull request does not change the site. Release by redeploying the service with the full SHA of the reviewed commit.
 - Disable auto-deploy on the tracked branch (or deploy only via an explicit "deploy commit") so an unreviewed push can't change production.
 - The image downloads and seeds the catalogue at build time (`scripts/download_dataset.py`, `scripts/seed_database.py`), so a build needs network access to the dataset source. Rebuilding on another day may produce a different catalogue if the upstream source changed. Keep the deployed image and don't rebuild casually if you need an identical catalogue. Rollback below prefers redeploying the previous image.
 
