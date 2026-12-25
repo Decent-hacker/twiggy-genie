@@ -134,7 +134,11 @@ For a current-meal request, the server determines the meal from Indian Standard 
 
 ## Voice, group carts and weather
 
-Speech recognition and read-aloud run in the browser. The server only receives text the user sends. Hindi-script words are mapped to Roman Hindi only when every word in the message is known. Otherwise the original message goes to the planner, so an unrecognised negation is never dropped. Consent is still checked against the original turn and the current preview handle.
+The browser records up to 29 seconds and stops after 1.5 seconds of silence. `POST /api/voice/transcribe` checks the login, type, length, size and rate, then asks Sarvam for English and the Indian languages. It asks Gemini when Sarvam fails, returns nothing or is less than 50% sure of the language, and for the other six languages. Both services get the most common dish names as hints. The whole request has 12 seconds, of which Sarvam gets at most 7. The text returns as a draft. If both services fail, the next tap uses the browser's own speech recognition. Read-aloud always runs in the browser.
+
+[language.py](backend/app/genie/language.py) picks the reply language from the script, a few common words, the menu choice or the language heard. A button, a number or a single "yes" keeps the language of the chat. Every fixed reply has a key in [locales](backend/app/genie/locales/en.py), and names, prices and numbers go in as values, so a translation cannot change them. A missing reply falls back to English. Messages outside English and Hindi are read by the planner, and its English translation may steer a search or an edit but never a purchase or a cancellation.
+
+Hindi-script words are mapped to Roman Hindi only when every word in the message is known. Otherwise the original message goes to the planner, so an unrecognised negation is never dropped. Consent is still checked against the original turn and the current preview handle.
 
 A group link holds a random token in the URL fragment, which browsers do not send to servers. `carts` stores its SHA-256 digest and expiry, one link per cart. Guests send the token in a header with their own login. The route locks both user rows in ID order, then checks the link again, so an addition cannot race checkout or revocation and two mutual invites cannot deadlock. Guests can only add. The checkout tools never accept an invite, so a guest cannot place the host's order.
 

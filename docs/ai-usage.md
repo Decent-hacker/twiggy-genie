@@ -104,3 +104,11 @@ The first CI run failed because a fast single-process test run hit the login rat
 Two Claude Code sessions led this round. One wrote the follow-up, budget and allergen answers. The other gave three bounded jobs to Twiggy's AI coding assistant in separate worktrees: search wording, the document cleanup, and the no-match replies with the English translation field. Each brief asked for failing tests first.
 
 The lead session checked every result against the raw dataset and a running server, and found faults that the unit tests had missed. "No veg" returned veg noodles because "no" also starts "noodles". "Doosra" alone did not pick the second option. "Add masala dosa and sushi" added only the dosa. The new no-match reply for egg fried rice left out the user's egg allergy, which the 40-intent run caught as a drop from 36 to 35. All four are fixed and have tests. The local run is back to 36 of 40 with no observed violations.
+
+## Voice and languages, 26 December 2026
+
+A Claude Code session designed this round and wrote the language detection, consent words and allergy safety net, because they decide what gets ordered. Twiggy's AI coding assistant wrote the speech route, the microphone and the 19 translations in separate worktrees. No native speaker has read the translations.
+
+Tests written before the merge found that "कुछ" (something) made a Hindi message look Nepali, that "ja" (go, in Hinglish) could switch a chat to German, and that an allergy in Hindi script was checked only after conversion to Roman letters. All three are fixed.
+
+The coding assistant then reviewed the finished branch and reproduced 13 faults. The worst was Arabic "أجّل" (postpone), which counted as "yes" once its vowel marks were removed. Others lost the second of two allergies, let a late transcript replace a typed "no", and let long recordings through. All are fixed, with tests for the server faults and a browser check for the typed "no". A live run also showed that Gemini can return an allergen in the user's language, such as "arachides", which the code now understands.
