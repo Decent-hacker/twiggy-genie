@@ -36,7 +36,8 @@ Choose **No** to stop, or approve the latest preview to watch the simulated deli
 | G3 Live order tracking | Simulated, via SSE | Watch the order card or ask `track order` |
 | Hinglish | Common phrases | Try `cart dikhao` |
 | Meal suggestions | By Indian time | Choose **Suggest for now** |
-| Voice input | Simulated microphone tested only | Tap the mic to draft a message. Recognition depends on the browser's speech service |
+| Voice input | 20 languages with auto-detect | Tap the mic, speak and check the draft. Needs `GEMINI_API_KEY`, and `SARVAM_API_KEY` for Tamil and Urdu |
+| Replies in 20 languages | Follows the language you use | Try `எனக்கு வேர்க்கடலை ஒவ்வாமை. தோசை காட்டுங்கள்` (needs Gemini) |
 | Read aloud | Off by default | Turn on **Read replies aloud** in a supported browser |
 | Group orders | Host approves | [Start a group order](docs/api.md#group-orders) with a second account |
 | Weather | Open-Meteo | Choose **Suggest for the weather outside** |
@@ -129,6 +130,8 @@ In a second terminal run `npm --prefix frontend run dev`.
 Open [Twiggy](http://127.0.0.1:5173/) or the [API docs](http://127.0.0.1:8000/docs). Restart the API after [reseeding](data/README.md). Stop PostgreSQL with `docker compose stop db`. The volume retains accounts.
 
 **Optional Gemini planner.** Set `GEMINI_API_KEY` on the backend before startup. Without it, a local parser handles common requests. Free-form requests can send the message, cart dish names and a clarification flag to Gemini. Use made-up data. See [planner settings and fallback](ARCHITECTURE.md#genie).
+
+**Optional voice input.** The same key also transcribes speech. Set `SARVAM_API_KEY` too for better results in Indian languages. Without either key, the microphone falls back to the browser's own speech recognition. See [what leaves the server](docs/security.md#what-leaves-the-server).
 
 ## Run the tests
 

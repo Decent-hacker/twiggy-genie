@@ -1,6 +1,6 @@
 # Progress
 
-All phases were merged by 24 December 2026. The recorded Railway run used Phase 9 at revision `597de09`.
+The first ten phases were merged by 24 December 2026. The recorded Railway run used Phase 9 at revision `597de09`.
 
 | Phase | What it added | Pull request |
 | --- | --- | --- |
@@ -14,6 +14,9 @@ All phases were merged by 24 December 2026. The recorded Railway run used Phase 
 | 7 | Request limits, evidence checks and multi-turn safety tests | [#8](https://github.com/Decent-hacker/twiggy-genie/pull/8) |
 | 8 | Hinglish and meal suggestions by Indian time | [#9](https://github.com/Decent-hacker/twiggy-genie/pull/9) |
 | 9 | Voice, group orders and weather suggestions, plus the wrong-dish and Gemini fixes | [#10](https://github.com/Decent-hacker/twiggy-genie/pull/10) |
+| Follow-ups | Budget changes, allergen questions and follow-up messages | [#12](https://github.com/Decent-hacker/twiggy-genie/pull/12) |
+| Search | Everyday requests, reasons for empty results and shorter docs | [#13](https://github.com/Decent-hacker/twiggy-genie/pull/13) |
+| Languages | Server speech recognition and replies in 20 languages | Branch `twiggy/voice-server` |
 
 ## Local checks by phase
 
@@ -41,9 +44,8 @@ In Phase 3, MCP Inspector CLI 2.20.0 discovered and called all eight tools local
 
 ## Phase 9 examples
 
-On an older Windows setup, run `./scripts/start-db.ps1` first to apply the migration. Voice input was checked only with a simulated microphone.
-
-- **Voice.** Choose EN or हिं beside the message box and press the microphone. What you say becomes an editable draft. Nothing is sent until you press Send, including a spoken “yes”. Common Hindi-script phrases such as “₹300 के अंदर कुछ तीखा दिखाओ, मूंगफली नहीं” work without the model. **Read replies aloud** is off by default and uses the browser's own voice. Speech input needs a browser with the Web Speech API, such as Chrome or Edge, which may send audio to its speech service.
+On an older Windows setup, run `./scripts/start-db.ps1` first to apply the migration. 
+- **Voice.** Press the microphone and speak. Auto-detect covers 20 languages, and the menu beside it lets you pick one. Recording stops when you do. “Heard: हिन्दी” shows the detected language, and **Change** reads the same recording again in another one. What you say becomes an editable draft. Nothing is sent until you press Send, including a spoken “yes”. Common Hindi-script phrases such as “₹300 के अंदर कुछ तीखा दिखाओ, मूंगफली नहीं” work without the model. **Read replies aloud** is off by default and uses the browser's own voice.
 - **Group orders.** Add a dish, choose **Start group order** and share the link with a signed-in friend in the same city. They add dishes from the same restaurant to your cart. Both people's diet and allergens and your budget apply. Each addition cancels a pending approval. Only the host can preview or place the order. The link lasts one hour and ends on checkout, revocation, a profile change, an emptied cart or a change of restaurant.
 - **Weather suggestions.** Choose **Suggest for the weather outside**, or add “for this weather” or “mausam ke hisaab se” to a request. Genie looks up the city's current conditions from [Open-Meteo](https://open-meteo.com/) and moves fitting dishes to the top of the eligible results. Only the city's approximate position is sent. If the lookup fails, Genie says so and shows top-rated dishes.
 
@@ -60,6 +62,14 @@ node scripts/phase9_smoke.cjs
 ```
 
 The Phase 9 check uses two synthetic accounts and a simulated microphone.
+
+## Checked locally for voice and languages
+
+On 26 December 2026, with the real Gemini services and synthetic voices:
+
+- Chrome recorded an English clip, stopped by itself and drafted the right text. Hindi, Bengali, Spanish, French and Japanese clips were detected and transcribed correctly through the same route.
+- In all 19 languages other than English, a peanut allergy with a ₹300 limit was respected and the reply came in that language. Each language's own “yes” placed only the previewed order, and its “no” placed nothing.
+- 36 of 40 evaluation intents passed with no observed violations, as before.
 
 ## Checked on the live site
 
@@ -79,7 +89,8 @@ The previous run, on Phase 8 (`450442d`) before the second model was added, used
 
 ## Still open
 
-- Voice input has not been tried with a real voice and microphone.
+- Voice input has not been tried with a real voice and microphone, or with Sarvam. Tamil and Urdu speech depend on Sarvam.
+- The translated replies have not been read by native speakers.
 - The Gemini key is on the free tier, which allows 15 requests per minute per model for the whole site. Billing should be enabled before judging.
 - Railway credit has to last until 31 January 2027.
 - The [signed-out checks](submission.md#7-signed-out-checks) should be repeated just before submitting.

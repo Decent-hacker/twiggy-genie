@@ -10,12 +10,12 @@
 //           and the shared total (GET /api/group)
 //   guest : cannot check out / preview the shared cart
 //   owner : revoke (DELETE /api/group 204) -> guest read/add now rejected
-//   owner : mocked SpeechRecognition transcript -> editable, unsent draft
+//   owner : recorded clip -> editable, unsent draft and one-shot browser fallback
 //   owner : "suggest for the weather" -> no cart/order mutation
 //
 // Privacy: prints only stage names. Never logs emails, passwords, invite tokens,
 // URLs with the token, response bodies, raw errors or page contents. The invite is
-// kept in memory only. Speech is a test stub (no microphone, no audio).
+// kept in memory only. Speech uses synthetic tracks and a mocked endpoint.
 //
 // Selectors that depend on the group / voice UI are collected in SEL below; adapt
 // them there. Everything else uses roles or the existing Genie markup.
@@ -42,7 +42,7 @@ const SEL = {
   // Panel that holds the group UI (region, dialog or complementary landmark).
   panel: /group|shared|invite/i,
   // Speech button next to the message box.
-  mic: /voice|microphone|\bmic\b|speak|dictat/i,
+  mic: /^speak a message/i,
 };
 
 function baseUrl() {
@@ -152,10 +152,36 @@ function groupPanel(page) {
   return page.getByRole('dialog', { name: SEL.panel });
 }
 
-// Browser SpeechRecognition test double: emits one final transcript, never touches
-// a microphone. Counts starts and any getUserMedia attempt (must stay 0).
 function installSpeechStub(transcript) {
-  window.__speech = { starts: 0, media: 0 };
+  const tracks = [];
+  window.__speech = { starts: 0, media: 0, violations: 0, live: () => tracks.filter(t => t.readyState === 'live').length };
+  document.addEventListener('securitypolicyviolation', () => window.__speech.violations++);
+  navigator.mediaDevices.getUserMedia = async () => {
+    window.__speech.media++;
+    if (window.__speech.hold) await new Promise(resolve => { window.__speech.allow = resolve; });
+    const context = new AudioContext();
+    const { stream } = context.createMediaStreamDestination();
+    const [track] = stream.getAudioTracks();
+    tracks.push(track);
+    const stop = track.stop.bind(track);
+    track.stop = () => { stop(); void context.close(); };
+    return stream;
+  };
+  window.MediaRecorder = class {
+    static isTypeSupported(type) { return type === 'audio/webm;codecs=opus'; }
+    constructor(stream, options) {
+      this.mimeType = options.mimeType;
+      this.state = 'inactive';
+    }
+    start() { this.state = 'recording'; }
+    stop() {
+      this.state = 'inactive';
+      setTimeout(() => {
+        this.ondataavailable?.({ data: new Blob([new Uint8Array([1, 2, 3])], { type: this.mimeType }) });
+        this.onstop?.();
+      }, 0);
+    }
+  };
   window.__spoken = [];
   window.speechSynthesis.speak = words => { window.__spoken.push(words.text); };
   class StubRecognition extends EventTarget {
@@ -175,6 +201,7 @@ function installSpeechStub(transcript) {
     }
     start() {
       window.__speech.starts++;
+      window.__speech.locale = this.lang;
       setTimeout(() => {
         this._fire('start');
         const alt = [{ transcript, confidence: 0.99 }];
@@ -188,14 +215,126 @@ function installSpeechStub(transcript) {
   }
   window.SpeechRecognition = StubRecognition;
   window.webkitSpeechRecognition = StubRecognition;
-  try {
-    if (navigator.mediaDevices) {
-      navigator.mediaDevices.getUserMedia = () => {
-        window.__speech.media++;
-        return Promise.reject(new DOMException('blocked', 'NotAllowedError'));
-      };
-    }
-  } catch { /* not configurable; the count assertion still holds */ }
+}
+
+async function voiceDraft(owner, calls) {
+  const box = owner.getByLabel('Message Genie');
+  const mic = owner.getByRole('button', { name: SEL.mic });
+  const stop = owner.getByRole('button', { name: 'Stop and keep draft' });
+  const language = owner.getByRole('button', { name: /Voice language/ });
+  const search = owner.getByRole('combobox', { name: 'Search languages' });
+  const ready = owner.getByText('Ready. Check it, then press Send');
+  const live = () => owner.evaluate(() => window.__speech.live());
+  const posts = [];
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const msgsBefore = await owner.locator('.g-msg.g-user').count();
+  const callsBefore = calls();
+  await owner.route('**/api/voice/transcribe?*', async route => {
+    const req = route.request();
+    const lang = new URL(req.url()).searchParams.get('language');
+    const valid = req.method() === 'POST' && req.headers()['x-twiggy-client'] === 'web'
+      && req.headers()['content-type'] === 'audio/webm;codecs=opus'
+      && req.postDataBuffer()?.equals(Buffer.from([1, 2, 3]));
+    posts.push(valid ? lang : null);
+    if (posts.length === 1) await pending;
+    if (posts.length === 3) return route.fulfill({ status: 502, json: { detail: { code: 'failed' } } });
+    await route.fulfill({ json: { text: TRANSCRIPT, language: lang === 'auto' ? 'en' : lang,
+      detected: lang === 'auto', provider: 'sarvam' } });
+  });
+  await box.waitFor();
+  await owner.evaluate(() => { window.__speech.hold = true; });
+  await mic.click();
+  await owner.getByText('Allow the microphone').waitFor();
+  await owner.keyboard.press('Escape');
+  await mic.waitFor();
+  await owner.evaluate(() => { window.__speech.hold = false; window.__speech.allow(); });
+  await mic.click();
+  await owner.getByText('Listening', { exact: true }).waitFor();
+  assert(await live() === 1);
+  await stop.click();
+  await owner.getByText('Writing what you said').waitFor();
+  assert(await live() === 0);
+  release();
+  await ready.waitFor();
+  await owner.waitForFunction(t => document.querySelector('input[aria-label="Message Genie"]')?.value === t, TRANSCRIPT);
+  await owner.waitForTimeout(500);
+  assert(await live() === 0 && posts.join() === 'auto');
+  assert(calls() === callsBefore && await owner.locator('.g-msg.g-user').count() === msgsBefore);
+  assert(await box.isEditable());
+  await owner.getByText('Heard: English').waitFor();
+  await owner.getByRole('button', { name: 'Change', exact: true }).click();
+  await search.fill('हिन्दी');
+  assert(await owner.getByRole('option').count() === 1);
+  await search.press('Enter');
+  await ready.waitFor();
+  assert(posts.join() === 'auto,hi' && await live() === 0);
+  assert(await owner.evaluate(() => window.__speech.media === 2));
+  await box.fill(TRANSCRIPT + DRAFT_SUFFIX);
+  assert(await box.inputValue() === TRANSCRIPT + DRAFT_SUFFIX);
+  await owner.waitForTimeout(300);
+  assert(calls() === callsBefore);
+  await box.fill('');
+
+  await mic.click();
+  await stop.click();
+  await owner.getByText("Our speech service didn't answer. Tap the mic to try your browser's.").waitFor();
+  assert(await owner.evaluate(() => window.__speech.starts === 0));
+  await mic.click();
+  await ready.waitFor();
+  assert(await box.inputValue() === TRANSCRIPT);
+  assert(await owner.evaluate(() => window.__speech.starts === 1 && window.__speech.locale === 'hi-IN' && window.__speech.media === 3));
+  assert(posts.join() === 'auto,hi,hi' && calls() === callsBefore);
+  await box.fill('');
+
+  // Typing while a clip is being read wins over the late transcript.
+  let late;
+  const held = new Promise(resolve => { late = resolve; });
+  await owner.unroute('**/api/voice/transcribe?*');
+  await owner.route('**/api/voice/transcribe?*', async route => {
+    posts.push('late');
+    await held;
+    await route.fulfill({ json: { text: 'yes', language: 'en', detected: false, provider: 'sarvam' } }).catch(() => {});
+  });
+  await mic.click();
+  await stop.click();
+  await owner.getByText('Writing what you said').waitFor();
+  await box.pressSequentially('no peanuts');
+  late();
+  await owner.waitForTimeout(500);
+  assert(await box.inputValue() === 'no peanuts');
+  await mic.waitFor();
+  posts.pop();
+  await box.fill('');
+
+  await owner.setViewportSize({ width: 390, height: 844 });
+  const cart = owner.getByRole('button', { name: /^Cart/ });
+  if (await cart.getAttribute('aria-expanded') === 'true') await cart.click();
+  const fitsScreen = locator => locator.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && r.width >= 100;
+  });
+  await language.click();
+  await search.waitFor();
+  assert(await owner.getByRole('option').count() === 21);
+  assert(await fitsScreen(box) && await fitsScreen(owner.getByRole('listbox')));
+  await search.fill('japan');
+  assert(await owner.getByRole('option', { name: /日本語/ }).count() === 1);
+  await search.press('Escape');
+  assert(await language.evaluate(el => document.activeElement === el));
+  await language.press('Enter');
+  await search.press('ArrowUp');
+  await search.press('ArrowUp');
+  await search.press('Enter');
+  assert(/Auto-detect/.test(await language.getAttribute('aria-label')));
+  await mic.click();
+  await stop.waitFor();
+  assert(await live() === 1 && await fitsScreen(box));
+  await owner.getByRole('button', { name: 'Cancel voice input' }).click();
+  await mic.waitFor();
+  assert(await live() === 0 && posts.length === 3 && calls() === callsBefore);
+  assert(await owner.evaluate(() => window.__speech.violations === 0));
+  await owner.setViewportSize({ width: 1366, height: 768 });
 }
 
 async function main() {
@@ -371,31 +510,7 @@ async function main() {
       assert(qtyOf(asCart(mine.json), DISH) === 2 && Number(asCart(mine.json).total) === sharedTotal);
     });
 
-    await step('mock speech transcript fills an editable, unsent draft', async () => {
-      const box = owner.getByLabel('Message Genie');
-      await box.waitFor();
-      const msgsBefore = await owner.locator('.g-msg.g-user').count();
-      const callsBefore = ownerGenieCalls;
-      await owner.getByRole('button', { name: SEL.mic }).click();
-      await owner.waitForFunction(() => window.__speech && window.__speech.starts > 0);
-      await owner.waitForFunction(
-        t => document.querySelector('input[aria-label="Message Genie"]')?.value === t,
-        TRANSCRIPT,
-      );
-      await owner.waitForTimeout(500);
-      // Draft only: still in the box, nothing sent.
-      assert(ownerGenieCalls === callsBefore);
-      assert((await owner.locator('.g-msg.g-user').count()) === msgsBefore);
-      assert(await box.isEditable());
-      // Editable: user can amend the dictated text and it still is not sent.
-      await box.fill(TRANSCRIPT + DRAFT_SUFFIX);
-      assert((await box.inputValue()) === TRANSCRIPT + DRAFT_SUFFIX);
-      await owner.waitForTimeout(300);
-      assert(ownerGenieCalls === callsBefore);
-      const stats = await owner.evaluate(() => window.__speech);
-      assert(stats.starts >= 1 && stats.media === 0);
-      await box.fill('');
-    });
+    await step('voice drafts, browser fallback and mobile language menu', () => voiceDraft(owner, () => ownerGenieCalls));
 
     await step('"suggest for the weather" does not mutate cart or orders', async () => {
       const before = await api(owner, 'GET', '/api/cart');

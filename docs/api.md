@@ -10,6 +10,18 @@ API clients can POST `/api/auth/signup` with `email`, `password` and a nested `p
 
 API clients can POST `/api/genie` with the bearer token below and JSON `{"message":"show me dosa"}`. Read newline-delimited JSON events. An `options` event lists dishes that meet the request. A `close_options` event lists dishes that miss one limit and gives the reason. A `preview` event includes a cart and an opaque `preview_id`. After approval send `{"message":"yes","preview_id":"<latest handle>"}` in a separate request. A stale handle requires a new preview. The SSE endpoint is `GET /api/genie/orders/{order_id}/events`.
 
+Genie replies in the language of the message. To choose one, add `"language":"ta"`. The codes are `en hi bn mr te ta gu ur kn or ml pa as ne es fr ar de pt ja`. A `language` event with the code comes first when the reply is not in English.
+
+## Voice
+
+`POST /api/voice/transcribe?language=auto` takes a recording of up to 1 MB and about 30 seconds as the raw body, with the normal login. Tokens from `/api/eval/token` get a 403. Set `Content-Type` to `audio/webm`, `audio/mp4`, `audio/ogg` or `audio/wav`. Use a language code instead of `auto` if you know it. It returns text only and never changes the cart:
+
+```json
+{"text": "मुझे ₹300 के अंदर मसाला डोसा चाहिए", "language": "hi", "detected": true, "provider": "gemini"}
+```
+
+Errors are `{"detail": {"code", "message"}}`: `too_long` (413, also for a transcript over 1,000 characters), `too_quiet` (422), `busy` (429 with `Retry-After`), `failed` (502, or 415 for another audio type) and `not_configured` (503).
+
 ## Local MCP check
 
 ```powershell

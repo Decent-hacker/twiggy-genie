@@ -13,11 +13,11 @@ export function useReadAloud() {
     setOn(onRef.current)
     hush()
   }, [hush])
-  const speak = useCallback((text: string) => {
+  const speak = useCallback((text: string, locale = 'en-IN') => {
     if (!supported || !onRef.current || !text.trim()) return
     hush()
     const words = new SpeechSynthesisUtterance(text.replace(/₹\s?([\d,]+)/g, '$1 rupees').replace(/·/g, ','))
-    words.lang = 'en-IN'
+    words.lang = locale
     window.speechSynthesis.speak(words)
   }, [hush])
 

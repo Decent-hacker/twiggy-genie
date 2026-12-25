@@ -1,11 +1,10 @@
 """Hinglish wording for Genie's fixed replies. Pure text, no database or model."""
 
 import re
-from pathlib import Path
 
+from app.genie.locales.en import REPLIES
 from app.genie.replies import in_hinglish
 
-AGENT = Path(__file__).parents[1] / "app" / "genie" / "agent.py"
 CART = "2 × Paneer Tikka, 1 × Butter Naan · ₹343 · 35 min"
 ODD_CART = "1 × Yes, No & “Say yes” Thali · ₹1,999 · 40 min"
 OPTIONS = (
@@ -150,22 +149,23 @@ def test_translation_is_idempotent():
     assert in_hinglish(once) == once
 
 
-def test_templates_still_exist_in_the_agent():
-    source = AGENT.read_text(encoding="utf-8")
+def test_templates_still_exist_in_the_english_replies():
+    source = "\n".join(REPLIES.values())
     for fragment in (
         "Say yes to confirm or no to keep editing.",
         "This is above ₹2,000. Please say yes again to place it.",
         "Your cart is empty. Which dish would you like?",
         "Your cart is empty.",
-        "That exceeds your ₹{profile.budget} budget. Would you like fewer portions?",
-        "I can’t fit {quantity} portions into your ₹{profile.budget} budget with those filters. Would you like fewer?",
-        "I couldn’t find a match within ₹{profile.budget} and your restrictions. Which other dish should I try?",
-        "\\nWhich option would you like?",
+        "That exceeds your ₹{budget} budget. Would you like fewer portions?",
+        "I can’t fit {quantity} portions into your ₹{budget} budget with those filters. Would you like fewer?",
+        "I couldn’t find a match within ₹{budget} and your restrictions.",
+        "Which other dish should I try?",
+        "Which option would you like?",
         "Which of the listed options should I add?",
         "How many portions would you like?",
         "How many portions should I set?",
-        "Order placed for ₹{order['total']}. Ask me to track your order.",
-        '"Order status — "',
+        "Order placed for ₹{total}. Ask me to track your order.",
+        "Order status — ",
         "There’s no order in this chat to track or cancel.",
     ):
         assert fragment in source, fragment

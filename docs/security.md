@@ -17,7 +17,10 @@ Tests: [accounts](../backend/tests/test_auth.py), [commerce ownership](../backen
 - An order needs an exact yes and the latest preview. The confirmation ID is random, single use, tied to one login and valid for five minutes.
 - Any cart change cancels the pending approval. Prices, quantities and ETA are checked again at checkout.
 - Above ₹2,000 a second preview and a second yes are required.
-- Hindi and Hinglish text is checked for consent before translation, so a translated phrase can never become a yes.
+- Text in every language is checked for consent before translation, so a translated phrase can never become a yes.
+- Each of the 20 languages has its own [yes and no words](../backend/app/genie/words.py). Only the whole message counts, and only in the language the chat was already in. In any other language Genie shows the order again and names the word to say. A test checks that no phrase means yes in one language and no in another.
+- If a message has an allergy word and the model returns no allergen, code adds the one named in the user's language or asks which one. The same file holds those names. This can only add a restriction.
+- If the model is down, Genie asks the user to try again instead of guessing at a language the local rules cannot read.
 - A group link lets a signed-in guest add dishes, not order. It lasts one hour, is stored as a digest and stops at checkout.
 
 Tests: [multi-turn safety](../backend/tests/test_phase7_dialogue.py), [which words count as a yes](../backend/tests/test_chat_consent.py), [Hinglish consent](../backend/tests/test_bonus_dialogue.py), [groups](../backend/tests/test_groups.py).
@@ -40,6 +43,8 @@ Tests: [planner checks](../backend/tests/test_genie.py), [MCP contract](../backe
 | Sandbox tokens | 120 | 240 |
 | Chat | 60 | 120 |
 
+Voice is limited per account instead: 10 clips a minute, 60 a minute for the whole site, 30 seconds and 1 MB each. Test accounts from `/api/eval/token` cannot use it, because they are free to create.
+
 Chat also stops after 5,000 messages until the server restarts. A chat message is limited to 1,000 characters and an MCP request to 64 KiB. A mistyped chat limit blocks chat instead of removing the limit.
 
 ## Browser and server
@@ -56,7 +61,11 @@ Tests: [response headers](../backend/tests/test_response_headers.py), [chat limi
 
 - **Google Gemini:** the message, cart dish names and one flag, for messages that local rules cannot read. Its English translation of the message is used once for limits and is not stored or logged.
 - **Open-Meteo:** the city's approximate position, only for weather suggestions.
-- **The browser's speech service:** Chrome or Edge may send microphone audio to its maker when voice input is used. Twiggy receives only the text the user sends.
+- **Sarvam AI:** the voice recording, the chosen language and 50 dish names, when someone uses the microphone. It is asked first for English and the Indian languages.
+- **Google speech:** the same recording and up to 200 dish names, when Sarvam fails, is unsure or does not cover the language. Each request sets `store: false`, because Google otherwise keeps the recording.
+- **The browser's speech service:** used only after both services above fail and the user taps the microphone again. Chrome or Edge may send that audio to its maker.
+
+Twiggy never saves or logs a recording or its text. A failure is logged as the service name and a reason, such as `sarvam=timeout`. The text goes into the message box, and nothing happens until the user presses Send.
 
 ## Known gaps
 
@@ -64,4 +73,5 @@ Tests: [response headers](../backend/tests/test_response_headers.py), [chat limi
 - Old sandbox accounts are not cleaned up.
 - Limits are kept in memory. A restart resets them, and per-address limits have not been checked from separate networks.
 - The dataset lists allergens but says nothing about cross-contact, so Genie cannot promise a dish is safe for a severe allergy.
+- The 30-second voice limit is read from the recording's own headers. A specially built file could run longer, up to 1 MB.
 - The API docs page loads scripts from an outside CDN and has no content security policy.

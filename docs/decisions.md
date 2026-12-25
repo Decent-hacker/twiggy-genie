@@ -17,6 +17,8 @@ The main choices, why they were made and what each one costs. [ARCHITECTURE.md](
 | Dish names win over restaurant names | "Dosa" must not return desserts from "Dosa Junction 7". | A request for "biryani" in a city without one finds nothing, even if a restaurant is named after it. |
 | Restaurant descriptions are dropped at import | Eight of the 120 contain instructions aimed at an AI assistant. | Genie cannot describe a restaurant's style. |
 | One lock per user for each request | Two tabs or a guest cannot change a cart in the middle of checkout. | One user's requests run one after another. |
+| Speech is read by our server, not the browser | The browser's service failed on some computers with no way to recover, and covered one language at a time. | Recordings leave for Sarvam or Google. Each clip can cost money, so it needs a login and limits. |
+| Replies are fixed text in one file per language | A model translating each reply could change a price or soften an allergy warning. | 19 files to keep in step. A test checks every key, value and typed command. The wording has not been checked by native speakers. |
 | Order status comes from elapsed time | It survives a restart and cannot move backwards. | The stages are simulated and unrelated to the ETA. |
 | Group guests can only add dishes | Only the host's approval can spend the host's budget. | Guests cannot fix their own mistakes. The host does it. |
 | One server process | Chat state, approval handles and rate counters can stay in memory. | Adding a second one needs shared storage first. |

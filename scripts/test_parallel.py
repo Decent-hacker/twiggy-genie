@@ -1,5 +1,6 @@
 """Run the backend test files in parallel. Each test owns a separate PostgreSQL schema."""
 
+import os
 import subprocess
 import sys
 import time
@@ -18,12 +19,15 @@ def run(files):
         capture_output=True,
         text=True,
         encoding="utf-8",
+        errors="replace",
+        env={**os.environ, "PYTHONUTF8": "1"},
         check=False,
     )
     return done.returncode, done.stdout + done.stderr
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # Replies are in many scripts.
     # One file per process keeps slow files from queueing behind each other.
     files = sorted(
         (BACKEND / "tests").glob("test_*.py"), key=lambda f: -f.stat().st_size
