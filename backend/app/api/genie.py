@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from contextlib import asynccontextmanager
 from time import monotonic
+from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Request
@@ -21,6 +22,7 @@ from app.api.auth import COOKIE, credential, identity
 from app.api.public_limits import guard_chat
 from app.database.models import Purchase
 from app.genie.agent import Agent, Conversation
+from app.genie.language import say, say_error
 from app.genie.limits import Limits
 from app.genie.planner import Intent
 from app.services.commerce import Commerce
@@ -39,10 +41,17 @@ TRACE = {
 }
 
 
+Language = Literal[
+    "en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "or",
+    "ml", "pa", "as", "ne", "es", "fr", "ar", "de", "pt", "ja",
+]  # fmt: skip
+
+
 class Turn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     message: str = Field(min_length=1, max_length=1000)
     preview_id: str | None = Field(default=None, max_length=128)
+    language: Language | None = None
 
 
 def remember(engine, key: str, intent: Intent | None, text: str):
@@ -145,10 +154,10 @@ async def run_turn(app, key, token, turn, state, emit):
     async with connect(app, token, emit) as call:
         try:
             return await Agent(state, call, emit, save, recall).turn(
-                turn.message, turn.preview_id
+                turn.message, turn.preview_id, turn.language
             )
         except CommerceError as error:
-            return str(error)
+            return say_error(str(error))
 
 
 def authorize(engine, key):
@@ -230,7 +239,7 @@ async def chat(turn: Turn, request: Request):
             )
             emit(
                 type="error",
-                text="I couldn’t finish. Check your cart and orders before retrying.",
+                text=say("error_unfinished"),
             )
         finally:
             queue.put_nowait(None)
