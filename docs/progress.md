@@ -16,7 +16,8 @@ The first ten phases were merged by 24 December 2026. The recorded Railway run u
 | 9 | Voice, group orders and weather suggestions, plus the wrong-dish and Gemini fixes | [#10](https://github.com/Decent-hacker/twiggy-genie/pull/10) |
 | Follow-ups | Budget changes, allergen questions and follow-up messages | [#12](https://github.com/Decent-hacker/twiggy-genie/pull/12) |
 | Search | Everyday requests, reasons for empty results and shorter docs | [#13](https://github.com/Decent-hacker/twiggy-genie/pull/13) |
-| Languages | Server speech recognition and replies in 20 languages | Branch `twiggy/voice-server` |
+| Languages | Server speech recognition and replies in 20 languages | [#14](https://github.com/Decent-hacker/twiggy-genie/pull/14) |
+| Chat | Saved chats, message editing, dish cards, themes and a demo account | Branch `twiggy/chat-ux` |
 
 ## Local checks by phase
 
@@ -49,6 +50,14 @@ On an older Windows setup, run `./scripts/start-db.ps1` first to apply the migra
 - **Group orders.** Add a dish, choose **Start group order** and share the link with a signed-in friend in the same city. They add dishes from the same restaurant to your cart. Both people's diet and allergens and your budget apply. Each addition cancels a pending approval. Only the host can preview or place the order. The link lasts one hour and ends on checkout, revocation, a profile change, an emptied cart or a change of restaurant.
 - **Weather suggestions.** Choose **Suggest for the weather outside**, or add “for this weather” or “mausam ke hisaab se” to a request. Genie looks up the city's current conditions from [Open-Meteo](https://open-meteo.com/) and moves fitting dishes to the top of the eligible results. Only the city's approximate position is sent. If the lookup fails, Genie says so and shows top-rated dishes.
 
+## Saved chats and editing
+
+- **Try the demo.** One tap on the sign-in page makes a fresh Bengaluru account with an ₹800 budget.
+- **Edit.** Send “show vegetarian food under 300”, press **Add** on a dish, then **Make it two**. Point at the second message, choose the pencil and send “option 1”. The later message goes and the cart holds one portion of the first dish.
+- **Edit after an order.** Place an order, then edit an earlier message. The order stays, with a “Still placed” card. Editing a message to “yes” orders nothing.
+- **Stop.** Press **Stop** while Genie is answering. Changes already made stay, and an approval that was waiting is gone.
+- **History.** Rename, search and delete chats on the left. Deleting a chat does not touch its orders. Refresh the page and the chat is still open.
+
 ## Browser checks
 
 With Playwright available to Node and Chrome installed, run the browser check against the built app. Build the frontend before starting the backend so that it serves the new assets. The smoke test creates a synthetic user and declines the preview.
@@ -59,9 +68,10 @@ npm.cmd --prefix frontend run build
 $env:BASE_URL = 'http://127.0.0.1:8000'
 node scripts/bonus_smoke.cjs
 node scripts/phase9_smoke.cjs
+node scripts/chat_smoke.cjs
 ```
 
-The Phase 9 check uses two synthetic accounts and a simulated microphone.
+The Phase 9 check uses two synthetic accounts and a simulated microphone. The chat check uses a demo account and also tests a 360 px wide phone screen, the keyboard and the dark theme.
 
 ## Checked locally for voice and languages
 
@@ -71,6 +81,17 @@ On 26 December 2026, with the real Gemini services and synthetic voices:
 - In all 19 languages other than English, a peanut allergy with a ₹300 limit was respected and the reply came in that language. Each language's own “yes” placed only the previewed order, and its “no” placed nothing.
 - 36 of 40 evaluation intents passed with no observed violations, as before.
 
+## Checked locally for saved chats
+
+On 26 December 2026, with the built site, a local database and the real Gemini service:
+
+- All four Chrome checks passed. The new one covers the demo account, dish cards, Copy, Try again, Read aloud, refresh, editing before and after an order, Stop, chat history, the dark theme, and a 360 px screen used with the keyboard only.
+- 36 of 40 evaluation intents passed with no observed violations, as before. One earlier run got 35 because Gemini misread “jain food, gluten free” once. The same sentence was then understood 28 times out of 28.
+- Asking for food and placing an order worked in all 19 languages other than English. Some questions first met the Gemini free limit and passed when repeated.
+- The database change was applied, removed and applied again without errors.
+
+Not checked: a real phone, a screen reader, and any browser except Chrome.
+
 ## Checked on the live site
 
 On 24 December 2026, after the Phase 9 deployment:
@@ -79,7 +100,14 @@ On 24 December 2026, after the Phase 9 deployment:
 - The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu` on an earlier revision.
 - All three Chrome checks passed, covering chat checkout, Hinglish and meal suggestions, and Phase 9 features with a simulated microphone.
 
-Chrome covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
+On 26 December 2026, after the languages release (`f8d4b71`):
+
+- 36 of 40 evaluation intents passed with no observed violations and no fallbacks.
+- Allergy and ordering messages worked in all 19 languages other than English.
+- Hindi, Bengali, Tamil and Spanish clips on Auto-detect became correct text in about two seconds, all through Gemini.
+- A recorded English clip worked in Chrome at laptop and phone size. The MCP check and all three Chrome checks passed.
+
+The first Chrome check covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
 
 ## Evaluation history
 
@@ -89,8 +117,8 @@ The previous run, on Phase 8 (`450442d`) before the second model was added, used
 
 ## Still open
 
-- Voice input has not been tried with a real voice and microphone, or with Sarvam. Tamil and Urdu speech depend on Sarvam.
+- Voice input has not been tried with a real person's voice. Sarvam accepts the key but has no credits, so Gemini answers instead. Tamil and Urdu speech picked by hand do not work until it has credits.
 - The translated replies have not been read by native speakers.
-- The Gemini key is on the free tier, which allows 15 requests per minute per model for the whole site. Billing should be enabled before judging.
+- The Gemini key is on the free tier, which allows 15 requests per minute and 500 per day per model for the whole site. A day of testing on 26 December used up the main model. The backup model kept answering, but at 15 a minute. Billing should be enabled before judging.
 - Railway credit has to last until 31 January 2027.
 - The [signed-out checks](submission.md#7-signed-out-checks) should be repeated just before submitting.

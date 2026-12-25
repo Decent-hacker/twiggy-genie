@@ -49,6 +49,8 @@ The [evaluation notes](evaluation.md#walkthrough-failure) describe an earlier fa
 
 **Why 36 of 40 and not 40?** No open restaurant in Delhi or Pune lists chicken biryani for two within ₹500, and no eligible dessert under ₹150 matches in Mumbai or Hyderabad. Genie leaves those carts empty. The score still counts them as failures.
 
+**What happens when someone edits an old message?** The later messages go, and the cart returns to what it was before that message. Three things do not go back: an order that was placed, a diet or allergen rule, and a cart that someone else has changed since. Genie says so each time. `begin` in [chats.py](../backend/app/services/chats.py) does this in one database transaction, and the edited message cannot use an old approval.
+
 **What if Gemini is down?** A second model is tried, then a local parser. The parser alone also scored 36 of 40, but it understands fewer ways of asking.
 
 **What breaks with two servers?** Genie's preview handles and the rate counters are in memory. A yes that reached the other server would find no matching handle, so Genie would ask for a fresh preview and not place an order. The preview itself is in PostgreSQL, so MCP and API clients would not notice.

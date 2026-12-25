@@ -112,3 +112,13 @@ A Claude Code session designed this round and wrote the language detection, cons
 Tests written before the merge found that "कुछ" (something) made a Hindi message look Nepali, that "ja" (go, in Hinglish) could switch a chat to German, and that an allergy in Hindi script was checked only after conversion to Roman letters. All three are fixed.
 
 The coding assistant then reviewed the finished branch and reproduced 13 faults. The worst was Arabic "أجّل" (postpone), which counted as "yes" once its vowel marks were removed. Others lost the second of two allergies, let a late transcript replace a typed "no", and let long recordings through. All are fixed, with tests for the server faults and a browser check for the typed "no". A live run also showed that Gemini can return an allergen in the user's language, such as "arachides", which the code now understands.
+
+## Saved chats and editing, 26 December 2026
+
+A Claude Code session designed this round and split it into a server job and a screen job for Twiggy's AI coding assistant. Both jobs stopped after two minutes at the assistant's usage limit. They left a few login tests and one helper file. The Claude Code session wrote the rest: the saved chats, the edit rules, the four edit messages in 20 languages, the screen and the browser check. No native speaker has read the new messages.
+
+Its first drafts had mistakes that its own tests and reading caught. A cancelled order was described as "still placed". A stuck step could lock a chat for good. On phones, keyboard focus did not move into the cart.
+
+Antigravity then reviewed the branch without changing files and reported six faults. Four were fixed with a failing test first. The other two describe intended behaviour: a message that was already sent still goes to its own chat when the user switches away, and the screen offers Stop only once the message is saved. The most serious let a later edit remove a dish that a friend had added while a reply was starting. One of its questions led to another fix: placing an order used to clear an allergy mentioned earlier in the same chat.
+
+Phone screenshots showed one more fault that every automated check had passed. Typing right after closing the cart left the page shifted up, with the header gone. The browser check now covers it.
