@@ -14,13 +14,13 @@ Genie replies in the language of the message. To choose one, add `"language":"ta
 
 ## Voice
 
-`POST /api/voice/transcribe?language=auto` takes a recording of up to 1 MB and about 30 seconds as the raw body, with the normal login. Set `Content-Type` to `audio/webm`, `audio/mp4`, `audio/ogg` or `audio/wav`. Use a language code instead of `auto` if you know it. It returns text only and never changes the cart:
+`POST /api/voice/transcribe?language=auto` takes a recording of up to 1 MB and about 30 seconds as the raw body, with the normal login. Tokens from `/api/eval/token` get a 403. Set `Content-Type` to `audio/webm`, `audio/mp4`, `audio/ogg` or `audio/wav`. Use a language code instead of `auto` if you know it. It returns text only and never changes the cart:
 
 ```json
 {"text": "मुझे ₹300 के अंदर मसाला डोसा चाहिए", "language": "hi", "detected": true, "provider": "gemini"}
 ```
 
-Errors are `{"detail": {"code", "message"}}`: `too_long` (413), `too_quiet` (422), `busy` (429 with `Retry-After`), `failed` (502, or 415 for another audio type) and `not_configured` (503).
+Errors are `{"detail": {"code", "message"}}`: `too_long` (413, also for a transcript over 1,000 characters), `too_quiet` (422), `busy` (429 with `Retry-After`), `failed` (502, or 415 for another audio type) and `not_configured` (503).
 
 ## Local MCP check
 
