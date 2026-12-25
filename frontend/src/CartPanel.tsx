@@ -17,7 +17,7 @@ type Props = {
 export function CartPanel({ cart, busy, sheet, open, onClose, onSend, onRefresh }: Props) {
   const lines = cartLines(cart)
   const close = useRef<HTMLButtonElement>(null)
-  useEffect(() => { if (sheet && open) close.current?.focus() }, [sheet, open])
+  useEffect(() => { if (sheet && open) close.current?.focus({ preventScroll: true }) }, [sheet, open])
 
   return (
     <aside className={'g-cart' + (open ? ' g-open' : '')} aria-label="Your cart" role={sheet ? 'dialog' : undefined}>

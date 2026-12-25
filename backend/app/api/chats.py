@@ -1,3 +1,4 @@
+import asyncio
 from typing import Annotated
 from uuid import UUID
 
@@ -10,6 +11,20 @@ from app.services import chats
 
 router = APIRouter(prefix="/api/chats")
 BUSY = "Genie is still answering in this chat. Stop it or wait."
+
+
+class Reply:
+    """A running reply in a saved chat. It belongs to the server, not to the page."""
+
+    def __init__(self) -> None:
+        self.stopped = False
+        self.work: asyncio.Task | None = None
+        self.task: asyncio.Task | None = None
+
+    def stop(self) -> None:
+        self.stopped = True
+        if self.work:
+            self.work.cancel()
 
 
 class NewChat(BaseModel):
@@ -55,7 +70,11 @@ async def delete_chat(chat_id: UUID, request: Request):
     await run_in_threadpool(chats.check, app.state.engine, key, chat_id)
     if chat_id in app.state.replies:
         raise HTTPException(409, BUSY)
-    await run_in_threadpool(chats.delete, app.state.engine, key, chat_id)
+    app.state.replies[chat_id] = Reply()  # No reply can start until this is done.
+    try:
+        await run_in_threadpool(chats.delete, app.state.engine, key, chat_id)
+    finally:
+        app.state.replies.pop(chat_id)
 
 
 @router.post("/{chat_id}/stop", status_code=204)

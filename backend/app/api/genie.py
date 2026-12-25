@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.api.auth import COOKIE, credential, identity
-from app.api.chats import BUSY
+from app.api.chats import BUSY, Reply
 from app.api.public_limits import guard_chat
 from app.database.models import Purchase
 from app.genie.agent import Agent, Conversation
@@ -82,28 +82,25 @@ class Track:
     orders: list[str]
     events: list[dict] = field(default_factory=list)
     placed: list[dict] = field(default_factory=list)
+    mixed: bool = False  # Someone else changed the cart during this turn.
 
-    def tool(self, name: str, result: dict) -> None:
+    def tool(self, name: str, asked: dict, result: dict) -> None:
         if name == "place_order" and "order_id" in result:
-            self.items, self.limits = {}, Limits()
+            self.items = {}
+            # The price limit was for this order. An allergy is for the whole chat.
+            self.limits = Limits(allergens=self.limits.allergens, diet=self.limits.diet)
             self.orders.append(result["order_id"])
             self.placed.append(result)
         elif name in {"view_cart", "add_to_cart", "preview_order", "place_order"}:
+            expected = dict(self.items)
+            if name == "add_to_cart":
+                expected.pop(asked.get("swap_out") or "", None)
+                before = (
+                    0 if asked.get("replace") else expected.get(asked["dish_id"], 0)
+                )
+                expected[asked["dish_id"]] = before + asked["quantity"]
             self.items = result["quantities"]
-
-
-class Reply:
-    """A running reply in a saved chat. It belongs to the server, not to the page."""
-
-    def __init__(self) -> None:
-        self.stopped = False
-        self.work: asyncio.Task | None = None
-        self.task: asyncio.Task | None = None
-
-    def stop(self) -> None:
-        self.stopped = True
-        if self.work:
-            self.work.cancel()
+            self.mixed |= self.items != {k: n for k, n in expected.items() if n}
 
 
 async def complete(work):
@@ -125,7 +122,7 @@ async def stop_all(app) -> None:
     replies = list(app.state.replies.values())
     for reply in replies:
         reply.stop()
-    await asyncio.gather(*(r.task for r in replies), return_exceptions=True)
+    await asyncio.gather(*(r.task for r in replies if r.task), return_exceptions=True)
 
 
 def remember(engine, key: str, intent: Intent | None, text: str):
@@ -215,7 +212,7 @@ async def connect(app, token, emit, track: Track | None = None):
                 )
             data = result.structuredContent.get("result", result.structuredContent)
             if track:
-                track.tool(name, data)
+                track.tool(name, kwargs, data)
             return data
 
         async def call(name, **kwargs):
@@ -273,8 +270,8 @@ async def run_saved(app, key, token, turn: Turn, reply: Reply, emit):
     name = f"{key} {turn.chat_id}"
     state = conversation(app, name)
     state.touched = monotonic()
-    for name, value in start.memory.items():
-        setattr(state, name, value)
+    for remembered, value in start.memory.items():
+        setattr(state, remembered, value)
     if turn.edit_turn_id:
         state.pending = None
 
@@ -313,8 +310,9 @@ async def run_saved(app, key, token, turn: Turn, reply: Reply, emit):
     else:
         error = reply.work.exception()
     if error:
+        state.pending = None
         if reply.stopped and finished:
-            status, state.pending = "stopped", None
+            status = "stopped"
         else:
             failed(error)
             send(type="error", text=say("error_unfinished"))
@@ -325,8 +323,9 @@ async def run_saved(app, key, token, turn: Turn, reply: Reply, emit):
             send(type="order", order=order)
     after = {
         "items": track.items,
+        "mixed": track.mixed,
         "limits": track.limits.model_dump(),
-        **{name: getattr(state, name) for name in chats.FRESH},
+        **{remembered: getattr(state, remembered) for remembered in chats.FRESH},
     }
     if track.placed:
         after["order_id"] = track.placed[-1]["order_id"]

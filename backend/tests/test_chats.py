@@ -409,6 +409,8 @@ def test_a_stuck_step_does_not_lock_the_chat(client, monkeypatch):
         result = read_events(post(client, t, chat, "add D0001"))
     assert "Check your cart and orders" in result["error"]["text"]
     assert read(client, t, chat)["running"] is False
+    # The stuck step still holds the old memory, so it must not be used again.
+    assert client.app.state.conversations == {}
     release.set()
     # The late change is not this chat's, so an edit leaves the cart alone.
     assert "error" not in say(client, t, chat, "show cart", edit_turn_id=result["id"])
@@ -424,3 +426,59 @@ def test_old_conversations_are_forgotten(client):
     kept[name].touched -= 3601
     say(client, t, second, "show cart")
     assert len(kept) == 1 and first not in next(iter(kept))
+
+
+def test_an_order_does_not_forget_an_allergy_in_the_chat(client, engine):
+    t = login(client)
+    chat = new_chat(client, t)
+    say(client, t, chat, "show vegetarian food without peanuts under 300")
+    handle = say(client, t, chat, "option 1")["preview"]["preview_id"]
+    assert "order" in say(client, t, chat, "yes", preview_id=handle)
+    say(client, t, chat, "show cart")
+    with engine.connect() as db:
+        now = db.scalar(select(Basket.limits))
+    assert now["allergens"] == ["peanut"] and now["diet"] == "veg"
+    assert now["budget"] is None  # The price limit was for that order.
+    # Another chat starts without them, as before.
+    say(client, t, chat, "reset preferences")
+    say(client, t, new_chat(client, t), "show cart")
+    with engine.connect() as db:
+        assert db.scalar(select(Basket.limits))["allergens"] == []
+
+
+def test_an_error_after_the_preview_cancels_the_approval(client, monkeypatch):
+    t = login(client)
+    chat = new_chat(client, t)
+    original = Agent.turn
+
+    async def fails_late(self, *args):
+        await original(self, *args)
+        raise RuntimeError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Agent, "turn", fails_late)
+        result = read_events(post(client, t, chat, "add D0001"))
+    assert "error" in result
+    handle = result["preview"]["preview_id"]
+    assert "order" not in say(client, t, chat, "yes", preview_id=handle)
+
+
+def test_a_reply_cannot_start_while_its_chat_is_deleted(client, pool, monkeypatch):
+    t = login(client)
+    chat = new_chat(client, t)
+    reached, release = threading.Event(), threading.Event()
+    original = chats.delete
+
+    def slow(*args):
+        reached.set()
+        assert release.wait(15)
+        original(*args)
+
+    monkeypatch.setattr(chats, "delete", slow)
+    path = f"/api/chats/{chat}"
+    deleting = pool.submit(client.delete, path, headers=auth(t))
+    assert reached.wait(15)
+    assert post(client, t, chat, "add D0001").status_code == 409
+    release.set()
+    assert deleting.result(15).status_code == 204
+    assert quantities(client, t) == {}

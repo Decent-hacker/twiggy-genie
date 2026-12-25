@@ -2,6 +2,7 @@
 .genie {
   display: flex; flex-direction: column; height: 100dvh; background: var(--cream); color: var(--ink);
   font: 16px/1.5 'Segoe UI', system-ui, sans-serif; overflow: hidden;
+  overflow: clip; /* The closed cart waits below the screen. Focus must not scroll to it. */
 }
 .genie, .genie * { box-sizing: border-box }
 .genie h1, .genie h2, .genie h3, .genie p, .genie ul, .genie dl, .genie dd, .genie dt { margin: 0; padding: 0; max-width: none; letter-spacing: normal }
