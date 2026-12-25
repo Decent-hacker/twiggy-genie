@@ -24,7 +24,7 @@ Tool summaries, cart snapshots, previews and text chunks stream as NDJSON. Serve
 
 ## Data model
 
-The [models](backend/app/database/models.py) and [migrations](backend/db_migrations/versions) define four application tables in PostgreSQL. All columns are required unless marked nullable. Times are Unix seconds. Deleting a user cascades to their logins, cart and orders. Logging out deletes only that login.
+The [models](backend/app/database/models.py) and [migrations](backend/db_migrations/versions) define six application tables in PostgreSQL. All columns are required unless marked nullable. Times are Unix seconds. Deleting a user cascades to their logins, cart, orders and chats. Logging out deletes only that login.
 
 ### users
 
@@ -49,7 +49,8 @@ Evaluation users have no email or password. Their profiles are immutable.
 | --- | --- | --- |
 | `digest` | VARCHAR | Primary key. SHA-256 digest of the bearer token |
 | `user_id` | UUID | Indexed foreign key to `users.id` with `ON DELETE CASCADE` |
-| `expires_at` | FLOAT | Indexed. Login expires one hour after issue |
+| `expires_at` | FLOAT | Indexed. A browser login lasts seven days and is renewed when the page loads. A bearer token lasts one hour |
+| `browser` | BOOLEAN | True for a login that got a cookie. Only these are renewed |
 
 ### carts
 
@@ -76,6 +77,32 @@ All logins share the cart. A profile change clears the cart, pending approval an
 | `created_at` | FLOAT | Placement time used by the simulator |
 | `address` | VARCHAR | Delivery address at placement |
 | `city` | VARCHAR | Delivery city at placement |
+
+### chats
+
+| Column | Type | Rule |
+| --- | --- | --- |
+| `id` | UUID | Primary key |
+| `user_id` | UUID | Indexed foreign key to `users.id` with `ON DELETE CASCADE` |
+| `title` | VARCHAR | First 60 characters of the first message until the user renames it |
+| `created_at`, `updated_at` | FLOAT | Creation and last message |
+
+### chat_turns
+
+| Column | Type | Rule |
+| --- | --- | --- |
+| `id` | UUID | Primary key |
+| `chat_id` | UUID | Foreign key to `chats.id` with `ON DELETE CASCADE` |
+| `position` | INTEGER | Order in the chat. Unique with `chat_id` |
+| `message` | VARCHAR | What the user typed |
+| `language` | VARCHAR | Nullable. Language chosen or heard |
+| `events` | JSONB | The reply as shown, without preview handles |
+| `before`, `after` | JSONB | Cart, limits, options shown and last order around the turn. `after` is null if the server stopped in the middle |
+| `orders` | JSONB | Orders placed in this turn or kept by an edit |
+| `status` | VARCHAR | `running`, `done` or `stopped` |
+| `created_at` | FLOAT | When the message was sent |
+
+Confirmation IDs, preview handles, tokens and recordings are never stored in a chat.
 
 ## Ownership and checkout
 
@@ -104,7 +131,8 @@ The app runs a background tick at startup and every five seconds. It uses Postgr
 | Code handles consent | A model reply cannot place an order | Some phrases require a clearer yes |
 | One lock per owner | Keeps cart edits and checkout consistent | Requests for one user run in sequence |
 | Drop restaurant descriptions | Keeps planted instructions out of model input | Genie loses the descriptions |
-| One worker | Chat handles and counters stay in memory | Restarts clear them and scaling requires shared storage |
+| One worker | Approval handles, running replies and counters stay in memory | Restarts clear them and scaling requires shared storage |
+| Save the cart with every message | Editing can put the cart back exactly | More rows, limited to 200 chats and 200 messages each |
 
 ## Primary references and decisions
 
@@ -125,6 +153,20 @@ The [runbook](docs/deployment.md) describes proxy trust, chat limits and rollbac
 The ASGI response middleware marks API and MCP responses as non-cacheable and forwards streaming body chunks unchanged. The built SPA uses same-origin scripts and styles. Swagger and ReDoc keep their own script loading behaviour. HTTPS responses set HSTS for the current host only.
 
 The [live evaluation](docs/live-evaluation.md) covers single-turn behaviour. The remote SDK and Chrome checks separately exercise approval, rejection, cancellation and session isolation.
+
+## Saved chats and editing
+
+[chats.py](backend/app/services/chats.py) saves each message before the reply starts and the reply when it ends, so a refresh or a closed tab loses nothing. Only one reply runs in a chat at a time. The task belongs to the server, not to the open page. A step that has started, such as placing an order, finishes even after **Stop**, and its result is shown. If a step is stuck for 45 seconds, the reply ends and asks the user to check their cart and orders.
+
+Editing message N runs in one transaction before the new reply:
+
+1. Clear the pending approval. The new text cannot use an old preview, so an edited "yes" orders nothing.
+2. Remove message N and everything after it. Orders placed there stay, and their cards move to the new reply.
+3. Put the budget and time limit back to before message N. Diet and allergen rules stay, because they can only get stricter inside a chat. Placing an order does not clear them either. "Reset preferences" does.
+4. Put the cart back to before message N, but only if it still equals the cart this chat last saw. If a friend, another chat or an MCP client changed it, even in the middle of a reply, the cart stays as it is.
+5. Check the old cart against the current profile, open restaurants and limits. If it no longer passes, the cart stays as it is.
+
+Genie says in the reply which of these kept something. Requests without `chat_id`, such as the evaluation, save nothing and work as before.
 
 ## Mixed-language turns and meal suggestions
 
