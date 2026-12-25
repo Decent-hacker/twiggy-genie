@@ -6,6 +6,7 @@ from test_auth import call
 from test_genie import login, turn
 
 from app.genie import weather
+from app.genie.language import REPLIES
 from app.genie.weather_rank import CONDITIONS, HOT, MILD, RAIN, rank_for_weather
 from app.services.catalogue import dishes
 
@@ -100,17 +101,18 @@ def test_suggestion_ranks_without_touching_cart(client, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "message",
+    ("message", "language"),
     [
-        "suggest something for this weather under 250, no peanuts",
-        "mausam ke hisaab se kuch dikhao 250 ke andar, moongfali nahi",
-        "मौसम के हिसाब से कुछ दिखाओ 250 के अंदर, मूंगफली नहीं",
+        ("suggest something for this weather under 250, no peanuts", "en"),
+        ("mausam ke hisaab se kuch dikhao 250 ke andar, moongfali nahi", "en"),
+        ("मौसम के हिसाब से कुछ दिखाओ 250 के अंदर, मूंगफली नहीं", "hi"),
     ],
 )
-def test_filters_still_apply(client, monkeypatch, message):
+def test_filters_still_apply(client, monkeypatch, message, language):
     fake(monkeypatch, (HOT, 36.0))
     r = turn(client, login(client, allergens=[]), message)
-    assert "36°C and hot" in r["reply"], r["reply"]
+    shown = REPLIES[language]["weather_hot"].format(city="Bengaluru", degrees="36")
+    assert "36°C" in shown and shown in r["reply"], r["reply"]
     assert r["options"]["dishes"]
     for option in r["options"]["dishes"]:
         dish = dishes[option["id"]]

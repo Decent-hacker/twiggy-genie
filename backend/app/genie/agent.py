@@ -13,23 +13,19 @@ from app.genie import weather
 from app.genie.daypart import meal_now, rank_for_meal
 from app.genie.devanagari import romanize
 from app.genie.hinglish import CLARIFY, affirms, normalize
-from app.genie.intent import (
-    AMBIGUOUS,
-    HINDI_YES,
-    NO,
-    WHICH_ALLERGEN,
-    WHICH_BUDGET,
-    YES,
-    parse,
+from app.genie.intent import HINDI_YES, NO, WHICH_ALLERGEN, WHICH_BUDGET, YES, parse
+from app.genie.language import (
+    answer,
+    current,
+    label,
+    listing,
+    protect,
+    reply_in,
+    say,
+    written_in,
 )
 from app.genie.limits import Limits
-from app.genie.phrases import (
-    LABELS,
-    AllergenQuestion,
-    allergen_question,
-    asks_eta,
-    listing,
-)
+from app.genie.phrases import LABELS, AllergenQuestion, allergen_question, asks_eta
 from app.genie.planner import Intent
 from app.genie.replies import in_hinglish
 from app.genie.weather_rank import COOL, HOT, RAIN, rank_for_weather
@@ -49,6 +45,7 @@ class Conversation:
     order_id: str = ""
     touched: float = field(default_factory=monotonic)
     waiting: bool = False
+    language: str = "en"
 
 
 def filters(i: Intent, name: str) -> Query:
@@ -72,20 +69,14 @@ def fits_diet(query: Query, dish: dict) -> bool:
 
 def describe(cart: dict) -> str:
     lines = ", ".join(f"{line['quantity']} × {line['name']}" for line in cart["lines"])
-    return (
-        f"{lines} · ₹{cart['total']} · {cart['eta_minutes']} min"
-        if lines
-        else "Your cart is empty."
-    )
+    if not lines:
+        return say("cart_empty")
+    return say("cart", lines=lines, total=cart["total"], eta=cart["eta_minutes"])
 
 
 def forecast(city: str, condition: str, temperature: float) -> str:
-    note = {
-        RAIN: "raining. Warm snacks and comfort food first",
-        HOT: "hot. Lighter and cooler dishes first",
-        COOL: "cool. Warm, rich dishes first",
-    }.get(condition, "mild. Top-rated dishes first")
-    return f"{city} is {temperature:.0f}°C and {note} (Open-Meteo)\n"
+    kind = {RAIN: "rain", HOT: "hot", COOL: "cool"}.get(condition, "mild")
+    return say(f"weather_{kind}", city=city, degrees=f"{temperature:.0f}") + "\n"
 
 
 def target(cart: dict, name: str) -> dict:
@@ -107,8 +98,11 @@ def target(cart: dict, name: str) -> dict:
     return lines[0]
 
 
-def order_status(order: dict) -> str:
-    return "Order status — " + order["status"].lower().replace("_", " ") + "."
+def order_status(order: dict, eta: int | None = None) -> str:
+    status = say("status_" + order["status"].lower())
+    if eta is None:
+        return say("order_status", status=status)
+    return say("order_status_eta", status=status, eta=eta)
 
 
 def clash(cart: dict, profile: Profile) -> str:
@@ -120,17 +114,19 @@ def clash(cart: dict, profile: Profile) -> str:
             continue
         labels = sorted(set(dish["allergens"]) & set(profile.allergens))
         reason = (
-            f"lists {listing([LABELS[key] for key in labels])}"
+            say(
+                "clash_allergen",
+                dish=line["name"],
+                allergens=listing([label(key) for key in labels]),
+            )
             if labels
-            else f"doesn’t fit a {profile.diet} diet"
+            else say("clash_diet", dish=line["name"], diet=say(f"diet_{profile.diet}"))
         )
         found.append((line["name"], reason))
     if not found:
         return ""
-    return (
-        "Heads up: "
-        + listing([f"{name} in your cart {reason}" for name, reason in found])
-        + f". I can’t check out with that. Say “remove {found[0][0]}” to take it out."
+    return say(
+        "clash", reasons=listing([reason for _, reason in found]), dish=found[0][0]
     )
 
 
@@ -139,37 +135,36 @@ def allergen_answer(question: AllergenQuestion, ids: list[str]) -> str:
     if question.subject:
         ids = [key for key in ids if named(question.subject, dishes[key]["name"])]
         if not ids:
-            return (
-                f"That depends on the restaurant. Say “show {question.subject}”, "
-                "then ask me about the options."
-            )
+            return say("label_depends", dish=question.subject)
     if not ids:
-        return "Your cart is empty. Which dish should I check?"
+        return say("cart_empty_check")
     if not question.checkable:
-        labels = listing(sorted(LABELS.values()))
-        return f"The menu only labels {labels}, so I can’t check that ingredient."
+        return say("label_unknown", allergens=listing([label(a) for a in LABELS]))
     several = len({dishes[key]["restaurant_id"] for key in ids}) > 1
     groups: dict[tuple[str, ...], list[str]] = {}
     for key in dict.fromkeys(ids):
         dish = dishes[key]
         name = dish["name"]
         if several:
-            name += f" from {restaurants[dish['restaurant_id']]['name']}"
+            place = restaurants[dish["restaurant_id"]]["name"]
+            name = say("label_from", dish=name, restaurant=place)
         asked = question.asked or list(LABELS)
-        hits = tuple(LABELS[a] for a in sorted(asked) if a in dish["allergens"])
+        hits = tuple(label(a) for a in sorted(asked) if a in dish["allergens"])
         if name not in groups.setdefault(hits, []):
             groups[hits].append(name)
     clear = groups.pop((), [])
     parts = [
-        f"The menu lists {listing(list(hits))} in {listing(names)}."
+        say("label_yes", allergens=listing(list(hits)), dishes=listing(names))
         for hits, names in groups.items()
     ]
     if clear:
-        missing = [LABELS[a] for a in sorted(question.asked)]
+        missing = listing([label(a) for a in sorted(question.asked)], "or")
         parts.append(
-            f"The menu doesn’t list {listing(missing, 'or') or 'any allergens'} "
-            f"in {listing(clear)}. It can’t rule out traces, so ask the restaurant "
-            "if your allergy is serious."
+            say(
+                "label_no",
+                allergens=missing or say("any_allergens"),
+                dishes=listing(clear),
+            )
         )
     return " ".join(parts)
 
@@ -199,76 +194,85 @@ class Agent:
         )
         cart = Cart.model_validate(p).model_dump()
         self.emit(type="preview", preview_id=handle, cart=cart)
-        ask = (
-            "This is above ₹2,000. Please say yes again to place it."
-            if again
-            else "Say yes to confirm or no to keep editing."
-        )
-        return f"{describe(cart)}. {ask}"
+        return say("preview_ask_again" if again else "preview_ask", cart=describe(cart))
 
     async def preview(self, cart: dict) -> str:
         if not cart["lines"]:
-            return "Your cart is empty. Which dish would you like?"
+            return say("cart_empty_which")
         p = await self.call("preview_order")
         if cart["quantities"] != p["quantities"]:
             raise CommerceError("Your cart changed. Please preview it again.")
         return self.show(p)
 
-    async def turn(self, text: str, handle: str | None) -> str:
+    async def turn(self, text: str, handle: str | None, hint: str | None = None) -> str:
+        """``hint`` is the language the user picked or spoke, if the page knows it."""
         state = self.state
         pending, state.pending = state.pending, None
+        previous = state.language
+        written = written_in(text, hint, previous)
+        state.language = reply_in(text, hint, previous)
+        current.set(state.language)
+        if state.language != "en":
+            self.emit(type="language", language=state.language)
+        roman = state.language == "en"  # Hinglish is answered in Roman Hindi.
         raw = text.strip().casefold()
-        text = raw.rstrip("!.? ").strip()
+        said = answer(raw, written, previous, hint)
+        text = raw.rstrip("!.?।॥。！？؟ ").strip()
         # "Yes, please" and "yes please" are the same words.
-        answer = re.sub(r"[\s,]+", " ", text)
-        if answer in YES and "?" in raw:
-            return "No order placed. Please preview again when you’re ready to confirm."
-        if answer in YES:
+        agreed = re.sub(r"[\s,]+", " ", text)
+        if said == "question" or (agreed in YES and re.search(r"[?？؟]", raw)):
+            return say("yes_was_a_question")
+        if said == "yes" or agreed in YES:
             if not pending or handle != pending[0] or monotonic() >= pending[2]:
-                return "I need a fresh preview before checkout. Please choose Preview order."
+                return say("preview_expired")
             order = await self.call("place_order", confirmation_id=pending[1])
             if "order_id" not in order:
                 return self.show(order, again=True)
             state.order_id = order["order_id"]
             state.options = []
             self.emit(type="order", order=order)
-            reply = f"Order placed for ₹{order['total']}. Ask me to track your order."
-            return in_hinglish(reply) if answer in HINDI_YES else reply
-        if text in NO:
+            reply = say("order_placed", total=order["total"])
+            return in_hinglish(reply) if roman and agreed in HINDI_YES else reply
+        if said == "no" or text in NO:
             state.waiting = False
             if not pending and state.order_id:
-                if text == "cancel":
-                    return "To cancel your last order, type “cancel my order”."
-                return "No changes made to your existing order."
-            return "No order placed. Your cart is unchanged."
+                return say("cancel_last" if text == "cancel" else "no_changes")
+            return say("not_placed")
         # Only the original message above can grant consent.
-        normalized = normalize(romanize(text))
+        foreign = written not in ("", "en", "hi")
+        normalized = text if foreign else normalize(romanize(text))
+        roman = roman and normalized != text
         # "do kar do" uses the same words but is an edit, so a rewrite wins.
         if pending and affirms(text) and normalized in {text, CLARIFY}:
             # Close to a yes, but not clear enough to spend money. Show it again.
             cart = await self.call("view_cart")
             self.emit(type="cart", cart=cart)
             reply = await self.preview(cart)
-            return in_hinglish(reply) if normalized != text else reply
+            return in_hinglish(reply) if roman else reply
         if normalized != text and normalized in YES | {
             "cancel order",
             "cancel my order",
             "cancel the order",
             "reset preferences",
         }:
-            return "Which action did you mean? Your cart is unchanged."
-        reply = await self.respond(normalized, weather.mentioned(romanize(text)))
-        return in_hinglish(reply) if normalized != text else reply
+            return say("which_action")
+        reply = await self.respond(
+            normalized, weather.mentioned(romanize(text)), written, raw
+        )
+        return in_hinglish(reply) if roman else reply
 
-    async def respond(self, text: str, outdoors: bool = False) -> str:
+    async def respond(
+        self, text: str, outdoors: bool = False, written: str = "en", raw: str = ""
+    ) -> str:
         state = self.state
+        foreign = written not in ("", "en", "hi")
         cart = await self.call("view_cart")
         self.emit(type="cart", cart=cart)
         if text == "reset preferences":
             await self.save(None, text)
             state.options = []
             state.waiting = False
-            return "Chat filters cleared. Your saved profile still applies."
+            return say("filters_cleared")
         if asks_eta(text):
             return await self.arrival(text, cart)
         if question := allergen_question(text):
@@ -288,7 +292,7 @@ class Agent:
                 choice[1]
             )
             if index > len(state.options):
-                return "Which of the listed options should I add?"
+                return say("which_listed")
             intent = Intent(
                 action="swap" if state.option_swap else "add",
                 target=state.option_swap,
@@ -303,6 +307,8 @@ class Agent:
                 }
             )
             intent = await parse(text, context)
+            if written not in ("", "en"):
+                protect(intent, raw, written, "" if foreign else text)
             if outdoors and intent.action in {"add", "search", "clarify"}:
                 intent.query = weather.food_only(intent.query)
                 # An unverified allergy still needs an answer before any search.
@@ -317,11 +323,21 @@ class Agent:
                 input_tokens=intent.input_tokens,
                 output_tokens=intent.output_tokens,
             )
+        if foreign:
+            if intent.mode != "gemini":
+                return say("try_again")  # Local rules only read English and Hindi.
+            # The translation may steer a search or an edit. It never confirms one.
+            text = intent.english.casefold().rstrip("!.? ") or text
+            if asks_eta(text):
+                return await self.arrival(text, cart)
+            if question := allergen_question(text):
+                ids = [l["dish_id"] for l in cart["lines"]] + state.options
+                return allergen_answer(question, ids)
         limits, profile, self.saved_budget = await self.save(intent, text)
         if intent.new_budget is not None:
             return self.budget_changed(intent.new_budget, profile, cart)
         if intent.new_eta is not None:
-            return f"Your time limit for this chat is now {intent.new_eta} minutes."
+            return say("time_set", eta=intent.new_eta)
         action = intent.action
         warning = clash(cart, profile)
         browsing = intent.query or re.search(
@@ -335,16 +351,13 @@ class Agent:
             return warning
         if action == "clarify":
             if intent.question == WHICH_BUDGET:
-                return intent.question
+                return say("which_budget")
             state.waiting = True
             if intent.question == WHICH_ALLERGEN:
-                return intent.question
+                return say("which_allergen")
             if intent.missing_dish:
-                return (
-                    f"I couldn’t find {intent.missing_dish} on any menu, so I added "
-                    "nothing. Which dish would you like instead?"
-                )
-            return AMBIGUOUS
+                return say("unknown_added_nothing", dish=intent.missing_dish)
+            return say("which_dish")
         if action == "cart":
             return f"{describe(cart)}. {warning}" if warning else describe(cart)
         if action == "preview":
@@ -370,13 +383,13 @@ class Agent:
             if not state.order_id and action == "track":
                 state.order_id = await self.recall(False) or ""
             if not state.order_id:
-                return "There’s no order in this chat to track or cancel."
-            if action == "cancel" and text not in {
-                "cancel order",
-                "cancel my order",
-                "cancel the order",
-            }:
-                return "To cancel this order, type “cancel my order”."
+                return say("no_order")
+            # A translation of the user's words is not enough to cancel an order.
+            if action == "cancel" and (
+                foreign
+                or text not in {"cancel order", "cancel my order", "cancel the order"}
+            ):
+                return say("cancel_this")
             order = await self.call(action + "_order", order_id=state.order_id)
             self.emit(type="order", order=order)
             self.emit(type="cart", cart=cart)
@@ -384,9 +397,7 @@ class Agent:
         if action == "usual":
             dish = await self.recall(True)
             if not dish:
-                return (
-                    "I don’t have a past order to use yet. Which dish would you like?"
-                )
+                return say("no_usual")
             intent = Intent(
                 action="add"
                 if text in {"order my usual", "add my usual"}
@@ -399,7 +410,7 @@ class Agent:
                 and not (choice and state.options)
                 and not re.search(r"\b(swap|replace|change|instead|badal)\w*", text)
             ):
-                return "Which dish should I replace?"
+                return say("which_replace")
             if (
                 action == "set"
                 and not intent.more
@@ -408,7 +419,7 @@ class Agent:
                     text,
                 )
             ):
-                return "How many portions should I set?"
+                return say("how_many_set")
             old = target(cart, intent.target)
             if action != "swap":
                 qty = 0 if action == "remove" else intent.quantity
@@ -419,18 +430,17 @@ class Agent:
                     or qty < 0
                     or (qty == 0 and action == "set" and "0" not in text)
                 ):
-                    return "How many portions would you like?"
+                    return say("how_many")
                 if action == "remove" and not re.search(
                     r"\b(remove|delete|hata|nikal)\w*", text
                 ):
-                    return "Which item should I remove?"
+                    return say("which_remove")
                 total = cart["total"] + old["unit_price"] * (
                     (qty or 0) - old["quantity"]
                 )
                 if qty and total > profile.budget:
-                    return (
-                        f"That exceeds your ₹{profile.budget} budget. Would you like fewer portions?"
-                        + self.way_out(limits, profile, total)
+                    return say("over_budget", budget=profile.budget) + self.way_out(
+                        limits, profile, total
                     )
                 updated = await self.call(
                     "add_to_cart",
@@ -456,9 +466,7 @@ class Agent:
             return warning
         reply = await self.select(intent, cart, profile, limits, text, meal, climate)
         if outdoors and not climate and state.options and intent.action == "search":
-            reply = (
-                f"I couldn’t check the weather, so these are top-rated picks.\n{reply}"
-            )
+            reply = f"{say('no_weather')}\n{reply}"
         return f"{warning}\n{reply}" if warning and action == "search" else reply
 
     def way_out(self, limits: Limits, profile: Profile, need: int) -> str:
@@ -467,23 +475,17 @@ class Agent:
             profile.budget < need <= self.saved_budget
         ):
             return ""
-        return (
-            f" You set a ₹{limits.budget} limit in this chat. "
-            f"Say “raise my budget to ₹{need}” to change it."
-        )
+        return " " + say("limit_hint", budget=limits.budget, need=need)
 
     def budget_changed(self, wanted: int, profile: Profile, cart: dict) -> str:
         if profile.budget < wanted:
-            return (
-                f"Your saved profile budget is ₹{profile.budget}, so I can’t go above "
-                "that in chat. You can change it in your profile."
-            )
-        reply = f"Your budget for this chat is now ₹{wanted}."
+            return say("budget_profile_cap", budget=profile.budget)
+        reply = say("budget_set", budget=wanted)
         if cart["total"] > wanted:
-            reply += f" Your cart is ₹{cart['total']}, so it needs a smaller order before checkout."
+            reply += " " + say("budget_cart_over", total=cart["total"])
         if not cart["lines"]:
             self.state.waiting = True
-            reply += f" {AMBIGUOUS}"
+            reply += " " + say("which_dish")
         return reply
 
     async def arrival(self, text: str, cart: dict) -> str:
@@ -499,10 +501,10 @@ class Agent:
                 self.emit(type="cart", cart=cart)
                 if finished:
                     return order_status(order)
-                return f"{order_status(order)} The estimate at checkout was {order['eta_minutes']} min."
+                return order_status(order, order["eta_minutes"])
         if cart["lines"]:
-            return f"About {cart['eta_minutes']} min after you order. Say “checkout” when you’re ready."
-        return "Your cart is empty, so there’s no delivery time yet. Which dish would you like?"
+            return say("cart_eta", eta=cart["eta_minutes"])
+        return say("cart_empty_eta")
 
     async def add_several(
         self, i: Intent, cart: dict, profile: Profile, limits: Limits
@@ -552,11 +554,8 @@ class Agent:
                 and (best := choices(m, name))
             }
             if not found:
-                where = " at your cart’s restaurant" if here else ""
-                return (
-                    f"I couldn’t find {name}{where} within ₹{profile.budget} and your "
-                    "restrictions, so I added nothing. Which dish would you like instead?"
-                )
+                key = "several_missing_here" if here else "several_missing"
+                return say(key, dish=name, budget=profile.budget)
             offers.append(found)
         shared = set.intersection(*(set(found) for found in offers))
         lowest = 0
@@ -589,14 +588,10 @@ class Agent:
                 return await self.preview(cart)
         if lowest:
             total = cart["total"] + lowest
-            return (
-                f"That comes to at least ₹{total}, above your ₹{profile.budget} budget. "
-                "Would you like fewer portions?" + self.way_out(limits, profile, total)
-            )
-        return (
-            "Each order comes from one restaurant, and none that’s open has all of "
-            "those within your limits. Which dish should I start with?"
-        )
+            return say(
+                "several_over", total=total, budget=profile.budget
+            ) + self.way_out(limits, profile, total)
+        return say("several_none")
 
     def no_match(
         self,
@@ -612,15 +607,16 @@ class Agent:
         cart_eta: int,
     ) -> tuple[str, list[tuple[dict, str]]]:
         """Check the unfiltered catalogue because menus hide unsafe and costly dishes."""
-        missing = f"I couldn’t find a match within ₹{profile.budget} and your restrictions. Which other dish should I try?"
+        none = say("no_match", budget=profile.budget)
+        missing = f"{none} {say('which_other')}"
         # A milder swap from level zero has no possible spice level.
         if not query.valid and not (swap_id and query.max_spice < 0):
             if re.fullmatch(r"[a-z]+(?: [a-z]+){0,3}", query.unknown):
-                return f"I couldn’t find {query.unknown} on any menu.", []
+                return say("unknown_dish", dish=query.unknown), []
             return missing, []
         food = base(dishes[key]["name"]) if key else " and ".join(query.parts)
         words = set(food.split()) - {"and", "veg", "non", "jain"}
-        label = food or "dish"
+        dish = food or say("a_dish")
         rank = relevance(food)
         sold = safe = False
         listed: list[dict] = []  # Every dish of this name, in any city.
@@ -671,59 +667,49 @@ class Agent:
         why = ""
         unsafe = set(profile.allergens).intersection(*(d["allergens"] for d in listed))
         if listed and unsafe:
-            names = listing([LABELS[a] for a in sorted(unsafe)])
-            why = f" It lists {names}, which you avoid."
+            names = listing([label(a) for a in sorted(unsafe)])
+            why = " " + say("lists_allergen", allergens=names)
         if not sold:
             if here:
-                where = f"on {restaurants[here]['name']}’s menu"
-                if not i.restaurant:
-                    where += ", where your cart is from"
+                reason = say(
+                    "not_on_menu" if i.restaurant else "not_on_cart_menu",
+                    dish=dish.title(),
+                    restaurant=restaurants[here]["name"],
+                )
             else:
-                where = f"sold in {profile.city} right now"
-            reason = f"{label.title()} isn’t {where}.{why}"
+                reason = say("not_sold", dish=dish.title(), city=profile.city)
+            reason += why
             anyone = profile.model_copy(update={"allergens": []})
             if listed and not any(allowed(anyone, d) for d in listed):
-                reason += " It also conflicts with your diet."
+                reason += " " + say("diet_conflict")
             if not related:
                 return f"{reason} {missing}", []
             if quantity > 1:
-                reason += f" I couldn’t find a match within ₹{profile.budget} and your restrictions."
+                reason += " " + none
             return reason, related
         if not safe:
-            reason = f"{label.title()} doesn’t fit your diet or allergy restrictions."
-            return reason + why, related
+            return say("unsafe", dish=dish.title()) + why, related
         if spice:
-            level = "spicy" if query.min_spice else "mild"
-            return f"No {label} here is that {level}. These are the closest.", spice
+            return say("not_spicy" if query.min_spice else "not_mild", dish=dish), spice
         if time:
             need = max(cart_eta, min(d["eta_minutes"] for d, _ in time))
-            return (
-                (
-                    f"The quickest {label} takes {need} min, over your {limits.eta} min limit. "
-                    f"Say “allow {need} minutes” to change it."
-                ),
-                time,
-            )
+            return say("too_slow", dish=dish, need=need, eta=limits.eta), time
         if price:
             lowest = min(d["price"] for d, _ in price)
             need = spent + quantity * lowest
-            subject = (
-                label
-                if quantity == 1 and not spent
-                else f"total with {quantity} × {label}"
-            )
+            total = "" if quantity == 1 and not spent else "_total"
+            facts = {"dish": dish, "quantity": quantity, "need": need}
             if need > self.saved_budget:
-                reason = f"The cheapest {subject} is ₹{need}, over your saved profile budget of ₹{self.saved_budget}."
+                reason = say(
+                    f"too_costly_profile{total}", **facts, budget=self.saved_budget
+                )
                 if spent + lowest <= profile.budget:
-                    return (
-                        reason
-                        + " "
-                        + f"I can’t fit {quantity} portions into your ₹{profile.budget} budget with those filters. Would you like fewer?",
-                        [],
+                    reason += " " + say(
+                        "too_many_portions", quantity=quantity, budget=profile.budget
                     )
                 return reason, []
             return (
-                f"The cheapest {subject} is ₹{need}, over your ₹{profile.budget} limit."
+                say(f"too_costly{total}", **facts, budget=profile.budget)
                 + self.way_out(limits, profile, need),
                 [
                     (d, r)
@@ -731,10 +717,7 @@ class Agent:
                     if spent + quantity * d["price"] <= self.saved_budget
                 ],
             )
-        return (
-            "Nothing fits all your limits together. Which one would you like to change?",
-            [],
-        )
+        return say("nothing_fits"), []
 
     async def select(
         self,
@@ -751,7 +734,7 @@ class Agent:
             i.quantity if i.quantity is not None else (swap["quantity"] if swap else 1)
         )
         if quantity < 1:
-            return "How many portions would you like?"
+            return say("how_many")
         query = i.query.strip().lower()
         key = query.upper() if re.fullmatch(r"d\d{4}", query) else ""
         if (
@@ -759,7 +742,7 @@ class Agent:
             and re.search(r"\b(prawn|shrimp|crab)", text)
             and "prawn" not in query
         ):
-            return "I can’t add shellfish with your allergy. Would you like a vegetarian alternative?"
+            return say("no_shellfish")
         spent = cart["total"] - (swap["subtotal"] if swap else 0)
         swap_id = swap["dish_id"] if swap else ""
         here = cart["restaurant_id"]
@@ -774,7 +757,7 @@ class Agent:
         parsed = filters(i, "" if key else query)
         rating = i.min_rating or 0
         if key and key not in dishes:
-            return "I couldn’t find that dish. Which dish do you mean?"
+            return say("unknown_id")
         if i.restaurant:
             # Search omits restaurants when every dish is filtered out.
             places = (
@@ -799,7 +782,7 @@ class Agent:
                 )
             here = (exact.get("restaurant_id") or exact["id"]) if exact else None
             if not here:
-                return "I couldn’t find that exact restaurant. Which restaurant did you mean?"
+                return say("unknown_restaurant")
         if here or key:
             menus = [
                 await self.call(
@@ -821,7 +804,7 @@ class Agent:
                 (d for d in menus[0]["dishes"] if d["id"] == swap["dish_id"]), None
             )
             if not previous:
-                return "I can’t verify the original spice level. Which dish should replace it?"
+                return say("unknown_spice")
             parsed = replace(
                 parsed,
                 min_spice=0,
@@ -865,11 +848,9 @@ class Agent:
             )
             if not candidates:
                 self.state.options = []
-                return (
-                    reason
-                    if reason.endswith("?")
-                    else reason + " Which other dish should I try?"
-                )
+                if reason.endswith(("?", "？", "؟")):
+                    return reason
+                return f"{reason} {say('which_other')}"
         candidates.sort(
             key=lambda pair: (
                 rank(pair[0]["name"], pair[1], "") != 0,  # exact dish first
@@ -909,13 +890,22 @@ class Agent:
             )
             return (
                 (reason + "\n" if reason else "")
-                + (f"Your {meal} picks (IST)\n" if meal else "")
+                + (say("meal_picks", meal=say(f"meal_{meal}")) + "\n" if meal else "")
                 + (forecast(profile.city, *climate) if climate else "")
                 + "\n".join(
-                    f"{n}. {d['name']} from {r} · ₹{d['price']} · {d['eta_minutes']} min · spice {d['spice_level']}/5"
+                    say(
+                        "option",
+                        n=n,
+                        dish=d["name"],
+                        restaurant=r,
+                        price=d["price"],
+                        eta=d["eta_minutes"],
+                        spice=d["spice_level"],
+                    )
                     for n, (d, r) in enumerate(candidates[:3], 1)
                 )
-                + "\nWhich option would you like?"
+                + "\n"
+                + say("which_option")
             )
         selected = candidates[0][0]
         updated = await self.call(
