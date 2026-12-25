@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
-from app.api.auth import digest
+from app.api.auth import COOKIE, digest
 from app.database.models import Basket, Login, Purchase, User
 from app.main import create_app
 
@@ -17,6 +17,7 @@ PROFILE = {
 }
 ACCOUNT = {"email": "food@example.com", "password": "a-test-password"}
 SIGNUP = {**ACCOUNT, "profile": PROFILE}
+WEB = {"X-Twiggy-Client": "web"}
 
 
 def auth(token):
@@ -110,6 +111,79 @@ def test_browser_cookie(engine):
         assert c.post("/mcp", headers=web).status_code == 401
         assert c.post("/api/auth/logout", headers=web).status_code == 204
         assert c.get("/api/profile", headers=web).status_code == 401
+
+
+def test_cookie_renews_once_per_day_only_through_cookie(client, engine, monkeypatch):
+    now = 1_800_000_000
+    monkeypatch.setattr("app.api.auth.time", lambda: now)
+    response = client.post("/api/auth/signup", json=SIGNUP, headers=WEB)
+    cookie = response.cookies[COOKIE]
+    assert "Max-Age=604800" in response.headers["set-cookie"]
+
+    def expiry():
+        with engine.connect() as db:
+            return db.scalar(select(Login.expires_at).where(Login.browser))
+
+    original = expiry()
+    assert original == now + 604800
+    now += 86399
+    assert "set-cookie" not in client.get("/api/profile", headers=WEB).headers
+    now += 1
+    bearer = client.get("/api/profile", headers={**WEB, **auth(cookie)})
+    assert bearer.status_code == 200 and "set-cookie" not in bearer.headers
+    assert expiry() == original
+    renewed = client.get("/api/profile", headers=WEB)
+    assert renewed.cookies[COOKIE] == cookie
+    assert "Max-Age=604800" in renewed.headers["set-cookie"]
+    assert expiry() == now + 604800
+    assert "set-cookie" not in client.get("/api/profile", headers=WEB).headers
+
+
+def test_one_hour_tokens_never_renew(client, engine, monkeypatch):
+    now = 1_800_000_000
+    monkeypatch.setattr("app.api.auth.time", lambda: now)
+    signup = client.post("/api/auth/signup", json=SIGNUP)
+    evaluation = client.post("/api/eval/token", json=PROFILE, headers=WEB)
+    tokens = [response.json()["token"] for response in (signup, evaluation)]
+    with engine.connect() as db:
+        assert db.scalars(select(Login.expires_at).where(~Login.browser)).all() == [
+            now + 3600,
+            now + 3600,
+        ]
+    now += 3599
+    for token in tokens:
+        client.cookies.set(COOKIE, token)
+        for headers in (auth(token), WEB):
+            response = client.get("/api/profile", headers=headers)
+            assert response.status_code == 200 and "set-cookie" not in response.headers
+    now += 1
+    for token in tokens:
+        assert client.get("/api/profile", headers=auth(token)).status_code == 401
+
+
+def test_demo_profile_voice_and_limit(client, engine):
+    url = "/api/auth/demo"
+    assert client.post(url).status_code == 400
+    demo = client.post(url, headers=WEB)
+    assert demo.status_code == 201 and set(demo.json()) == {"profile"}
+    assert "Max-Age=604800" in demo.headers["set-cookie"]
+    profile = demo.json()["profile"]
+    assert profile == client.get("/api/profile", headers=WEB).json()
+    assert profile["city"] == "Bengaluru" and profile["diet"] == "nonveg"
+    assert profile["budget"] == 800 and profile["allergens"] == []
+    assert profile["address"] == "Demo address, MG Road"
+    with engine.connect() as db:
+        email, hashed = db.execute(select(User.email, User.password_hash)).one()
+        assert email.startswith("demo-") and email.endswith("@demo.invalid")
+        assert hashed.startswith("$argon2id$")
+    assert client.put("/api/profile", json=PROFILE, headers=WEB).status_code == 200
+    voice = client.post(
+        "/api/voice/transcribe", headers={**WEB, "Content-Type": "audio/webm"}
+    )
+    assert voice.status_code == 422 and voice.json()["detail"]["code"] == "too_quiet"
+    for _ in range(4):
+        assert client.post(url, headers=WEB).status_code == 201
+    assert client.post(url, headers=WEB).status_code == 429
 
 
 def test_restart_isolation_and_race(engine):

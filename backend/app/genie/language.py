@@ -58,8 +58,8 @@ _LATIN = {code: frozenset(words.split()) for code, words in LATIN.items()}
 # English that the buttons send or a translated reply asks the user to type. Only
 # exact forms, so "add paneer, tenho alergia ao leite" is still read as Portuguese.
 _NEUTRAL = re.compile(
-    r"[\d\s.]*|yes|no|ok|okay|(?:the )?(?:first|second|third|[123])(?: one)?|checkout"
-    r"|(?:preview|track) order|(?:show )?my (?:cart|usual)|cancel my order"
+    r"[\d\s.]*|yes|no|ok|okay|(?:the )?(?:first|second|third|(?:option )?[123])(?: one)?|checkout"
+    r"|(?:preview|track) order|(?:show )?my (?:cart|usual)|cancel my order|reset preferences"
     r"|suggest for (?:now|the weather)|suggest spicy food under ₹300|find a mild dinner"
     r"|set d\d+ to \d+|raise my budget to ₹?\s*\d+|allow \d+ minutes"
     r"|(?:remove|show|add)(?: me)? (?P<dish>d\d+|[^,;]+)"
@@ -176,7 +176,7 @@ def asks(text: str) -> bool:
 
 _RIGHT_TO_LEFT = ("ar", "ur")
 _VALUE = re.compile(
-    r"“(?:cancel|checkout|raise|allow|remove|show)[^”]*”|₹?(?:\{\w+\}|\d[\d,]*)(?:/5)?"
+    r"“(?:cancel|reset|checkout|raise|allow|remove|show)[^”]*”|₹?(?:\{\w+\}|\d[\d,]*)(?:/5)?"
 )
 
 

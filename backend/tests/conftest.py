@@ -12,7 +12,7 @@ from app.database.models import Base
 def fresh_auth_limits():
     """The limiters live as long as the process, so a fast full run would hit them."""
     voice.reset()
-    for throttle in (auth.limit, auth.eval_limit):
+    for throttle in (auth.limit, auth.eval_limit, auth.demo_limit):
         with throttle.lock:
             throttle.hits.clear()
             throttle.window.clear()

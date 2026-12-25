@@ -1,6 +1,6 @@
 from uuid import UUID, uuid4
 
-from sqlalchemy import CheckConstraint, ForeignKey
+from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -44,6 +44,7 @@ class Login(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     expires_at: Mapped[float] = mapped_column(index=True)
+    browser: Mapped[bool] = mapped_column(default=False, server_default="false")
 
 
 class Basket(Base):
@@ -73,3 +74,33 @@ class Purchase(Base):
     created_at: Mapped[float]
     address: Mapped[str]
     city: Mapped[str]
+
+
+class Chat(Base):
+    __tablename__ = "chats"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    title: Mapped[str]
+    created_at: Mapped[float]
+    updated_at: Mapped[float]
+
+
+class ChatTurn(Base):
+    __tablename__ = "chat_turns"
+    __table_args__ = (
+        UniqueConstraint("chat_id", "position", name="uq_chat_turns_position"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    chat_id: Mapped[UUID] = mapped_column(ForeignKey("chats.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    message: Mapped[str]
+    language: Mapped[str | None]
+    events: Mapped[list[dict]] = mapped_column(JSONB)
+    # Cart, limits and what Genie remembered, so that an edit can go back to it.
+    before: Mapped[dict] = mapped_column(JSONB)
+    after: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    orders: Mapped[list[str]] = mapped_column(JSONB)
+    status: Mapped[str]
+    created_at: Mapped[float]

@@ -178,12 +178,14 @@ class Agent:
         emit: Callable,
         save: Callable,
         recall: Callable,
+        cards: bool = False,
     ):
         self.state = state
         self.call = call
         self.emit = emit
         self.save = save
         self.recall = recall
+        self.cards = cards
         self.saved_budget = 0
 
     def show(self, p: dict, again=False) -> str:
@@ -899,6 +901,24 @@ class Agent:
                     for d, _ in candidates[:3]
                 ],
             )
+            if self.cards:
+                self.emit(
+                    type="cards",
+                    swap=bool(swap_id),
+                    quantity=quantity,
+                    dishes=[
+                        {
+                            "id": d["id"],
+                            "name": d["name"],
+                            "restaurant": r,
+                            "price": d["price"],
+                            "eta_minutes": d["eta_minutes"],
+                            "spice_level": d["spice_level"],
+                            "diet": d["veg_type"],
+                        }
+                        for d, r in candidates[:3]
+                    ],
+                )
             return (
                 (reason + "\n" if reason else "")
                 + (say("meal_picks", meal=say(f"meal_{meal}")) + "\n" if meal else "")
