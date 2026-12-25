@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
+import './theme.css'
 import './style.css'
 import Genie from './Genie'
+import { applyTheme, savedTheme } from './theme'
 
 const cities = ['Bengaluru', 'Chennai', 'Delhi', 'Hyderabad', 'Mumbai', 'Pune']
 const diets = { veg: 'Vegetarian', jain: 'Jain', eggetarian: 'Eggetarian', nonveg: 'Non-vegetarian' }
@@ -112,10 +114,22 @@ function App() {
     finally { setBusy(false) }
   }
 
+  async function demo() {
+    setBusy(true)
+    setMessage('')
+    try {
+      const data = await request('auth/demo', 'POST')
+      setProfile(data.profile)
+      setMode('chat')
+    } catch (error) { fail(error) }
+    finally { setBusy(false) }
+  }
+
   async function logout() {
     setBusy(true)
     try {
       await request('auth/logout', 'POST')
+      history.replaceState(null, '', location.pathname) // The open chat belongs to this account.
       signedOut()
       setMessage('')
     } catch (error) { fail(error) }
@@ -135,6 +149,8 @@ function App() {
         <form key={mode} onSubmit={submit}>
           <h1>{editing ? 'Your food profile' : login ? 'Welcome back' : 'Create your account'}</h1>
           {!editing && <>
+            <button type="button" className="demo" disabled={busy} onClick={demo}>Try the demo<small>One tap. A fresh test account, no email needed.</small></button>
+            <p className="or">or use your email</p>
             <label>Email<input type="email" name="email" autoComplete="email" required placeholder="you@example.com" /></label>
             <label>Password<input type="password" name="password" autoComplete={login ? 'current-password' : 'new-password'} minLength={10} maxLength={128} required placeholder="At least 10 characters" /></label>
           </>}
@@ -150,4 +166,5 @@ function App() {
     </article>
   </main>
 }
+applyTheme(savedTheme())
 createRoot(document.getElementById('root')!).render(<App />)

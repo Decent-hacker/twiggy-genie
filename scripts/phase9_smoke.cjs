@@ -257,7 +257,7 @@ async function voiceDraft(owner, calls) {
   assert(await live() === 0);
   release();
   await ready.waitFor();
-  await owner.waitForFunction(t => document.querySelector('input[aria-label="Message Genie"]')?.value === t, TRANSCRIPT);
+  await owner.waitForFunction(t => document.querySelector('textarea[aria-label="Message Genie"]')?.value === t, TRANSCRIPT);
   await owner.waitForTimeout(500);
   assert(await live() === 0 && posts.join() === 'auto');
   assert(calls() === callsBefore && await owner.locator('.g-msg.g-user').count() === msgsBefore);
