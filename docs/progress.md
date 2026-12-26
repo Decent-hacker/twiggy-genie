@@ -150,6 +150,20 @@ On 26 December 2026, after the hands-free and evaluation release (`39bbcd0`):
 - After one restart, the same login, profile, cart, chat and order were still there.
 - Going back to `c323cd5` was rehearsed on a local database. The older version opened carts, chats and an approved order that this version had saved.
 
+On 26 December 2026, after the allergy fix (`c3215b5`), while Gemini’s free limit was used up:
+
+- Someone named a peanut allergy in each of 19 languages, then asked for a peanut dish by number. Before the release, 18 of the 19 let it into the cart. Afterwards none did.
+- A hands-free order with recorded speech worked from the wake phrase to the spoken yes, without the language model.
+- The MCP check and all five Chrome checks passed again, 77 steps in all.
+- The same login, profile, cart, chat and order were still there after the deployment.
+
+On 27 December 2026, on the same version (`c3215b5`):
+
+- In a private Chrome window, the demo login, two portions for ₹686, the preview and a “No” all worked, and no order was placed. The repository and its documents opened without a login.
+- `/mcp` listed exactly the eight tool names in the brief, each with an input and an output schema. `/api/eval/token` accepted all four diets.
+- An invented confirmation ID, a used one, a peanut dish and a cart over the budget were all refused. A simulated order was placed after its preview and then cancelled.
+- Gemini answered again after the limit of the day before. The 12 outside-AI tasks that have not run live still have not, because the test’s own key had reached its daily limit.
+
 The first Chrome check covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
 
 ## Evaluation history

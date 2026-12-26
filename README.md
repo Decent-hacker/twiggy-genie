@@ -7,9 +7,9 @@ Twiggy Genie lets you find food, edit a cart and approve a simulated order in ch
 - **Live app** — https://twiggy-production-335f72fe.up.railway.app/
 - **MCP URL** — https://twiggy-production-335f72fe.up.railway.app/mcp
 
-**Quickest way in.** Choose **Try the demo**. One tap makes a fresh test account, with no email needed.
+**Test login.** Choose **Try the demo**. One tap makes a fresh test account, with no email or password.
 
-**Your own test login.** Choose **New here? Create an account**. Each account has one cart, so two judges using a shared login would edit each other's orders.
+**A login with your own email and password.** Choose **New here? Create an account**. There is no shared login, because each account has one cart and two judges would edit each other's orders.
 
 1. Enter a unique made-up email and a test password of 10–128 characters.
 2. Choose **Bengaluru**, **Vegetarian** and **Peanut**. Enter `1500` for the budget and `Test Street` for the address. Leave coordinates blank.
@@ -38,7 +38,7 @@ Choose **No** to stop, or approve the latest preview to watch the simulated deli
 | G3 Live order tracking | Simulated, via SSE | Watch the order card or ask `track order` |
 | Hinglish | Common phrases | Try `cart dikhao` |
 | Meal suggestions | By Indian time | Choose **Suggest for now** |
-| Voice input | 20 languages with auto-detect | Tap the mic, speak and check the draft. Needs `GEMINI_API_KEY`, and `SARVAM_API_KEY` for Tamil and Urdu |
+| Voice input | 20 languages with auto-detect | Tap the mic, speak and check the draft. Needs `GEMINI_API_KEY`, and `SARVAM_API_KEY` for Tamil and Urdu. **On the live site keep Auto-detect on.** Tamil and Urdu picked by hand do not work there, because its Sarvam account has no credits |
 | Replies in 20 languages | Follows the language you use | Try `எனக்கு வேர்க்கடலை ஒவ்வாமை. தோசை காட்டுங்கள்` (needs Gemini) |
 | Read aloud | Off by default | Turn on **Read replies aloud** in a supported browser |
 | Hands-free ordering | Wake phrase of your choice | Choose **Hands-free**, then say “Hey Genie, show my cart” |
@@ -178,7 +178,7 @@ Three separate tests, each with its own number. They compare the cart, the order
 
 All three ran on 26 December 2026. The last two ran on a laptop that was busy with other work, so their times are higher than a quiet server would give.
 
-On the live site, version `39bbcd0`, 102 of 114 everyday conversations passed. Ten of the 12 failures came after the free Gemini limit ran out: an allergy written in ten languages was not kept, and a peanut dish could be added. That is 20 violations. The fix saves the allergy without a model, and a local run without one then had 0 violations in 19 languages. All 7 outside AI tasks that could run live passed. [All live checks](docs/progress.md#checked-on-the-live-site).
+**The live site now runs `c3215b5`, which fixes the fault below.** Before that, on `39bbcd0`, 102 of 114 everyday conversations passed. Ten of the 12 failures came after the free Gemini limit ran out: an allergy written in ten languages was not kept, and a peanut dish could be added. That is 20 violations. The fix saves the allergy without a model, and a local run without one then had 0 violations in 19 languages. All 7 outside AI tasks that could run live passed. [All live checks](docs/progress.md#checked-on-the-live-site).
 
 **What failed**
 
