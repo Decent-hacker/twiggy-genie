@@ -47,6 +47,7 @@ class Conversation:
     touched: float = field(default_factory=monotonic)
     waiting: bool = False
     language: str = "en"
+    read_out: str = ""  # The preview that was read aloud, for a spoken yes.
 
 
 def filters(i: Intent, name: str) -> Query:
