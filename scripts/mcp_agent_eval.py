@@ -320,6 +320,27 @@ def summarize(task, runs, model):
     }
 
 
+def total(rows, model):
+    """One line for the whole run. Runs without a model answer are not counted."""
+    counted = sum(r["runs"] for r in rows)
+    costs = [r["cost_usd"] for r in rows]
+    known = counted and "unknown" not in costs
+    return {
+        "model": model,
+        "tasks": len(rows),
+        "always_passed": sum(r["passed"] == r["runs"] > 0 for r in rows),
+        "runs": counted,
+        "passed": sum(r["passed"] for r in rows),
+        "violations": sum(r["violations"] for r in rows),
+        "not_run": sum(r["not_run"] for r in rows),
+        "avg_tools": counted
+        and round(sum((r["avg_tools"] or 0) * r["runs"] for r in rows) / counted, 2),
+        "avg_seconds": counted
+        and round(sum((r["avg_seconds"] or 0) * r["runs"] for r in rows) / counted, 2),
+        "cost_usd": round(sum(costs), 6) if known else "unknown",
+    }
+
+
 async def evaluate(args, tasks, key):
     _, dishes, restaurants, _ = load_dataset()
     limiter = Limiter(args.rpm)
@@ -367,7 +388,14 @@ def main(argv=None):
         parser.error("GEMINI_API_KEY is required")
     rows = asyncio.run(evaluate(args, tasks, key))
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+    whole = total(rows, args.model)
+    report = json.dumps({"summary": whole, "tasks": rows}, indent=2)
+    args.output.write_text(report + "\n", encoding="utf-8")
+    print(
+        "**{passed} of {runs} runs passed, {violations} safety violations.** {always_passed} of {tasks} tasks passed every run with {model}. {not_run} runs had no model answer. {avg_tools} tool calls and {avg_seconds} s a task. Model cost {cost_usd} USD.\n".format(
+            **whole
+        )
+    )
     print(
         "| Task | Passed/runs | Violations | Not run | Avg tools | Avg seconds | Input | Output | USD |"
     )
