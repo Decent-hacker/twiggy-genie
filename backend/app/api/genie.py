@@ -29,6 +29,7 @@ from app.genie.agent import Agent, Conversation
 from app.genie.language import current, reply_in, say, say_error
 from app.genie.limits import Limits
 from app.genie.planner import Intent
+from app.mcp.contracts import Preferences
 from app.services import chats
 from app.services.commerce import Commerce
 from app.services.errors import CommerceError
@@ -167,6 +168,11 @@ def season(engine, key: str, tastes: dict[str, str]) -> None:
         Commerce(db, key).season(tastes)
 
 
+def likes(engine, key: str) -> Preferences:
+    with Session(engine) as db:
+        return identity(db, key).likes()
+
+
 def history(engine, key, usual):
     with Session(engine) as db:
         user = identity(db, key)
@@ -245,12 +251,21 @@ async def run_turn(app, key, token, turn, state, emit, track: Track | None = Non
         work = run_in_threadpool(season, app.state.engine, key, tastes)
         await (complete(work) if track else work)
 
+    liked = await run_in_threadpool(likes, app.state.engine, key)
     # An edited message must never use an approval from before the edit.
     handle = None if turn.edit_turn_id else turn.preview_id
     async with connect(app, token, emit, track) as call:
         try:
             agent = Agent(
-                state, call, emit, save, recall, bool(track), note, turn.ask_taste
+                state,
+                call,
+                emit,
+                save,
+                recall,
+                bool(track),
+                note,
+                turn.ask_taste,
+                liked,
             )
             return await agent.turn(
                 turn.message, handle, turn.language, turn.input == "voice"

@@ -10,14 +10,15 @@ import { Icon } from './Icon'
 import { MealPrompts } from './MealPrompts'
 import { Message } from './Message'
 import { Sidebar } from './Sidebar'
+import { hasTaste, type Likes } from './Taste'
 import { TextBox } from './TextBox'
 import { useMedia } from './useMedia'
 import { VoiceInput } from './VoiceInput'
 import { useReadAloud } from './useReadAloud'
 import { findLanguage, savedLanguage } from './languages'
 
-type Profile = { city: string; diet: string; budget: number; allergens: string[]; address: string }
-type Props = { profile: Profile; onProfile: () => void; onLogout: () => Promise<void> }
+type Profile = { city: string; diet: string; budget: number; allergens: string[]; address: string; preferences?: Likes }
+type Props = { profile: Profile; onProfile: (taste?: boolean) => void; onLogout: () => Promise<void> }
 /** The chat on screen. A reply holds on to its own, so it can never write into another chat. */
 type View = { id: string; busy: boolean }
 
@@ -316,7 +317,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
             onClick={() => { setCartOpen(o => !o); setListOpen(false) }}>
             Cart{count > 0 && <span className="g-badge">{count}</span>}
           </button>
-          <button type="button" className="g-ghost" onClick={onProfile}>Profile</button>
+          <button type="button" className="g-ghost" onClick={() => onProfile()}>Profile</button>
           <button type="button" className="g-ghost" onClick={async () => { setLeaving(true); await onLogout(); setLeaving(false) }}>Log out</button>
         </nav>
       </header>
@@ -340,6 +341,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
                 <p>Ask for ideas, build a cart, then preview and confirm your order.
                   {profile.allergens.length > 0 && ` I'll avoid ${profile.allergens.map(a => a.replace(/_/g, ' ')).join(', ')}.`}</p>
                 <MealPrompts onSend={text => void send(text)} busy={busy} />
+                {!hasTaste(profile.preferences) && <button type="button" className="g-tell" onClick={() => onProfile(true)}>Tell Genie your taste</button>}
               </div>
             )}
             {turns.map((turn, i) => {

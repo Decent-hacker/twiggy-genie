@@ -4,7 +4,18 @@ Run commands from the repository root after [setup](../README.md#setup). Use onl
 
 ## Accounts
 
-API clients can POST `/api/auth/signup` with `email`, `password` and a nested `profile` containing `city`, `diet`, `allergens` and `budget` plus a nonblank `address`. POST `/api/auth/login` with email and password. A profile change clears the cart and cancels pending confirmation. Use the returned bearer token for GET or PUT `/api/profile`, POST `/api/auth/logout` or MCP. PUT replaces the full profile. Browser requests use `X-Twiggy-Client: web` with an HttpOnly cookie scoped to `/api`. The MCP endpoint only accepts bearer tokens.
+API clients can POST `/api/auth/signup` with `email`, `password` and a nested `profile` containing `city`, `diet`, `allergens` and `budget` plus a nonblank `address`. POST `/api/auth/login` with email and password. A change to any of these profile fields clears the cart and cancels pending confirmation. Use the returned bearer token for GET or PUT `/api/profile`, POST `/api/auth/logout` or MCP. PUT replaces the full profile. Browser requests use `X-Twiggy-Client: web` with an HttpOnly cookie scoped to `/api`. The MCP endpoint only accepts bearer tokens.
+
+The profile can also hold `preferences`. Every field is optional:
+
+| Field | Values | Default |
+| --- | --- | --- |
+| `spice`, `sweet` | `ask`, `less`, `menu`, `extra` | `ask` |
+| `cuisines` | Any of the eight cuisines in the dataset | `[]` |
+| `first` | `rating`, `time`, `price` | `rating` |
+| `kitchen` | `no onion`, `no garlic`, `no coriander`, `less oil`, `less salt` | `[]` |
+
+A PUT without `preferences` keeps the saved ones. A change to them keeps the cart and cancels a pending confirmation. `/api/eval/token` does not take them.
 
 ## Chat and tracking
 
@@ -93,6 +104,8 @@ The website uses these routes. They need the normal login. Another user's chat r
 `POST /api/genie` accepts `chat_id` to save the turn, and `edit_turn_id` to replace that message and everything after it. It answers 409 while a reply in the chat is running. With `chat_id` the stream also sends `turn`, `note`, `cards` and `stopped`. Without it nothing changes.
 
 With `"ask_taste": true`, Genie asks how spicy or sweet a new dish should be before adding it, and the stream sends `taste`. The website turns this on. It is off by default, so scripts and the evaluation add a dish straight away. The eight MCP tools take the same input as before. Each cart line they return has one more field, `taste`, which is empty unless the user asked for something.
+
+A saved answer replaces the question. The dish is added with it, the stream sends `seasoned` with `kind`, `dish` and `level`, and “extra spicy” as the next message changes that dish. A cart also has `kitchen`, the user's requests for the whole order. Both work for MCP clients too, because the shop adds them. `PUT /api/cart` sets exactly the dishes you send and leaves the saved spice level out. `cards` marks a dish of a favourite cuisine with `favourite`.
 
 ## Group orders
 

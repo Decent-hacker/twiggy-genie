@@ -71,6 +71,8 @@ We let a Gemini model that knows nothing about this project order through `/mcp`
 
 **Why does Genie ask how spicy, and could that yes place an order?** It asks before the dish is in the cart, so there is no preview and no approval at that moment. `turn` in [agent.py](../backend/app/genie/agent.py) reads the message as an answer to that question before it looks at any order. The cart is previewed again after that, and only a yes to the preview can order.
 
+**What do the taste questions in the profile change, and what can they never change?** They change the order of suggestions, the spice or sweetness of a new dish, and the requests for the kitchen. They never change which dishes are allowed. `Preferences` in [contracts.py](../backend/app/mcp/contracts.py) is a separate class from `Profile`, and only `Profile` reaches the checks for diet and allergens. `use_saved_taste` in [commerce.py](../backend/app/services/commerce.py) runs inside `add`, so another AI that orders over MCP gets the same result.
+
 **What if Gemini is down?** A second model is tried, then a local parser. The parser alone also scored 36 of 40, but it understands fewer ways of asking.
 
 **What breaks with two servers?** Genie's preview handles and the rate counters are in memory. A yes that reached the other server would find no matching handle, so Genie would ask for a fresh preview and not place an order. The preview itself is in PostgreSQL, so MCP and API clients would not notice.

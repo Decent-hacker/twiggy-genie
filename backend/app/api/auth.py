@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database.models import Basket, Login, User
-from app.mcp.contracts import Profile
+from app.mcp.contracts import Account, Preferences, Profile
 
 router = APIRouter(prefix="/api")
 hasher = PasswordHasher()
@@ -35,6 +35,8 @@ class Credentials(BaseModel):
 
 class SavedProfile(Profile):
     address: str = Field(min_length=1, max_length=250, pattern=r"\S")
+    # A page from before this field leaves it out. That must not erase the answers.
+    preferences: Preferences | None = None
 
 
 class Signup(Credentials):
@@ -111,12 +113,12 @@ def issue(db: Session, user: User, request: Request, response: Response, browser
     response.headers["Cache-Control"] = "no-store"
     if browser:
         set_cookie(request, response, token)
-        return {"profile": user.profile()}
+        return {"profile": user.account()}
     return {"token": token}
 
 
 def create_user(db: Session, profile: Profile, **credentials) -> User:
-    user = User(**credentials, **profile.model_dump())
+    user = User(**credentials, **profile.model_dump(exclude_none=True))
     db.add(user)
     db.flush()
     db.add(Basket(user_id=user.id))
@@ -252,7 +254,7 @@ def get_profile(
     request: Request,
     response: Response,
     db: Database,
-) -> Profile:
+) -> Account:
     response.headers["Cache-Control"] = "no-store"
     key = credential(request)
     user = identity(db, key)
@@ -264,7 +266,7 @@ def get_profile(
     ):
         login.expires_at = time() + WEEK
         set_cookie(request, response, request.cookies[COOKIE])
-    return user.profile()
+    return user.account()
 
 
 @router.put("/profile")
@@ -272,16 +274,22 @@ def update_profile(
     body: SavedProfile,
     request: Request,
     db: Database,
-) -> Profile:
+) -> Account:
     user = identity(db, credential(request), lock=True)
     if user.email is None:
         raise HTTPException(403, "Evaluation profiles are fixed")
-    if user.profile().model_dump() != body.model_dump():
-        for name, value in body.model_dump().items():
+    basket = db.get_one(Basket, user.id)
+    rules = body.model_dump(exclude={"preferences"})
+    if user.profile().model_dump() != rules:
+        for name, value in rules.items():
             setattr(user, name, value)
-        basket = db.get_one(Basket, user.id)
         basket.items = {}
         basket.stop_sharing()
         basket.limits = {}
         basket.preview = basket.expires_at = basket.preview_owner = None
-    return user.profile()
+    if body.preferences is not None and body.preferences != user.likes():
+        # What the user likes never decides what is allowed, so the cart can stay.
+        # A yes was for the order as it was shown, so the approval cannot.
+        user.preferences = body.preferences.model_dump()
+        basket.preview = basket.expires_at = basket.preview_owner = None
+    return user.account()

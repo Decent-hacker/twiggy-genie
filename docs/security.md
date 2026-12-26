@@ -38,7 +38,10 @@ Tests: [multi-turn safety](../backend/tests/test_phase7_dialogue.py), [which wor
 - Rewinding follows all of these rules. It also clears the approval at once, so another client that holds the ID cannot use it.
 - While Genie asks how spicy or sweet a dish should be, a yes only answers that question. It cannot place an order, even with an old preview handle.
 
-Tests: [chats](../backend/tests/test_chats.py), [editing](../backend/tests/test_chat_edit.py), [rewinding](../backend/tests/test_chat_rewind.py), [spice and sweetness](../backend/tests/test_taste.py).
+- Taste answers in the profile never decide what is allowed. They are fixed choices with no free text, so nobody can mistake them for an allergy note. They are not sent to the language model.
+- The requests for the kitchen are part of the preview. If they change, an earlier approval no longer works.
+
+Tests: [chats](../backend/tests/test_chats.py), [editing](../backend/tests/test_chat_edit.py), [rewinding](../backend/tests/test_chat_rewind.py), [spice and sweetness](../backend/tests/test_taste.py), [saved taste](../backend/tests/test_preferences.py).
 
 ## Prompt injection
 

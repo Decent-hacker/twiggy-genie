@@ -30,6 +30,7 @@ FRESH = {
     "language": "en",
     "order_id": "",
     "asking": [],
+    "last": [],
 }
 
 

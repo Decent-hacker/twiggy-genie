@@ -18,6 +18,10 @@ legend { margin-bottom: 4px }
 .choice { display: inline-flex; gap: 6px; align-items: center; margin: 4px 6px 1px 0; padding: 7px 10px; border-radius: 18px; background: var(--choice); font-weight: 500; cursor: pointer }
 .choice:has(:checked) { background: var(--choice-on) }
 .choice input { width: 16px; height: 16px; margin: 0; accent-color: var(--plum) }
+.taste { display: grid; gap: 16px; padding-top: 18px; border-top: 1px solid var(--field-line) }
+.taste h2 { display: block; font-size: 1.5rem; margin: 0 0 -8px }
+.taste p { max-width: none }
+.taste fieldset p { margin-top: 6px }
 button { color: white; font-weight: 650; background: var(--plum); border: none; cursor: pointer; padding: 14px }
 button:hover { background: var(--plum-d) }
 button:disabled { opacity: .6 }

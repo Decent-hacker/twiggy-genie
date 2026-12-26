@@ -66,6 +66,10 @@
 .g-card-total { border-top: 1px dashed var(--line); padding-top: 8px }
 .g-card-total strong { color: var(--orange-d) }
 .genie .g-taste { display: block; color: var(--orange-d); font-size: .8rem; font-weight: 600 }
+.genie .g-tastes > span { flex-basis: 100%; font-size: .85rem }
+.genie .g-tell { background: none; border: 1px dashed var(--orange); border-radius: 20px; color: var(--orange-d); font-size: .9rem; padding: 6px 16px; min-height: 44px }
+.genie .g-tell:hover { background: var(--hover) }
+.genie .g-fav { align-self: flex-start; background: var(--tag); color: var(--orange-d); font-size: .75rem; font-weight: 600; padding: 2px 9px; border-radius: 10px }
 .genie .g-tastes button { border-color: var(--orange); font-weight: 600 }
 .g-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600 }
 .genie .g-yes, .genie .g-primary, .genie .g-send { background: var(--action); border-color: var(--action); color: #fff }

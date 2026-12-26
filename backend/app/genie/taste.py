@@ -68,15 +68,19 @@ def kind(dish: dict) -> str:
     return "spicy" if dish["spice_level"] else ""
 
 
-def level(text: str, kind: str) -> str:
-    """ "less", "menu" or "extra" if the whole message says so, else nothing."""
+def _words(text: str) -> set[str]:
     text = re.sub(r"['’]", "", text.casefold())
-    if re.match(r"\s*(?:no|nahi|नहीं)\s*,", text):
-        return ""  # "No, extra spicy" and "no extra spicy" are not the same.
-    words = {
+    return {
         _HINDI.get(_key(word), word)
         for word in re.sub(r"[.,!?।;:()\"“”-]", " ", text).split()
     }
+
+
+def level(text: str, kind: str) -> str:
+    """ "less", "menu" or "extra" if the whole message says so, else nothing."""
+    if re.match(r"\s*(?:no|nahi|नहीं)\s*,", text.casefold()):
+        return ""  # "No, extra spicy" and "no extra spicy" are not the same.
+    words = _words(text)
     named = words & _NAMES[kind]
     less = words & _LESS
     more = words & (_EXTRA | _MORE[kind])
@@ -97,6 +101,17 @@ def level(text: str, kind: str) -> str:
     if words & _SOFT:
         return "less"
     return "extra" if named else ""
+
+
+def change(text: str, kind: str) -> str:
+    """The level, if this can only be about a dish that is already in the cart.
+
+    "Extra spicy" and "make it milder" are. "Spicy" on its own may be a search.
+    """
+    words = _words(text)
+    named = words & (_NAMES[kind] | _MORE[kind] | {"milder"})
+    how_much = words & (_LESS | _EXTRA | _MORE[kind] | _NOT | {"it", "this", "that"})
+    return level(text, kind) if named and how_much else ""
 
 
 def request(level: str, kind: str) -> str:

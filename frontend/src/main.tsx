@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './theme.css'
 import './style.css'
 import Genie from './Genie'
+import { readTaste, TasteQuestions, type Likes } from './Taste'
 import { applyTheme, savedTheme } from './theme'
 
 const cities = ['Bengaluru', 'Chennai', 'Delhi', 'Hyderabad', 'Mumbai', 'Pune']
@@ -17,6 +18,7 @@ type Profile = {
   allergens: string[]
   latitude?: number | null
   longitude?: number | null
+  preferences?: Likes
 }
 
 async function request(path: string, method = 'GET', body?: unknown) {
@@ -34,7 +36,7 @@ async function request(path: string, method = 'GET', body?: unknown) {
   return result
 }
 
-function Preferences({ profile }: { profile?: Profile }) {
+function Preferences({ profile, toTaste }: { profile?: Profile; toTaste: boolean }) {
   return <>
     <div className="pair">
       <label>City<select name="city" defaultValue={profile?.city} required>
@@ -51,6 +53,7 @@ function Preferences({ profile }: { profile?: Profile }) {
         <input type="checkbox" name="allergens" value={id} defaultChecked={profile?.allergens.includes(id)} />{label}
       </label>)}
     </fieldset>
+    <TasteQuestions likes={profile?.preferences} focus={toTaste} />
     <details><summary>Delivery coordinates (optional)</summary>
       <p>Enter both for a more precise travel estimate. Otherwise we use a city reference point.</p>
       <div className="pair">{(['latitude','longitude'] as const).map((field, index) =>
@@ -64,6 +67,7 @@ function App() {
   const [profile, setProfile] = useState<Profile>()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [toTaste, setToTaste] = useState(false)
   const editing = mode === 'profile'
   const login = mode === 'login'
 
@@ -90,7 +94,8 @@ function App() {
       address: field('address').trim(), city: field('city'), diet: field('diet'),
       budget: Number(field('budget')), allergens: form.getAll('allergens'),
       latitude: field('latitude') ? Number(field('latitude')) : null,
-      longitude: field('longitude') ? Number(field('longitude')) : null
+      longitude: field('longitude') ? Number(field('longitude')) : null,
+      preferences: login ? undefined : readTaste(form)
     }
     if ((preferences.latitude === null) !== (preferences.longitude === null)) {
       return setMessage('Enter both coordinates or leave both blank.')
@@ -136,7 +141,7 @@ function App() {
     finally { setBusy(false) }
   }
 
-  if (mode === 'chat' && profile) return <Genie profile={profile} onProfile={() => {setMessage('');setMode('profile')}} onLogout={logout}/>
+  if (mode === 'chat' && profile) return <Genie profile={profile} onProfile={taste => { setMessage(''); setToTaste(Boolean(taste)); setMode('profile') }} onLogout={logout}/>
   return <main>
     <aside>
       <strong>Twiggy Genie</strong>
@@ -154,8 +159,8 @@ function App() {
             <label>Email<input type="email" name="email" autoComplete="email" required placeholder="you@example.com" /></label>
             <label>Password<input type="password" name="password" autoComplete={login ? 'current-password' : 'new-password'} minLength={10} maxLength={128} required placeholder="At least 10 characters" /></label>
           </>}
-          {!login && <Preferences profile={profile} />}
-          {editing && <p>Changing your profile clears the cart and cancels any pending checkout confirmation.</p>}
+          {!login && <Preferences profile={profile} toTaste={editing && toTaste} />}
+          {editing && <p>A change above “Your taste” clears the cart. Any change cancels a pending checkout confirmation.</p>}
           <div role="status">{message}</div>
           <button disabled={busy} type="submit">{busy ? 'Please wait…' : editing ? 'Save preferences' : login ? 'Sign in' : 'Create account'}</button>
           {editing && <button type="button" className="link" onClick={()=>setMode('chat')}>Back to Genie</button>}

@@ -8,7 +8,7 @@ AI assistants wrote most of the code in this repository. This page says who did 
 - **The dataset and the scoring stay as they are.** The developer asked for 40 of 40 without touching either. An [audit](../scripts/eval_ceiling.py) showed that no dish can pass the last four rows, so the score is reported as 36.
 - **Testing everything again before Phase 9 was pushed.** The developer asked for the finished phases to be run again first. That check found "show me dosa" returning Gulab Jamun, which the 40 intents had missed. It was fixed before the push.
 - **Microphone on the server.** The developer tapped the mic and got "speech service is unreachable". Speech now goes through our own server. The developer chose Sarvam first for Indian languages, with Gemini for the rest and as the backup.
-- **Features outside the brief.** Editing an earlier message, 20 languages with auto-detect and a wake phrase of your choice were the developer's ideas. So were **Rewind to here** and asking how spicy or sweet a dish should be before it goes in the cart.
+- **Features outside the brief.** Editing an earlier message, 20 languages with auto-detect and a wake phrase of your choice were the developer's ideas. So were **Rewind to here** and asking how spicy or sweet a dish should be before it goes in the cart, and the taste questions in the profile.
 
 ## Phase 0
 
@@ -136,3 +136,13 @@ The developer asked for both features and for Rewind first. A Claude Code sessio
 - “One more” during the question counted as “extra spicy”. Reading the finished change once more found that, and a test now covers it.
 
 The older evaluations ran on the old and the new code side by side. No row changed.
+
+## Taste questions in the profile, 27 December 2026
+
+The developer asked for more questions at signup, so that Genie learns a person's taste. A Claude Code session chose the five questions, wrote the tests and then the code. What went wrong on the way:
+
+- The dish cards always had a new field. An existing test compares the exact fields and failed. The field is now sent only for a dish the user likes, and the test stayed as it was.
+- If a plain idli came before a dosa in one message, the page did not say that the saved spice level was used. Reading the change again found it, and a new test failed first.
+- “Más picante” after a dish was added was not understood, because Genie only looked for it while a question was open. A test in Spanish and Portuguese found that.
+
+It left out a free text box on purpose. The reason is in [decisions](decisions.md).
