@@ -29,6 +29,7 @@ FRESH = {
     "waiting": False,
     "language": "en",
     "order_id": "",
+    "asking": [],
 }
 
 
@@ -208,6 +209,7 @@ def _go_back(
         eta=own.eta,
         allergens=sorted({a for rule in rules for a in rule.allergens}),
         diet=max((rule.diet for rule in rules), key=DIETS.index),
+        tastes=shop.limits.tastes,  # They belong to the cart, not to the chat.
     )
     basket = shop.basket
     if removed or limits != shop.limits:
@@ -218,6 +220,9 @@ def _go_back(
         basket.limits = limits.model_dump()
 
     notes = _put_back(shop, removed) if removed else []
+    if removed and basket.items == removed[0].before["items"]:
+        shop.set_tastes(own.tastes)
+    limits = shop.limits
     if removed and (limits.allergens, limits.diet) != (
         sorted(own.allergens),
         own.diet,
@@ -268,7 +273,7 @@ def begin(
         for old in removed:
             db.delete(old)
         db.flush()
-        memory = {name: memory[name] for name in FRESH}
+        memory = {name: memory.get(name, empty) for name, empty in FRESH.items()}
         if orders:
             memory["order_id"] = orders[-1]
         turn = ChatTurn(

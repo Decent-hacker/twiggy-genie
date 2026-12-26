@@ -61,6 +61,7 @@ class Turn(BaseModel):
     read_turn_id: UUID | None = None  # The reply just read aloud to its end.
     chat_id: UUID | None = None  # Save this turn in a chat.
     edit_turn_id: UUID | None = None  # Replace that message and everything after it.
+    ask_taste: bool = False  # Ask how spicy or sweet a dish should be before adding it.
 
     @model_validator(mode="after")
     def edits_a_chat(self):
@@ -132,7 +133,7 @@ def remember(engine, key: str, intent: Intent | None, text: str):
         shop = Commerce(db, key)
         limits = shop.limits
         if intent is None:
-            limits = Limits()
+            limits = Limits(tastes=limits.tastes)
         else:
             limits.tighten(
                 text,
@@ -159,6 +160,11 @@ def remember(engine, key: str, intent: Intent | None, text: str):
                 None
             )
         return limits, limits.apply(shop.profile), shop.profile.budget
+
+
+def season(engine, key: str, tastes: dict[str, str]) -> None:
+    with Session(engine) as db, db.begin():
+        Commerce(db, key).season(tastes)
 
 
 def history(engine, key, usual):
@@ -235,11 +241,18 @@ async def run_turn(app, key, token, turn, state, emit, track: Track | None = Non
     async def recall(usual):
         return await run_in_threadpool(history, app.state.engine, key, usual)
 
+    async def note(tastes):
+        work = run_in_threadpool(season, app.state.engine, key, tastes)
+        await (complete(work) if track else work)
+
     # An edited message must never use an approval from before the edit.
     handle = None if turn.edit_turn_id else turn.preview_id
     async with connect(app, token, emit, track) as call:
         try:
-            return await Agent(state, call, emit, save, recall, bool(track)).turn(
+            agent = Agent(
+                state, call, emit, save, recall, bool(track), note, turn.ask_taste
+            )
+            return await agent.turn(
                 turn.message, handle, turn.language, turn.input == "voice"
             )
         except CommerceError as error:

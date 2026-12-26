@@ -133,5 +133,15 @@ REPLIES = {
     "edit_cart_kept": "Seu carrinho foi alterado fora desta conversa, então deixei como está.",
     "edit_cart_blocked": "Não consegui recuperar o carrinho anterior porque ele não se encaixa mais no seu perfil ou nos seus limites. Seu carrinho não mudou.",
     "edit_rules_kept": "As regras de dieta e alergia que você informou continuam valendo. Para apagá-las, digite “reset preferences”.",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "Quão picante você quer {dish}: {less}, {menu} ou {extra}?",
+    "taste_ask_sweet": "Quão doce você quer {dish}: {less}, {menu} ou {extra}?",
+    "taste_less_spicy": "menos picante",
+    "taste_extra_spicy": "mais picante",
+    "taste_less_sweet": "menos doce",
+    "taste_extra_sweet": "mais doce",
+    "taste_menu": "como no cardápio",
+    "taste_dropped": "Tudo bem, não adicionei.",
+    "taste_left": "Não adicionei {dish}.",
     "voice_tap": "Este pedido custa ₹{total}. Acima de ₹2,000 só a voz não basta. Toque em Yes na tela.",
 }  # fmt: skip

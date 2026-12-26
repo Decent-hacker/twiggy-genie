@@ -133,5 +133,15 @@ REPLIES = {
     "edit_cart_kept": "カートがこのチャットの外で変更されたため、そのままにしました。",
     "edit_cart_blocked": "以前のカートは現在のプロフィールまたは条件に合わないため、元に戻せませんでした。カートは変更されていません。",
     "edit_rules_kept": "お伝えいただいた食事制限とアレルギーの条件は引き続き適用されます。解除するには“reset preferences”と入力してください。",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "{dish}の辛さはどうしますか：{less}、{menu}、{extra}？",
+    "taste_ask_sweet": "{dish}の甘さはどうしますか：{less}、{menu}、{extra}？",
+    "taste_less_spicy": "辛さ控えめ",
+    "taste_extra_spicy": "辛さ増し",
+    "taste_less_sweet": "甘さ控えめ",
+    "taste_extra_sweet": "甘さ増し",
+    "taste_menu": "メニューどおり",
+    "taste_dropped": "わかりました。追加していません。",
+    "taste_left": "{dish}はまだ追加していません。",
     "voice_tap": "このご注文は₹{total}です。₹2,000を超えるご注文は、声だけでは確定できません。画面の Yes を押してください。",
 }  # fmt: skip

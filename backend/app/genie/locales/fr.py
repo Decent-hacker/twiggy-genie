@@ -133,5 +133,15 @@ REPLIES = {
     "edit_cart_kept": "Votre panier a été modifié en dehors de cette discussion, je l’ai donc laissé tel quel.",
     "edit_cart_blocked": "Je n’ai pas pu rétablir l’ancien panier, car il ne respecte plus votre profil ou vos limites. Votre panier n’a pas changé.",
     "edit_rules_kept": "Les règles d’alimentation et d’allergie que vous m’avez données s’appliquent toujours. Pour les effacer, tapez “reset preferences”.",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "Quel niveau d’épices pour {dish} : {less}, {menu} ou {extra} ?",
+    "taste_ask_sweet": "Quel niveau de sucre pour {dish} : {less}, {menu} ou {extra} ?",
+    "taste_less_spicy": "moins épicé",
+    "taste_extra_spicy": "plus épicé",
+    "taste_less_sweet": "moins sucré",
+    "taste_extra_sweet": "plus sucré",
+    "taste_menu": "comme au menu",
+    "taste_dropped": "D’accord, je ne l’ai pas ajouté.",
+    "taste_left": "Je n’ai pas ajouté {dish}.",
     "voice_tap": "Cette commande coûte ₹{total}. Au-delà de ₹2,000 la voix ne suffit pas. Appuyez sur Yes à l’écran.",
 }  # fmt: skip

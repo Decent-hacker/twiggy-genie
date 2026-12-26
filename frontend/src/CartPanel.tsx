@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { cartLines, money, type Cart } from './chats'
+import { cartLines, label, money, type Cart } from './chats'
 import { GroupOrder } from './GroupOrder'
 import { Icon } from './Icon'
 
@@ -32,7 +32,8 @@ export function CartPanel({ cart, busy, sheet, open, onClose, onSend, onRefresh 
           <ul className="g-lines">
             {lines.map(l => (
               <li key={l.dish_id}>
-                <div className="g-lname">{l.name}<small>{l.dish_id}{l.unit_price ? ` · ${money(l.unit_price)} each` : ''}</small></div>
+                <div className="g-lname">{l.name}<small>{l.dish_id}{l.unit_price ? ` · ${money(l.unit_price)} each` : ''}</small>
+                  {l.taste && <small className="g-taste">{label(l.taste)}</small>}</div>
                 <div className="g-step">
                   <button type="button" disabled={busy} aria-label={`Decrease ${l.name}`} onClick={() => onSend(l.quantity > 1 ? `set ${l.dish_id} to ${l.quantity - 1}` : `remove ${l.dish_id}`)}>−</button>
                   <span aria-label={`Quantity ${l.quantity}`}>{l.quantity}</span>

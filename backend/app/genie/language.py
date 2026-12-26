@@ -61,6 +61,7 @@ _NEUTRAL = re.compile(
     r"[\d\s.]*|yes|no|ok|okay|(?:the )?(?:first|second|third|(?:option )?[123])(?: one)?|checkout"
     r"|(?:preview|track) order|(?:show )?my (?:cart|usual)|cancel my order|reset preferences"
     r"|suggest for (?:now|the weather)|suggest spicy food under ₹300|find a mild dinner"
+    r"|(?:less|extra) (?:spicy|sweet)|as on the menu"
     r"|set d\d+ to \d+|raise my budget to ₹?\s*\d+|allow \d+ minutes"
     r"|(?:remove|show|add)(?: me)? (?P<dish>d\d+|[^,;]+)"
 )
@@ -98,7 +99,7 @@ def _neutral(text: str) -> bool:
     )
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
     return re.sub(r"[\s,،、]+", " ", fold(text).strip(_END + "¡¿"))
 
 
@@ -107,7 +108,7 @@ def _answers_in(text: str) -> list[str]:
     return [
         code
         for code in _LATIN
-        if _plain(text) in map(fold, WORDS[code]["yes"] + WORDS[code]["no"])
+        if plain(text) in map(fold, WORDS[code]["yes"] + WORDS[code]["no"])
     ]
 
 
@@ -155,12 +156,12 @@ def answer(text: str, language: str, chat: str) -> str:
     A yes counts only in the language the chat was already in, because the preview
     named that word. In any other language it is ``unsure``: "ja" is also Hindi for go.
     """
-    plain = _plain(text)
-    if language not in WORDS or not plain:
+    words = plain(text)
+    if language not in WORDS or not words:
         return ""
-    if plain in {fold(phrase) for phrase in WORDS[language]["no"]}:
+    if words in {fold(phrase) for phrase in WORDS[language]["no"]}:
         return "no"
-    if plain not in {fold(phrase) for phrase in WORDS[language]["yes"]}:
+    if words not in {fold(phrase) for phrase in WORDS[language]["yes"]}:
         return ""
     if asks(text):
         return "question"

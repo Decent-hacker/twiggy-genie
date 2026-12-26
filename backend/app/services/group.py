@@ -42,7 +42,7 @@ def _context(
     guest_active = _limits(guest_basket, "guest").apply(guest_profile)
     if not isinstance(basket.items, dict) or not basket.items:
         raise CommerceError("The group cart is empty.")
-    state = Checkout(profile, items=basket.items.copy())
+    state = Checkout(profile, items=basket.items.copy(), tastes=limits.tastes)
     cart = state.cart(state.items)  # one open restaurant in the host's city
     limits.validate_items(profile, cart.quantities, cart.total, cart.eta_minutes)
     return profile, limits, guest_active, state, cart

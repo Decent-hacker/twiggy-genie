@@ -134,5 +134,15 @@ REPLIES = {
     "edit_cart_kept": "ଆପଣଙ୍କ କାର୍ଟ ଏହି ଚାଟ୍ ବାହାରେ ବଦଳାଯାଇଛି, ତେଣୁ ମୁଁ ତାହାକୁ ସେମିତି ରଖିଛି।",
     "edit_cart_blocked": "ପୁରୁଣା କାର୍ଟକୁ ଫେରାଇ ଆଣି ହେଲା ନାହିଁ, କାରଣ ତାହା ଏବେ ଆପଣଙ୍କ ପ୍ରୋଫାଇଲ୍ କିମ୍ବା ସୀମା ସହ ମେଳ ଖାଉ ନାହିଁ। ଆପଣଙ୍କ କାର୍ଟ ବଦଳି ନାହିଁ।",
     "edit_rules_kept": "ଆପଣ କହିଥିବା ଖାଦ୍ୟ ଓ ଆଲର୍ଜି ନିୟମ ଏବେ ବି ଲାଗୁ ଅଛି। ସେଗୁଡ଼ିକୁ ହଟାଇବାକୁ “reset preferences” ଟାଇପ୍ କରନ୍ତୁ।",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "{dish} କେତେ ରାଗ ଦରକାର: {less}, {menu} ନା {extra}?",
+    "taste_ask_sweet": "{dish} କେତେ ମିଠା ଦରକାର: {less}, {menu} ନା {extra}?",
+    "taste_less_spicy": "କମ୍ ରାଗ",
+    "taste_extra_spicy": "ଅଧିକ ରାଗ",
+    "taste_less_sweet": "କମ୍ ମିଠା",
+    "taste_extra_sweet": "ଅଧିକ ମିଠା",
+    "taste_menu": "ମେନୁ ଅନୁସାରେ",
+    "taste_dropped": "ଠିକ୍ ଅଛି, ମୁଁ ଏହାକୁ ଯୋଡ଼ି ନାହିଁ।",
+    "taste_left": "ମୁଁ {dish} ଯୋଡ଼ି ନାହିଁ।",
     "voice_tap": "ଏହି ଅର୍ଡର ₹{total}। ₹2,000 ରୁ ଅଧିକ ହେଲେ କହି ପକ୍କା କରିହେବ ନାହିଁ। ଦୟାକରି ସ୍କ୍ରିନରେ Yes ଦବାନ୍ତୁ।",
 }  # fmt: skip
