@@ -147,6 +147,16 @@ async function main() {
       await finishReading();
     });
 
+    await step('a yes after a skipped reading only asks again', async () => {
+      await say('add');
+      await shows('Speaking');
+      await page.keyboard.press('Escape');
+      await shows('Listening');
+      await say('yes');
+      await finishReading();
+      assert((await api('orders')).length === 0, 'ordered without reading it out');
+    });
+
     await step('a spoken yes places the order that was read out', async () => {
       await say('yes');
       await page.getByText(/Order placed/i).first().waitFor();

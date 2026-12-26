@@ -58,6 +58,7 @@ class Turn(BaseModel):
     preview_id: str | None = Field(default=None, max_length=128)
     language: Language | None = None
     input: Literal["text", "voice"] = "text"  # "voice" was sent without a tap.
+    unread: bool = False  # The last reply was not read out to the end just before.
     chat_id: UUID | None = None  # Save this turn in a chat.
     edit_turn_id: UUID | None = None  # Replace that message and everything after it.
 
@@ -274,6 +275,8 @@ async def run_saved(app, key, token, turn: Turn, reply: Reply, emit):
     for remembered, value in start.memory.items():
         setattr(state, remembered, value)
     state.turn = start.turn_id
+    if turn.unread:
+        state.read_out = ""
     if turn.edit_turn_id:
         state.pending = None
 

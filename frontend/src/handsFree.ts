@@ -8,8 +8,11 @@ export type HandsStatus = 'off' | 'starting' | 'waiting' | 'listening' | 'thinki
 type Options = {
   phrase: string
   language: () => Language
-  /** Sends a message, and returns where the reply is once it has finished. */
-  send: (text: string, heard?: string) => Promise<ChatRef | undefined>
+  /**
+   * Sends a message, and returns where the reply is once it has finished.
+   * `unread` means that the last reply was not read out in full just before.
+   */
+  send: (text: string, heard: string | undefined, unread: boolean) => Promise<ChatRef | undefined>
   change: (status: HandsStatus, note: string) => void
 }
 type Speech = { text: string; language: string; audio: string | null }
@@ -37,6 +40,8 @@ export class HandsFree {
   private checks: number[] = []
   private last?: Speech
   private endSpeech?: () => void
+  private skipped = false
+  private readOut = false  // The last reply was read to its end, just now.
 
   constructor(private options: Options) {}
 
@@ -82,7 +87,10 @@ export class HandsFree {
   }
 
   /** Ends the spoken reply. Genie listens for an answer straight away. */
-  quiet() { this.endSpeech?.() }
+  quiet() {
+    this.skipped = true
+    this.endSpeech?.()
+  }
 
   private get off() { return this.status === 'off' }
   private set(status: HandsStatus, note = '') {
@@ -121,6 +129,7 @@ export class HandsFree {
   private wait(note = '') {
     if (this.off) return
     window.clearTimeout(this.answer)
+    this.readOut = false
     this.vad?.setOptions({ redemptionMs: 600 })
     this.set('waiting', note)
   }
@@ -189,7 +198,9 @@ export class HandsFree {
 
   private async send(text: string, heard?: string) {
     this.set('thinking')
-    const reply = await this.options.send(text, heard)
+    const unread = !this.readOut
+    this.readOut = false
+    const reply = await this.options.send(text, heard, unread)
     if (this.off) return
     if (!reply) return this.listen('Please check the screen.')
     try {
@@ -205,10 +216,11 @@ export class HandsFree {
   private async say(speech: Speech) {
     if (this.off) return
     this.set('speaking')
+    this.skipped = this.readOut = false
     await this.vad?.pause()
-    try {
-      if (!speech.audio || !await this.play(speech.audio)) await this.browserVoice(speech)
-    } finally { this.endSpeech = undefined }
+    const done = (speech.audio !== null && await this.play(speech.audio)) || await this.browserVoice(speech)
+    this.endSpeech = undefined
+    this.readOut = done && !this.skipped
     if (this.off) return
     await this.vad?.start()
     this.listen()
@@ -231,16 +243,18 @@ export class HandsFree {
     } catch { return false }
   }
 
-  private browserVoice({ text, language }: Speech) {
-    if (!('speechSynthesis' in window)) return
+  /** Returns true if the browser says that it read everything. */
+  private async browserVoice({ text, language }: Speech) {
+    if (!('speechSynthesis' in window)) return false
     const words = new SpeechSynthesisUtterance(text.replace(/₹\s?([\d,]+)/g, language === 'en' ? '$1 rupees' : '$1'))
     words.lang = findLanguage(language)?.locale ?? 'en-IN'
-    return new Promise<void>(resolve => {
+    return new Promise<boolean>(resolve => {
+      const finish = (read: boolean) => { window.clearTimeout(limit); window.speechSynthesis.cancel(); resolve(read) }
       // Some browsers never say that they finished.
-      const limit = window.setTimeout(() => done(), 4_000 + text.length * 120)
-      const done = () => { window.clearTimeout(limit); window.speechSynthesis.cancel(); resolve() }
-      words.onend = words.onerror = done
-      this.endSpeech = done
+      const limit = window.setTimeout(() => finish(false), 4_000 + text.length * 120)
+      words.onend = () => finish(true)
+      words.onerror = () => finish(false)
+      this.endSpeech = () => finish(false)
       window.speechSynthesis.speak(words)
     })
   }
