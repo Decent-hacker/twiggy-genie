@@ -54,6 +54,9 @@ _PHRASES = {
     ("non", "veg"): "nonveg",
     ("non", "vegetarian"): "nonveg",
 }
+# How people ask for a cuisine. Without this, "something sweet" looked for a
+# restaurant with "Sweet" in its name.
+_CUISINES = dict.fromkeys(("sweet", "meetha", "mithai"), "dessert")
 
 # "no" also starts "noodles", so "no veg" would find veg noodles.
 _NEGATIONS = {"no", "not", "non", "without"}
@@ -125,7 +128,9 @@ def understand(query: str) -> Query:
             else:
                 parts[-1].append(word)
     return Query(
-        parts=tuple(" ".join(part) for part in parts if part),
+        parts=tuple(
+            _CUISINES.get(text, text) for part in parts if (text := " ".join(part))
+        ),
         min_spice=4 if "spicy" in filters else 0,
         max_spice=2 if "mild" in filters else 5,
         veg=bool(filters & {"veg", "vegetarian", "jain"}),
