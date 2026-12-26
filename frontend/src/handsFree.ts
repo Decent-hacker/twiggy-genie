@@ -10,16 +10,19 @@ type Options = {
   language: () => Language
   /**
    * Sends a message, and returns where the reply is once it has finished.
-   * `unread` means that the last reply was not read out in full just before.
+   * `read` is the turn that was read out to its end just before this was said.
    */
-  send: (text: string, heard: string | undefined, unread: boolean) => Promise<ChatRef | undefined>
+  send: (text: string, heard?: string, read?: string) => Promise<ChatRef | undefined>
+  /** The chat on screen. Another one means that what was said before no longer counts. */
+  place: () => unknown
   change: (status: HandsStatus, note: string) => void
 }
-type Speech = { text: string; language: string; audio: string | null }
+type Speech = { turn: string; text: string; language: string; audio: string | null }
 
 const RATE = 16_000
 const FILES = '/assets/vad/'
 const ANSWER = 8_000        // How long Genie listens for an answer.
+const FRESH = 12_000        // A yes counts this long after the reading ended.
 const UNUSED = 10 * 60_000  // Turns off after this long without the wake phrase.
 const CHECKS = 12           // Wake checks a minute.
 const AGAIN = 'I didn’t catch that. Please say it again.'
@@ -41,7 +44,7 @@ export class HandsFree {
   private last?: Speech
   private endSpeech?: () => void
   private skipped = false
-  private readOut = false  // The last reply was read to its end, just now.
+  private read?: { turn: string; at: number }  // The reply that was read to its end.
 
   constructor(private options: Options) {}
 
@@ -51,6 +54,7 @@ export class HandsFree {
     try {
       if (!await this.onlyTab()) return this.stop('Hands-free is already on in another tab.')
       const { MicVAD, utils } = await import('@ricky0123/vad-web')
+      if (this.off) return
       this.wav = samples => utils.encodeWAV(samples, 1, RATE, 1, 16)
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
@@ -72,6 +76,7 @@ export class HandsFree {
       if (this.off) return this.release()
       await this.context.resume()
       await this.vad.start()
+      if (this.off) return this.release()
       this.used()
       this.wait()
     } catch (error) {
@@ -112,12 +117,13 @@ export class HandsFree {
 
   private onlyTab() {
     if (!navigator.locks) return Promise.resolve(true)
-    return new Promise<boolean>(resolve => {
-      void navigator.locks.request('twiggy-hands-free', { ifAvailable: true }, lock => {
+    const { signal } = this.ctl
+    return new Promise<boolean>((resolve, reject) => {
+      navigator.locks.request('twiggy-hands-free', { ifAvailable: true }, lock => {
         resolve(Boolean(lock))
         // Held until this session stops.
-        return lock ? new Promise<void>(done => this.ctl.signal.addEventListener('abort', () => done())) : undefined
-      })
+        if (lock && !signal.aborted) return new Promise<void>(done => signal.addEventListener('abort', () => done()))
+      }).catch(reject)
     })
   }
 
@@ -129,7 +135,7 @@ export class HandsFree {
   private wait(note = '') {
     if (this.off) return
     window.clearTimeout(this.answer)
-    this.readOut = false
+    this.read = undefined
     this.vad?.setOptions({ redemptionMs: 600 })
     this.set('waiting', note)
   }
@@ -166,9 +172,10 @@ export class HandsFree {
     // "Hey Genie" must come back in the letters that the user typed it in.
     const latin = /^[\p{Script=Latin}\P{L}]+$/u.test(this.options.phrase)
     const language = latin ? findLanguage('en')! : this.options.language()
+    const place = this.options.place()
     const { text = '', stop } = await this.write(samples, language, 'wake')
     if (stop) return this.stop('Hands-free has reached its limit for now. The microphone button still works.')
-    if (this.status !== 'waiting') return
+    if (this.status !== 'waiting' || place !== this.options.place()) return
     const rest = afterPhrase(text, this.options.phrase)
     if (rest === null) return
     this.used()
@@ -181,10 +188,13 @@ export class HandsFree {
     window.clearTimeout(this.answer)
     if (seconds > 29) return this.listen('That was too long. Please say it in under 30 seconds.')
     this.set('thinking')
+    const read = this.read && performance.now() - this.read.at < FRESH ? this.read.turn : undefined
+    const place = this.options.place()
     const language = this.options.language()
     const { text = '', detected, error, stop } = await this.write(samples, language, 'dictation')
     if (this.off) return
     if (stop) return this.stop(error)
+    if (place !== this.options.place()) return this.wait()
     const said = text.replace(/\s+/g, ' ').trim()
     if (!said || said.length > 1000) return this.listen(AGAIN)
     this.used()
@@ -192,20 +202,19 @@ export class HandsFree {
       case 'off': return this.stop()
       case 'stop': return this.wait()
       case 'repeat': return this.last ? this.say(this.last) : this.listen()
-      default: await this.send(said, detected?.code)
+      default: await this.send(said, detected?.code, read)
     }
   }
 
-  private async send(text: string, heard?: string) {
+  private async send(text: string, heard?: string, read?: string) {
     this.set('thinking')
-    const unread = !this.readOut
-    this.readOut = false
-    const reply = await this.options.send(text, heard, unread)
+    this.last = this.read = undefined  // "Repeat" must never read an older order.
+    const reply = await this.options.send(text, heard, read)
     if (this.off) return
     if (!reply) return this.listen('Please check the screen.')
     try {
       const response = await request('voice/speak', 'POST', { chat_id: reply.chat, turn_id: reply.turn }, this.ctl.signal)
-      this.last = await response.json() as Speech
+      this.last = { ...await response.json(), turn: reply.turn } as Speech
     } catch {
       return this.listen('I couldn’t read that aloud. It is on the screen.')
     }
@@ -216,11 +225,12 @@ export class HandsFree {
   private async say(speech: Speech) {
     if (this.off) return
     this.set('speaking')
-    this.skipped = this.readOut = false
+    this.skipped = false
+    this.read = undefined
     await this.vad?.pause()
     const done = (speech.audio !== null && await this.play(speech.audio)) || await this.browserVoice(speech)
     this.endSpeech = undefined
-    this.readOut = done && !this.skipped
+    if (done && !this.skipped) this.read = { turn: speech.turn, at: performance.now() }
     if (this.off) return
     await this.vad?.start()
     this.listen()

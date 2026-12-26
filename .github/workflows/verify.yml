@@ -87,6 +87,9 @@ jobs:
       - name: Frontend type check and build
         run: npm --prefix frontend run build
 
+      - name: Wake phrase tests
+        run: npm --prefix frontend test
+
       - name: Check migrations and run tests against the built app
         run: |
           uv run --directory backend --locked alembic check

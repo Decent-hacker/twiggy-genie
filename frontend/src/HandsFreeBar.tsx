@@ -10,19 +10,20 @@ import './hands-free.css'
 type Props = {
   language: Language
   /** Sends what was said, and returns where the reply is. */
-  send: (text: string, heard: string | undefined, unread: boolean) => Promise<ChatRef | undefined>
+  send: (text: string, heard?: string, read?: string) => Promise<ChatRef | undefined>
+  place: () => unknown
   hush: () => void
   onActive: (active: boolean) => void
 }
 
-export function HandsFreeBar({ language, send, hush, onActive }: Props) {
+export function HandsFreeBar({ language, send, place, hush, onActive }: Props) {
   const [status, setStatus] = useState<HandsStatus>('off')
   const [note, setNote] = useState('')
   const [phrase, setPhrase] = useState(savedPhrase)
   const [asking, setAsking] = useState(false)
   const session = useRef<HandsFree | null>(null)
-  const latest = useRef({ language, send })
-  useEffect(() => { latest.current = { language, send } })
+  const latest = useRef({ language, send, place })
+  useEffect(() => { latest.current = { language, send, place } })
   useEffect(() => () => session.current?.stop(), [])
   const on = status !== 'off'
   useEffect(() => { onActive(on) }, [on, onActive])
@@ -41,7 +42,8 @@ export function HandsFreeBar({ language, send, hush, onActive }: Props) {
     const next = session.current = new HandsFree({
       phrase: words,
       language: () => latest.current.language,
-      send: (text, heard, unread) => latest.current.send(text, heard, unread),
+      send: (...said) => latest.current.send(...said),
+      place: () => latest.current.place(),
       change: (now, why) => {
         if (session.current !== next) return
         setStatus(now)
@@ -84,7 +86,21 @@ function Setup({ phrase, close, done }: { phrase: string; close: () => void; don
 
   useEffect(() => {
     dialog.current?.showModal()
-    return () => recorder.current?.ctl.abort()
+    const cancel = () => {
+      recorder.current?.ctl.abort()
+      recorder.current = null
+    }
+    const hide = () => {
+      if (!document.hidden || !recorder.current) return
+      cancel()
+      setRecording(false)
+      setHint('Recording stopped because you left this tab.')
+    }
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      document.removeEventListener('visibilitychange', hide)
+      cancel()
+    }
   }, [])
 
   async function say() {
@@ -93,6 +109,7 @@ function Setup({ phrase, close, done }: { phrase: string; close: () => void; don
     setHint('Say your phrase now.')
     try {
       const clip = await record(mine.ctl.signal, stop => { mine.stop = stop }, () => {})
+      if (mine.ctl.signal.aborted) return
       const { text = '', error } = await transcribe(clip, findLanguage('auto')!, mine.ctl)
       if (recorder.current !== mine || mine.ctl.signal.aborted) return
       const heard = text.replace(/[.!?।]+$/u, '').trim()
@@ -121,7 +138,7 @@ function Setup({ phrase, close, done }: { phrase: string; close: () => void; don
           <li>Silence stays on your device. Short clips of speech nearby are sent to our server, and on to Sarvam or Google, to check for the phrase. We don’t save them.</li>
           <li>A spoken “yes” can order up to ₹2,000, after Genie has read the order aloud. Above that you need to tap.</li>
           <li>Keep this tab open. Hands-free turns off when you leave it, and after 10 minutes without use.</li>
-          <li>The first start downloads about 15 MB.</li>
+          <li>The first start downloads about 17 MB.</li>
         </ul>
         <div className="grp-mfoot">
           <button type="button" className="grp-btn" onClick={() => dialog.current?.close()}>Not now</button>

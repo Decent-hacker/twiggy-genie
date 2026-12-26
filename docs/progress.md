@@ -18,6 +18,7 @@ The first ten phases were merged by 24 December 2026. The recorded Railway run u
 | Search | Everyday requests, reasons for empty results and shorter docs | [#13](https://github.com/Decent-hacker/twiggy-genie/pull/13) |
 | Languages | Server speech recognition and replies in 20 languages | [#14](https://github.com/Decent-hacker/twiggy-genie/pull/14) |
 | Chat | Saved chats, message editing, dish cards, themes and a demo account | [#15](https://github.com/Decent-hacker/twiggy-genie/pull/15) |
+| Hands-free | Wake phrase, spoken replies and spoken approval | In progress |
 
 ## Local checks by phase
 
@@ -58,6 +59,16 @@ On an older Windows setup, run `./scripts/start-db.ps1` first to apply the migra
 - **Stop.** Press **Stop** while Genie is answering. Changes already made stay, and an approval that was waiting is gone.
 - **History.** Rename, search and delete chats on the left. Deleting a chat does not touch its orders. Refresh the page and the chat is still open.
 
+## Hands-free ordering
+
+Choose **Hands-free** above the message box, keep “Hey Genie” or pick your own phrase, and allow the microphone.
+
+- Say “Hey Genie”, wait for the sound, then “add D0001”. Genie reads the order aloud and listens for eight seconds.
+- Say “yes”. The order is placed if it is ₹2,000 or less.
+- “Hey Genie, show my cart” also works in one breath.
+- “Stop”, “repeat”, “cancel”, “show cart”, “the first one”, “make it two” and “track order” all work.
+- While Genie is speaking it cannot hear you. Choose **Skip** or press Esc.
+
 ## Browser checks
 
 With Playwright available to Node and Chrome installed, run the browser check against the built app. Build the frontend before starting the backend so that it serves the new assets. The smoke test creates a synthetic user and declines the preview.
@@ -69,7 +80,10 @@ $env:BASE_URL = 'http://127.0.0.1:8000'
 node scripts/bonus_smoke.cjs
 node scripts/phase9_smoke.cjs
 node scripts/chat_smoke.cjs
+node scripts/hands_free_smoke.cjs
 ```
+
+The hands-free check makes its spoken clips with the voice built into Windows. `npm --prefix frontend test` checks the wake phrase rules.
 
 The Phase 9 check uses two synthetic accounts and a simulated microphone. The chat check uses a demo account and also tests a 360 px wide phone screen, the keyboard and the dark theme.
 
@@ -106,6 +120,11 @@ On 26 December 2026, after the languages release (`f8d4b71`):
 - Allergy and ordering messages worked in all 19 languages other than English.
 - Hindi, Bengali, Tamil and Spanish clips on Auto-detect became correct text in about two seconds, all through Gemini.
 - A recorded English clip worked in Chrome at laptop and phone size. The MCP check and all three Chrome checks passed.
+
+On 26 December 2026, after the saved chats release (`c323cd5`):
+
+- 36 of 40 evaluation intents passed with no observed violations and no fallbacks.
+- The MCP check and all four Chrome checks passed. Existing accounts were still there after the database change.
 
 The first Chrome check covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
 

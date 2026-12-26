@@ -1,6 +1,7 @@
 """A spoken yes is held to more than a typed or tapped one."""
 
 import json
+from uuid import uuid4
 
 import pytest
 from test_auth import auth
@@ -13,9 +14,14 @@ def orders(client, t):
     return client.get("/api/orders", headers=auth(t)).json()
 
 
-def hear(client, t, chat, message, preview=None, **body):
+def hear(client, t, chat, message, preview=None, read="last", **body):
+    """``read`` is the turn that the browser says it read aloud to its end."""
     handle = preview["preview_id"] if preview else None
-    return say(client, t, chat, message, preview_id=handle, input="voice", **body)
+    if read == "last":
+        states = list(client.app.state.conversations.values())
+        read = str(states[0].turn) if states else None
+    body |= {"input": "voice", "read_turn_id": read}
+    return say(client, t, chat, message, preview_id=handle, **body)
 
 
 def read_out(client, preview):
@@ -38,12 +44,15 @@ def test_a_spoken_yes_needs_a_preview_that_was_read_out(client):
     assert len(orders(client, t)) == 1
 
 
-def test_a_reading_that_was_skipped_does_not_count(client):
+@pytest.mark.parametrize("read", [None, "older", str(uuid4())])
+def test_a_reading_that_was_skipped_or_old_does_not_count(client, read):
     t = login(client)
     chat = new_chat(client, t)
-    shown = hear(client, t, chat, "add D0001")
+    older = hear(client, t, chat, "add D0001")
+    shown = hear(client, t, chat, "make it two")
     read_out(client, shown["preview"])
-    again = hear(client, t, chat, "yes", shown["preview"], unread=True)
+    read = older["id"] if read == "older" else read
+    again = hear(client, t, chat, "yes", shown["preview"], read=read)
     assert again["preview"] and not orders(client, t)
     read_out(client, again["preview"])
     hear(client, t, chat, "yes", again["preview"])

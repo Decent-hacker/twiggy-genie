@@ -17,7 +17,7 @@ import { useReadAloud } from './useReadAloud'
 import { findLanguage, savedLanguage } from './languages'
 
 type Profile = { city: string; diet: string; budget: number; allergens: string[]; address: string }
-type Props = { profile: Profile; onProfile: () => void; onLogout: () => void }
+type Props = { profile: Profile; onProfile: () => void; onLogout: () => Promise<void> }
 /** The chat on screen. A reply holds on to its own, so it can never write into another chat. */
 type View = { id: string; busy: boolean }
 
@@ -43,6 +43,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
   const [announce, setAnnounce] = useState(false)
   const [away, setAway] = useState(false)
   const [handsFree, setHandsFree] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const narrow = useMedia('(max-width: 1100px)')
   const phone = useMedia('(max-width: 820px)')
   const view = useRef<View>({ id: '', busy: false })
@@ -172,7 +173,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
   }
 
   /** Returns where the reply is saved, once it is complete and still on screen. */
-  async function send(raw: string, { heard, edit, spoken: aloud, unread }: { heard?: string; edit?: Turn; spoken?: boolean; unread?: boolean } = {}): Promise<ChatRef | undefined> {
+  async function send(raw: string, { heard, edit, spoken: aloud, read }: { heard?: string; edit?: Turn; spoken?: boolean; read?: string } = {}): Promise<ChatRef | undefined> {
     const here = view.current
     const message = raw.trim()
     if (!message || here.busy || loading) return
@@ -221,7 +222,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
       }
       const res = await request('genie', 'POST', {
         message, chat_id: here.id, edit_turn_id: edit?.id, language: asked, preview_id: approval || undefined,
-        input: aloud ? 'voice' : undefined, unread
+        input: aloud ? 'voice' : undefined, read_turn_id: read
       })
       await readStream(res, '\n', line => {
         const event: GenieEvent = JSON.parse(line)
@@ -287,7 +288,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
             Cart{count > 0 && <span className="g-badge">{count}</span>}
           </button>
           <button type="button" className="g-ghost" onClick={onProfile}>Profile</button>
-          <button type="button" className="g-ghost" onClick={onLogout}>Log out</button>
+          <button type="button" className="g-ghost" onClick={async () => { setLeaving(true); await onLogout(); setLeaving(false) }}>Log out</button>
         </nav>
       </header>
 
@@ -322,8 +323,8 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
           </div>
           {away && <button type="button" className="g-latest" onClick={() => { toEnd(); boxRef.current?.focus() }}><Icon name="down" />Latest</button>}
           {notice && <p className="g-notice" role="alert" dir="auto">{notice}</p>}
-          <HandsFreeBar language={language} hush={hush} onActive={setHandsFree}
-            send={(text, heard, unread) => send(text, { heard, unread, spoken: true })} />
+          {!leaving && <HandsFreeBar language={language} hush={hush} onActive={setHandsFree}
+            send={(text, heard, read) => send(text, { heard, read, spoken: true })} place={() => view.current} />}
           <form className="g-form" onSubmit={e => { e.preventDefault(); submit() }}>
             <TextBox ref={boxRef} value={input} placeholder="Ask Genie…" aria-label="Message Genie" autoComplete="off" onSubmit={submit}
               onChange={e => {

@@ -31,6 +31,7 @@ Set these on the app service. Use Railway reference variables for the database s
 | `SARVAM_API_KEY` | secret, optional | Speech in English and the Indian languages. Without it Gemini is used, and voice in Tamil and Urdu is unavailable. Failures are logged as `sarvam=<reason>` or `gemini=<reason>`. |
 | `TWIGGY_VOICE_PER_USER_PER_MINUTE` | integer > 0 (default 10) | Voice clips per account, 60 s window. |
 | `TWIGGY_VOICE_GLOBAL_PER_MINUTE` | integer > 0 (default 60) | Voice clips across all accounts. |
+| `TWIGGY_WAKE_GLOBAL_PER_DAY` | integer > 0 (default 300) | Wake phrase checks across all accounts, 24 h window. One account can use half. |
 | `TWIGGY_CHAT_PER_IP_PER_MINUTE` | integer > 0 (default 60) | Per client IP, 60 s window. |
 | `TWIGGY_CHAT_GLOBAL_PER_MINUTE` | integer > 0 (default 120) | Across all clients. |
 | `TWIGGY_CHAT_MAX_TURNS` | optional integer > 0 | Total chat turns per process boot, so a restart resets it. Use it as a cost ceiling. The live service uses 5,000. |
@@ -78,6 +79,7 @@ node scripts/browser_smoke.cjs
 node scripts/bonus_smoke.cjs
 node scripts/phase9_smoke.cjs
 node scripts/chat_smoke.cjs
+node scripts/hands_free_smoke.cjs
 ```
 
 The browser and SDK checks create synthetic accounts and place and cancel simulated orders. The live runner stops before checkout. It returns exit 1 for partial, invalid or unsafe results. Inspect the mode counts even on exit 0 because fallback parsing can complete a task.
