@@ -19,6 +19,7 @@ const CLIPS = {
   yes: 'Yes',
   oneBreath: 'Hey Genie, show my cart',
   stop: 'Stop',
+  repeat: 'Repeat that',
 };
 const WRITTEN = { ...CLIPS, add: 'add D0001', yes: 'Yes.', stop: 'Stop.' };
 
@@ -53,6 +54,15 @@ async function main() {
     context.setDefaultTimeout(15000);
     await context.addInitScript(clips => {
       window.__csp = 0;
+      // The ten-minute switch-off can be fired by hand, and sounds are counted.
+      const later = window.setTimeout.bind(window);
+      window.setTimeout = (fn, ms, ...rest) => {
+        if (ms === 600000) window.__unused = fn;
+        return later(fn, ms, ...rest);
+      };
+      window.__sounds = 0;
+      const tone = AudioContext.prototype.createOscillator;
+      AudioContext.prototype.createOscillator = function () { window.__sounds++; return tone.call(this); };
       document.addEventListener('securitypolicyviolation', () => { window.__csp++; });
       // A microphone that is silent until a clip is played into it.
       navigator.mediaDevices.getUserMedia = async () => {
@@ -110,6 +120,14 @@ async function main() {
       await dialog.getByText('Silence stays on your device').waitFor();
       await dialog.getByLabel('Wake phrase').fill('Yes Genie');
       assert(await dialog.getByRole('button', { name: 'Turn on' }).isDisabled(), 'a yes in the phrase');
+      await dialog.getByRole('button', { name: 'Say it' }).click();
+      await dialog.getByText('Say your phrase now').waitFor();
+      await page.waitForFunction(() => window.__out);
+      await say('wake');
+      await dialog.getByText('Check the spelling').waitFor();
+      const heard = await dialog.getByLabel('Wake phrase').inputValue();
+      assert(live || heard === 'Hey Genie', 'the spoken phrase');
+      checks.length = 0;
       await dialog.getByLabel('Wake phrase').fill('Hey Genie');
       await dialog.getByRole('button', { name: 'Turn on' }).click();
       await shows('Say “Hey Genie”');
@@ -132,6 +150,7 @@ async function main() {
     await step('the phrase wakes Genie, and the next words are sent', async () => {
       await say('wake');
       await shows('Listening');
+      assert(await page.evaluate(() => window.__sounds) === 1, 'no sound');
       await say('add');
       await shows('Speaking');
       assert((await api('cart')).quantities.D0001 === 1 && await users.count() === 1);
@@ -164,6 +183,16 @@ async function main() {
       await finishReading();
     });
 
+    await step('repeat reads the last reply again', async () => {
+      const before = await users.count();
+      await say('repeat');
+      await shows('Speaking');
+      const said = await page.evaluate(() => window.__spoken.slice(-2));
+      assert(live || said[0] === said[1], 'something else was read');
+      assert(await users.count() === before, 'repeat became a message');
+      await finishReading();
+    });
+
     await step('stop goes back to waiting', async () => {
       await say('stop');
       await shows('Say “Hey Genie”');
@@ -173,9 +202,25 @@ async function main() {
       const before = await users.count();
       await say('oneBreath');
       await shows('Speaking');
-      assert(await users.count() === before + 1 && /show my cart/i.test(await users.last().innerText()));
+      // By ear, "cart" and "card" are the same. Genie understands both.
+      assert(await users.count() === before + 1 && /show my car[dt]/i.test(await users.last().innerText()));
       await page.keyboard.press('Escape');
       await shows('Listening');
+    });
+
+    await step('after eight quiet seconds it waits for the phrase again', async () => {
+      const start = Date.now();
+      await shows('Say “Hey Genie”');
+      const seconds = (Date.now() - start) / 1000;
+      assert(seconds > 6.5 && seconds < 10, seconds + ' s');
+    });
+
+    await step('ten minutes without use turn it off', async () => {
+      await page.evaluate(() => window.__unused());
+      await shows('10 minutes without use');
+      assert(await page.evaluate(() => window.__tracks.every(t => t.readyState === 'ended')), 'microphone still on');
+      await bar.getByRole('button', { name: 'Hands-free' }).click();
+      await shows('Say “Hey Genie”');
     });
 
     await step('turning off ends the microphone, and so does leaving the tab', async () => {

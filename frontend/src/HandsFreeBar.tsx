@@ -133,7 +133,7 @@ function Setup({ phrase, close, done }: { phrase: string; close: () => void; don
               {recording ? 'Done' : 'Say it'}</button>
           </span>
         </label>
-        <p id={title + 'p'} role="status" className="grp-muted">{problem || hint || 'Any 2 to 4 words.'}</p>
+        <p id={title + 'p'} role="status" className="grp-muted">{recording ? hint : problem || hint || 'Any 2 to 4 words.'}</p>
         <ul className="hf-facts">
           <li>Silence stays on your device. Short clips of speech nearby are sent to our server, and on to Sarvam or Google, to check for the phrase. We don’t save them.</li>
           <li>A spoken “yes” can order up to ₹2,000, after Genie has read the order aloud. Above that you need to tap.</li>

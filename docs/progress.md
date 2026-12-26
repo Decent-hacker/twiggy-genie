@@ -106,6 +106,17 @@ On 26 December 2026, with the built site, a local database and the real Gemini s
 
 Not checked: a real phone, a screen reader, and any browser except Chrome.
 
+## Checked locally for hands-free ordering
+
+On 26 December 2026, with synthetic voices played into Chrome's microphone and the real Gemini speech services:
+
+- “Hey Genie”, “add dish D0001” and “yes” placed an order with no tap. The reply was a real spoken voice.
+- Thirty ordinary sentences in just over two minutes gave no wrong wake-up, no message and no cart change. They included “Hey Danny”, “Hey genius” and “Yes, place the order”.
+- Silence sent nothing, and Genie did not hear its own voice.
+- Turning off, leaving the tab, logging out and ten minutes without use each closed the microphone.
+
+Not checked: a real person's voice, a noisy room, a real phone, a wake phrase in another language, and any browser except Chrome. “Card” is sometimes heard for “cart”, which Genie understands.
+
 ## Checked on the live site
 
 On 24 December 2026, after the Phase 9 deployment:
