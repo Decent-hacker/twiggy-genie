@@ -45,6 +45,15 @@ Genie acts on things that are easy to undo, such as a search or a cart edit. It 
 
 The [evaluation notes](evaluation.md#walkthrough-failure) describe an earlier failure that the scorer did catch.
 
+### A second failure, found by the everyday conversations
+
+“I want something sweet” in Pune got “Sweet isn’t sold in Pune right now”, although four dessert restaurants were open there. In Bengaluru the same words found only “Sweet Corner 85”, which sells South Indian food.
+
+1. **How it was found.** The first full run of the [everyday conversations](evaluation.md#everyday-conversations) failed on it. The 40 intents say “dessert”, so they never touched it.
+2. **Why it happened.** No dish or cuisine is called “sweet”, so `understand` in [match.py](../backend/app/services/match.py) treated it as part of a restaurant name. Ten restaurants have it in theirs, and none of them is in Pune.
+3. **The fix.** “Sweet”, “meetha” and “mithai” now mean the Desserts cuisine when they are the whole request. A full name such as “Sweet Corner 85” still finds that restaurant.
+4. **The proof.** [test_everyday_search.py](../backend/tests/test_everyday_search.py) failed before the change and passes after it. It compares the results with every dessert dish in the dataset.
+
 ## Questions to expect
 
 **Why 36 of 40 and not 40?** No open restaurant in Delhi or Pune lists chicken biryani for two within ₹500, and no eligible dessert under ₹150 matches in Mumbai or Hyderabad. Genie leaves those carts empty. The score still counts them as failures.
