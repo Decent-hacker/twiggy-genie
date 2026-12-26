@@ -132,4 +132,5 @@ REPLIES = {
     "edit_cart_kept": "Your cart was changed outside this chat, so I left it as it is.",
     "edit_cart_blocked": "I couldn’t put the old cart back because it no longer fits your profile or limits. Your cart is unchanged.",
     "edit_rules_kept": "The diet and allergy rules you gave me still apply. To clear them, type “reset preferences”.",
+    "voice_tap": "This order is ₹{total}. Above ₹2,000 I need a tap, so please press Yes on the screen.",
 }  # fmt: skip

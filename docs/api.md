@@ -22,6 +22,12 @@ Genie replies in the language of the message. To choose one, add `"language":"ta
 
 Errors are `{"detail": {"code", "message"}}`: `too_long` (413, also for a transcript over 1,000 characters), `too_quiet` (422), `busy` (429 with `Retry-After`), `failed` (502, or 415 for another audio type) and `not_configured` (503).
 
+Hands-free mode adds `&purpose=wake`. It takes clips of 0.4 to 3.5 seconds and has its own limits.
+
+`POST /api/voice/speak` with `{"chat_id", "turn_id"}` reads a saved reply aloud. It takes no text of your own. The answer is `{"text", "language", "audio", "mime"}`, where `audio` is a base64 WAV file, or `null` if no speech service answered. Someone else's chat gives a 404.
+
+To send a message that was spoken without a tap, add `"input": "voice"` to `/api/genie`. A spoken yes then needs a preview that this route has just read out, and a total of ₹2,000 or less. Send that reply's turn as `"read_turn_id"`, and only if it was heard to its end.
+
 ## Local MCP check
 
 ```powershell

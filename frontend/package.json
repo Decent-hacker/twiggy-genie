@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test src/*.test.ts"
   },
   "dependencies": {
+    "@ricky0123/vad-web": "0.0.31",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
