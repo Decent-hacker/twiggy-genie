@@ -64,6 +64,17 @@ async function edit(page, index, text) {
   await idle(page);
 }
 
+async function rewind(page, index) {
+  await users(page).nth(index).hover();
+  await users(page).nth(index).getByRole('button', { name: 'Rewind to here' }).click();
+}
+
+/** Genie asks how spicy or sweet a new dish should be. Tap an answer. */
+async function taste(page, answer = 'As on the menu') {
+  await page.locator('.g-tastes').getByRole('button', { name: answer }).click();
+  await idle(page);
+}
+
 async function shot(page, name) {
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/chat-${name}.png` });
 }
@@ -114,7 +125,12 @@ async function main() {
       await cards.nth(1).getByRole('button', { name: 'Add ' + name }).click();
       await idle(page);
       assert(await users(page).last().locator('.g-text').innerText() === 'Add ' + name, 'message shows the dish');
-      await page.locator('.g-lines li', { hasText: name }).waitFor();
+      assert(await page.locator('.g-lines li').count() === 0, 'added before the answer');
+      await shot(page, 'taste');
+      await page.reload({ waitUntil: 'domcontentloaded' });  // The question is saved, too.
+      await taste(page, /^Less (sweet|spicy)$/);
+      await page.locator('.g-lines li', { hasText: name }).filter({ hasText: /Less (sweet|spicy)/ }).waitFor();
+      await shot(page, 'tasted');
       await lastReply(page).getByRole('button', { name: 'Make it two' }).click();
       await page.locator('.g-lines [aria-label="Quantity 2"]').waitFor();
       await idle(page);
@@ -133,6 +149,8 @@ async function main() {
     await step('edit an old message: cart goes back', async () => {
       await edit(page, 1, 'option 1');
       assert(await users(page).count() === 2, 'later messages are removed');
+      assert((await api(page, 'cart')).json.lines.length === 0, 'the cart goes back');
+      await taste(page);
       assert(await onlyOne(names[0]), 'cart');
       await page.locator('.g-lines li', { hasText: names[0] }).waitFor();
       assert(await page.locator('.g-lines li').count() === 1, 'cart panel');
@@ -141,7 +159,20 @@ async function main() {
     await step('try again does not add twice', async () => {
       await lastReply(page).getByRole('button', { name: 'Try again' }).click();
       await idle(page);
-      assert(await onlyOne(names[0]) && await users(page).count() === 2);
+      assert(await onlyOne(names[0]) && await users(page).count() === 3);
+    });
+
+    await step('rewind the last message: text and cart come back', async () => {
+      await rewind(page, 2);
+      await page.waitForFunction(() => document.querySelectorAll('.g-msg.g-user').length === 2);
+      await idle(page);
+      assert(await box(page).inputValue() === 'As on the menu', 'the text is back in the box');
+      assert(await page.locator('.g-tastes').count() === 1, 'the question is open again');
+      assert((await api(page, 'cart')).json.lines.length === 0, 'cart');
+      assert((await api(page, 'chats/' + new URLSearchParams(new URL(page.url()).hash.slice(1)).get('c'))).json.turns.length === 2, 'saved');
+      await send(page).click();
+      await idle(page);
+      assert(await onlyOne(names[0]) && await users(page).count() === 3, 'the answer still works');
     });
 
     await step('copy', async () => {
@@ -169,6 +200,7 @@ async function main() {
       assert(await page.getByRole('button', { name: 'Copied' }).count() === 0, 'state of the old reply');
       await page.locator('.g-order .g-kept', { hasText: 'Still placed' }).waitFor();
       await lastReply(page).getByText(/order stays placed/).waitFor();
+      await taste(page);
       assert(await onlyOne(names[2]), 'cart');
       const orders = (await api(page, 'orders')).json;
       assert(orders.length === 1 && orders[0].status !== 'CANCELLED', 'order changed');
@@ -218,6 +250,26 @@ async function main() {
       assert(Math.abs(await log.evaluate(el => el.scrollTop) - top) < 40, 'pulled down');
       await page.getByRole('button', { name: 'Latest' }).click();
       assert(await log.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight) < 5);
+    });
+
+    await step('rewind further back asks first, a placed order stays', async () => {
+      const count = await users(page).count();
+      await rewind(page, 1);
+      const sure = page.getByRole('group', { name: 'Rewind to here' });
+      await shot(page, 'rewind');
+      await sure.getByRole('button', { name: 'Cancel' }).click();
+      assert(await users(page).count() === count, 'Cancel changes nothing');
+      await rewind(page, 1);
+      await sure.getByRole('button', { name: 'Rewind', exact: true }).click();
+      await page.waitForFunction(() => document.querySelectorAll('.g-msg.g-user').length === 1);
+      await idle(page);
+      await page.locator('.g-notice', { hasText: 'order stays placed' }).waitFor();
+      await page.locator('.g-order .g-kept', { hasText: 'Still placed' }).waitFor();
+      const orders = (await api(page, 'orders')).json;
+      assert(orders.length === 1 && orders[0].status !== 'CANCELLED', 'order changed');
+      assert(await page.locator('.g-confirm').count() === 0, 'old approval');
+      await shot(page, 'rewound');
+      await say(page, 'show my cart');
     });
 
     const list = page.getByRole('navigation', { name: 'Your chats' });

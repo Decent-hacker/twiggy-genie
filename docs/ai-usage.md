@@ -8,7 +8,7 @@ AI assistants wrote most of the code in this repository. This page says who did 
 - **The dataset and the scoring stay as they are.** The developer asked for 40 of 40 without touching either. An [audit](../scripts/eval_ceiling.py) showed that no dish can pass the last four rows, so the score is reported as 36.
 - **Testing everything again before Phase 9 was pushed.** The developer asked for the finished phases to be run again first. That check found "show me dosa" returning Gulab Jamun, which the 40 intents had missed. It was fixed before the push.
 - **Microphone on the server.** The developer tapped the mic and got "speech service is unreachable". Speech now goes through our own server. The developer chose Sarvam first for Indian languages, with Gemini for the rest and as the backup.
-- **Features outside the brief.** Editing an earlier message, 20 languages with auto-detect and a wake phrase of your choice were the developer's ideas.
+- **Features outside the brief.** Editing an earlier message, 20 languages with auto-detect and a wake phrase of your choice were the developer's ideas. So were **Rewind to here** and asking how spicy or sweet a dish should be before it goes in the cart.
 
 ## Phase 0
 
@@ -126,3 +126,13 @@ The outside AI then found a fault that no other test had. It placed an order in 
 Running the rest of the everyday conversations on the live site found one more fault. When Gemini’s free limit ran out, an allergy written in a language other than English or Hindi was not saved. The Claude Code session reproduced it without a model, wrote failing tests for each language and fixed it.
 
 One point was not followed. The word “sweet” on its own now always means desserts, even though ten restaurants have it in their names. Their full names still work.
+
+## Rewind, spice and sweetness, 27 December 2026
+
+The developer asked for both features and for Rewind first. A Claude Code session wrote the tests, then the code. Three of its own mistakes were found on the way:
+
+- With two dishes, the request for the second one was lost when the first was added. A test failed and showed it.
+- A renamed helper turned every yes in another language into nothing. 48 existing tests failed at once.
+- “One more” during the question counted as “extra spicy”. Reading the finished change once more found that, and a test now covers it.
+
+The older evaluations ran on the old and the new code side by side. No row changed.

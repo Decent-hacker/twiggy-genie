@@ -65,6 +65,8 @@
 .g-card li, .g-card-total { display: flex; justify-content: space-between; gap: 12px; font-size: .92rem }
 .g-card-total { border-top: 1px dashed var(--line); padding-top: 8px }
 .g-card-total strong { color: var(--orange-d) }
+.genie .g-taste { display: block; color: var(--orange-d); font-size: .8rem; font-weight: 600 }
+.genie .g-tastes button { border-color: var(--orange); font-weight: 600 }
 .g-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600 }
 .genie .g-yes, .genie .g-primary, .genie .g-send { background: var(--action); border-color: var(--action); color: #fff }
 .genie .g-yes:hover, .genie .g-primary:hover, .genie .g-send:hover { background: var(--action-d) }
@@ -162,6 +164,7 @@
 .genie .g-genie > .g-note { padding-left: 10px; border-left: 3px solid var(--good-line) }
 .genie .g-kept { font-size: .85rem; font-weight: 600 }
 .genie .g-notice { margin: 0 clamp(14px, 4vw, 48px); padding: 8px 14px; border: 1px solid var(--bad-line); border-radius: 12px; background: var(--bad-bg); color: var(--bad); font-size: .9rem }
+.genie .g-info { border-color: var(--good-line); background: var(--good); color: inherit }
 .genie .g-latest { align-self: center; display: flex; align-items: center; gap: 6px; margin-top: -52px; margin-bottom: 8px; min-height: 44px; border-radius: 24px; background: var(--card); box-shadow: 0 4px 16px var(--shadow); z-index: 1 }
 
 /* Dishes */

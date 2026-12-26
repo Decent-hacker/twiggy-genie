@@ -70,6 +70,12 @@ async function say(page, text) {
   await idle(page);
 }
 
+/** Genie asks how spicy or sweet a new dish should be. Tap an answer. */
+async function taste(page, answer = 'As on the menu') {
+  await page.locator('.g-tastes').getByRole('button', { name: answer }).click();
+  await idle(page);
+}
+
 // On narrow screens the cart is an off-canvas drawer; make it visible if a toggle shows.
 async function openCartIfCollapsed(page) {
   const toggle = page.getByRole('button', { name: /^Cart/ });
@@ -162,8 +168,10 @@ async function main() {
       await say(page, 'reset preferences');
     });
 
-    await step('D0001 add karo', async () => {
+    await step('D0001 add karo asks how spicy, kam teekha adds it', async () => {
       await say(page, 'D0001 add karo');
+      await page.getByText('kitna teekha chahiye').waitFor();
+      await say(page, 'kam teekha');
       await openCartIfCollapsed(page);
       await page.locator('.g-lines li', { hasText: 'D0001' }).waitFor();
     });

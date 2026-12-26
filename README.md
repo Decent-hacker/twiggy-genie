@@ -17,7 +17,8 @@ Twiggy Genie lets you find food, edit a cart and approve a simulated order in ch
 
 | Message | What to check |
 | --- | --- |
-| `add D0001` | One dish in the cart and a preview |
+| `add D0001` | Genie asks how spicy you want it. The cart is still empty |
+| `less spicy` | One dish in the cart with your request, and a preview |
 | `make it two` | Two portions for ₹686 |
 | `preview order` | A fresh total and ETA before approval |
 
@@ -30,7 +31,7 @@ Choose **No** to stop, or approve the latest preview to watch the simulated deli
 | M1 Accounts and profile | Available | Sign out and back in to see saved preferences |
 | M2 Commerce API | Available | [Routes and examples](docs/api.md#commerce-api) |
 | M3 MCP server | Eight tools | [Connect a client](#connect-claude-and-cursor) |
-| M4 Genie agent | Available | Try the three messages above and watch tool activity |
+| M4 Genie agent | Available | Try the four messages above and watch tool activity |
 | M5 Guardrails | Enforced in code | [Diet, allergens, budget and checkout](backend/app/services/commerce.py), [consent tests](backend/tests/test_phase7_dialogue.py) |
 | M6 Evals | Three tests, 0 violations in the recorded runs | [Results](#evaluation-results) |
 | G1 Streaming replies | NDJSON | [Chat stream](docs/api.md#chat-and-tracking) |
@@ -43,7 +44,9 @@ Choose **No** to stop, or approve the latest preview to watch the simulated deli
 | Read aloud | Off by default | Turn on **Read replies aloud** in a supported browser |
 | Hands-free ordering | Wake phrase of your choice | Choose **Hands-free**, then say “Hey Genie, show my cart” |
 | Saved chats | List, search, rename, delete | Refresh the page and the chat stays |
-| Edit a message | The cart goes back to that point | Send `add D0001`, then `make it two`, and edit the second message |
+| Edit a message | The cart goes back to that point | Edit `make it two` with the pencil under it |
+| Rewind to here | Takes a message and everything after it out of the chat, even while Genie is answering | Press the arrow under one of your messages |
+| Spice and sweetness | Asked on the website before a dish is added. Shown in the cart, the preview and the order | Send `add D0001`, or add a dessert |
 | Group orders | Host approves | [Start a group order](docs/api.md#group-orders) with a second account |
 | Weather | Open-Meteo | Choose **Suggest for the weather outside** |
 

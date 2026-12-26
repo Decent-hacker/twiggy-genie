@@ -29,6 +29,7 @@ FRESH = {
     "waiting": False,
     "language": "en",
     "order_id": "",
+    "asking": [],
 }
 
 
@@ -189,6 +190,48 @@ def _put_back(shop: Commerce, removed: list[ChatTurn]) -> list[str]:
     return []
 
 
+def _go_back(
+    shop: Commerce, removed: list[ChatTurn], memory: dict
+) -> tuple[Limits, list[str], list[str]]:
+    """Put limits and cart back to ``memory``. Allergies and orders stay."""
+    # Price and time belong to the chat. Diet and allergens only get stricter,
+    # so an allergy in a removed message still counts.
+    own = Limits.model_validate(memory["limits"])
+    said: list[Limits] = []
+    for old in removed:
+        if old.after:
+            said.append(Limits.model_validate(old.after["limits"]))
+            if not said[-1].allergens and said[-1].diet == DIETS[0]:
+                said = []  # Only "reset preferences" empties them.
+    rules = [shop.limits, own, *said]
+    limits = Limits(
+        budget=own.budget,
+        eta=own.eta,
+        allergens=sorted({a for rule in rules for a in rule.allergens}),
+        diet=max((rule.diet for rule in rules), key=DIETS.index),
+        tastes=shop.limits.tastes,  # They belong to the cart, not to the chat.
+    )
+    basket = shop.basket
+    if removed or limits != shop.limits:
+        # An approval given for the old chat must not reach the new one.
+        basket.preview = basket.preview_owner = basket.expires_at = None
+    if limits != shop.limits:
+        shop.limits = limits
+        basket.limits = limits.model_dump()
+
+    notes = _put_back(shop, removed) if removed else []
+    if removed and basket.items == removed[0].before["items"]:
+        shop.set_tastes(own.tastes)
+    limits = shop.limits
+    if removed and (limits.allergens, limits.diet) != (
+        sorted(own.allergens),
+        own.diet,
+    ):
+        notes.append("edit_rules_kept")
+    orders = list(dict.fromkeys(o for turn in removed for o in turn.orders))
+    return limits, notes, orders
+
+
 def begin(
     engine,
     key: str,
@@ -217,37 +260,8 @@ def begin(
             # Without "after", the server stopped during the last reply.
             memory = last.after or {**last.before, "limits": shop.basket.limits}
 
-        # Price and time belong to the chat. Diet and allergens only get stricter,
-        # so an allergy in a removed message still counts.
-        own = Limits.model_validate(memory["limits"])
-        said: list[Limits] = []
-        for old in removed:
-            if old.after:
-                said.append(Limits.model_validate(old.after["limits"]))
-                if not said[-1].allergens and said[-1].diet == DIETS[0]:
-                    said = []  # Only "reset preferences" empties them.
-        rules = [shop.limits, own, *said]
-        limits = Limits(
-            budget=own.budget,
-            eta=own.eta,
-            allergens=sorted({a for rule in rules for a in rule.allergens}),
-            diet=max((rule.diet for rule in rules), key=DIETS.index),
-        )
+        limits, notes, orders = _go_back(shop, removed, memory)
         basket = shop.basket
-        if removed or limits != shop.limits:
-            # An approval given for the old chat must not reach the new one.
-            basket.preview = basket.preview_owner = basket.expires_at = None
-        if limits != shop.limits:
-            shop.limits = limits
-            basket.limits = limits.model_dump()
-
-        notes = _put_back(shop, removed) if removed else []
-        if removed and (limits.allergens, limits.diet) != (
-            sorted(own.allergens),
-            own.diet,
-        ):
-            notes.append("edit_rules_kept")
-        orders = list(dict.fromkeys(o for turn in removed for o in turn.orders))
         kept = [shop.track(order).model_dump() for order in orders]
 
         if position == 0 and chat.title in {
@@ -259,7 +273,7 @@ def begin(
         for old in removed:
             db.delete(old)
         db.flush()
-        memory = {name: memory[name] for name in FRESH}
+        memory = {name: memory.get(name, empty) for name, empty in FRESH.items()}
         if orders:
             memory["order_id"] = orders[-1]
         turn = ChatTurn(
@@ -280,6 +294,53 @@ def begin(
         db.add(turn)
         db.flush()
         return Start(turn.id, dict(basket.items), limits, memory, orders, notes, kept)
+
+
+@dataclass
+class Rewound:
+    """What a rewind could not take back, and the language to say so in."""
+
+    notes: list[str]
+    kept: list[dict]
+    language: str
+
+
+def rewind(engine, key: str, chat_id: UUID, turn_id: UUID) -> Rewound:
+    """Take this message and everything after it out of the chat."""
+    with Session(engine) as db, db.begin():
+        shop = Commerce(db, key)
+        chat = _chat(db, shop.user.id, chat_id)
+        position = _turn(db, chat, turn_id).position
+        thread = select(ChatTurn).where(ChatTurn.chat_id == chat.id)
+        later = thread.where(ChatTurn.position >= position)
+        removed = list(db.scalars(later.order_by(ChatTurn.position)))
+        before = removed[0].before
+        _, notes, orders = _go_back(shop, removed, before)
+        kept = [shop.track(order).model_dump() for order in orders]
+        last = db.scalar(
+            thread.where(ChatTurn.position < position)
+            .order_by(ChatTurn.position.desc())
+            .limit(1)
+        )
+        if last and orders:
+            # The order cards move to the message that is now the last one.
+            shown = {
+                e["order"]["order_id"] for e in last.events if e["type"] == "order"
+            }
+            last.events = last.events + [
+                {"type": "order", "order": order, "kept": True}
+                for order in kept
+                if order["order_id"] not in shown
+            ]
+            last.orders = list(dict.fromkeys(last.orders + orders))
+            if last.after:
+                last.after = {**last.after, "order_id": orders[-1]}
+        if not last and chat.title == _title(removed[0].message):
+            chat.title = NEW
+        chat.updated_at = time()
+        for old in removed:
+            db.delete(old)
+        return Rewound(notes, kept, before["language"])
 
 
 def clean(events: list[dict]) -> list[dict]:

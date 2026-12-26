@@ -67,6 +67,12 @@ async function say(page, text) {
   await idle(page);
 }
 
+/** Genie asks how spicy or sweet a new dish should be. Tap an answer. */
+async function taste(page, answer = 'As on the menu') {
+  await page.locator('.g-tastes').getByRole('button', { name: answer }).click();
+  await idle(page);
+}
+
 async function main() {
   const base = baseUrl();
   const email = `smoke-${crypto.randomBytes(8).toString('hex')}@example.com`;
@@ -107,7 +113,9 @@ async function main() {
 
     await step('add D0001', async () => {
       await say(page, 'add D0001');
-      await page.locator('.g-lines li', { hasText: 'D0001' }).waitFor();
+      if (await page.locator('.g-lines li').count()) throw new Error('added before the answer');
+      await taste(page, 'Less spicy');
+      await page.locator('.g-lines li', { hasText: 'D0001' }).filter({ hasText: 'Less spicy' }).waitFor();
     });
 
     await step('make it two', async () => {
@@ -134,6 +142,10 @@ async function main() {
       await page.locator('.g-confirm .g-yes').waitFor();
       await page.locator('.g-confirm .g-yes').click();
       await idle(page);
+    });
+
+    await step('the order keeps the spice level', async () => {
+      await page.locator('.g-order li', { hasText: 'Less spicy' }).first().waitFor();
     });
 
     await step('status placed', async () => {

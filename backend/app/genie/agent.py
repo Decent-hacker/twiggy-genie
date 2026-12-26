@@ -10,7 +10,7 @@ from itertools import product
 from time import monotonic
 from uuid import UUID
 
-from app.genie import weather
+from app.genie import taste, weather
 from app.genie.daypart import meal_now, rank_for_meal
 from app.genie.devanagari import romanize
 from app.genie.hinglish import CLARIFY, affirms, normalize
@@ -21,6 +21,7 @@ from app.genie.language import (
     current,
     label,
     listing,
+    plain,
     protect,
     reply_in,
     say,
@@ -52,6 +53,9 @@ class Conversation:
     language: str = "en"
     turn: UUID | None = None  # The saved turn that ``pending`` came from.
     read_out: str = ""  # The preview that was read aloud, for a spoken yes.
+    # Dishes that are not in the cart yet: [id, quantity, taste]. The taste is None
+    # until the user has said how spicy or sweet it should be.
+    asking: list[list] = field(default_factory=list)
 
 
 def filters(i: Intent, name: str) -> Query:
@@ -73,8 +77,16 @@ def fits_diet(query: Query, dish: dict) -> bool:
     )
 
 
+def taste_key(request: str) -> str:
+    return "taste_" + request.replace(" ", "_")
+
+
 def describe(cart: dict) -> str:
-    lines = ", ".join(f"{line['quantity']} × {line['name']}" for line in cart["lines"])
+    lines = ", ".join(
+        f"{line['quantity']} × {line['name']}"
+        + (f" ({say(taste_key(how))})" if (how := line.get("taste")) else "")
+        for line in cart["lines"]
+    )
     if not lines:
         return say("cart_empty")
     return say("cart", lines=lines, total=cart["total"], eta=cart["eta_minutes"])
@@ -184,6 +196,8 @@ class Agent:
         save: Callable,
         recall: Callable,
         cards: bool = False,
+        note: Callable[[dict[str, str]], Awaitable] | None = None,
+        ask_taste: bool = False,
     ):
         self.state = state
         self.call = call
@@ -191,6 +205,9 @@ class Agent:
         self.save = save
         self.recall = recall
         self.cards = cards
+        self.note = note
+        self.ask_taste = ask_taste
+        self.asked = False  # This reply asks how a dish should taste.
         self.saved_budget = 0
 
     def show(self, p: dict, again=False) -> str:
@@ -228,6 +245,10 @@ class Agent:
         text = re.sub("[\u200e\u200f\u2066-\u2069]", "", text)
         pending, state.pending = state.pending, None
         previous = state.language
+        if state.asking and not hint:
+            # "Menos picante" is Spanish and Portuguese. It answers what we asked.
+            current.set(previous)
+            hint = previous if self.offered(text) else None
         written = written_in(text, hint, previous)
         state.language = reply_in(text, hint, previous)
         current.set(state.language)
@@ -239,6 +260,25 @@ class Agent:
         text = raw.rstrip("!.?।॥。！？؟ ").strip()
         # "Yes, please" and "yes please" are the same words.
         agreed = re.sub(r"[\s,]+", " ", text)
+        if state.asking:
+            # Nothing is in the cart yet, so a yes or a no here is about the dish.
+            romanized = normalize(romanize(text)) != text
+
+            def reply_with(reply: str) -> str:
+                return in_hinglish(reply) if roman and romanized else reply
+
+            if (
+                said == "no"
+                or text in NO
+                or taste.DROP.fullmatch(plain(romanize(text)))
+            ):
+                state.asking = []
+                return reply_with(say("taste_dropped"))
+            if said == "question" or asks(raw) and agreed in YES:
+                return reply_with(self.ask(state.asking))
+            level = "menu" if said == "yes" or agreed in YES else self.level(raw)
+            if level:
+                return reply_with(await self.tasted(level))
         if said == "question" or (agreed in YES and asks(raw)):
             return say("yes_was_a_question")
         if said == "yes" or agreed in YES:
@@ -281,10 +321,163 @@ class Agent:
             "reset preferences",
         }:
             return say("which_action")
+        if state.asking and (other := taste.CHANGE.fullmatch(normalized)):
+            state.asking = []
+            normalized = "add " + other[1]
+        waiting = state.asking
         reply = await self.respond(
             normalized, weather.mentioned(romanize(text)), written, raw
         )
-        return in_hinglish(reply) if roman else reply
+        parts = [reply]
+        if waiting and state.asking and not self.asked:
+            if state.pending:
+                # A yes can only mean one thing, so the question ends here.
+                parts.insert(0, self.leave())
+            else:
+                parts.append(self.ask(waiting))
+        return "\n".join(in_hinglish(part) if roman else part for part in parts)
+
+    # --- how spicy or how sweet ---------------------------------------------
+
+    def wants_taste(self, dish: dict, cart: dict, query: Query) -> bool:
+        """Ask only if there is something to choose and the user has not said it."""
+        kind = taste.kind(dish)
+        told = kind == "spicy" and (query.min_spice > 0 or query.max_spice < 5)
+        return bool(
+            self.ask_taste
+            and kind
+            and not told
+            and dish["id"] not in cart["quantities"]
+        )
+
+    def ask(self, asking: list[list]) -> str:
+        """Ask about the next dish. Nothing is added until every dish has an answer."""
+        dish = dishes[next(key for key, _, how in asking if how is None)]
+        kind = taste.kind(dish)
+        self.state.asking = asking
+        self.state.options = []
+        self.state.waiting = False
+        self.asked = True
+        self.emit(type="taste", kind=kind, dish=dish["name"])
+        return say(
+            f"taste_ask_{kind}",
+            dish=dish["name"],
+            less=say(taste_key(f"less {kind}")),
+            menu=say("taste_menu"),
+            extra=say(taste_key(f"extra {kind}")),
+        )
+
+    def leave(self) -> str:
+        """Drop the dishes that were waiting for an answer, and say so."""
+        names = [dishes[key]["name"] for key, _, _ in self.state.asking]
+        self.state.asking = []
+        return say("taste_left", dish=listing(names))
+
+    def open_dish(self) -> list:
+        return next(item for item in self.state.asking if item[2] is None)
+
+    def offered(self, text: str) -> str:
+        """The level, if this is one of the three answers in our own question."""
+        kind = taste.kind(dishes[self.open_dish()[0]])
+        answers = {
+            "less": say(taste_key(f"less {kind}")),
+            "menu": say("taste_menu"),
+            "extra": say(taste_key(f"extra {kind}")),
+        }
+        return next((k for k, v in answers.items() if plain(v) == plain(text)), "")
+
+    def level(self, text: str) -> str:
+        kind = taste.kind(dishes[self.open_dish()[0]])
+        return self.offered(text) or taste.level(text, kind)
+
+    async def tasted(self, level: str) -> str:
+        """The user answered for one dish. Ask about the next one or add them all."""
+        now = self.open_dish()
+        how = taste.request(level, taste.kind(dishes[now[0]]))
+        asking = [
+            [key, quantity, how if key == now[0] else old]
+            for key, quantity, old in self.state.asking
+        ]
+        if any(old is None for _, _, old in asking):
+            return self.ask(asking)
+        self.state.asking = asking
+        return await self.preview(await self.add_asked())
+
+    async def add_asked(self) -> dict:
+        """Put the waiting dishes in the cart. No answer means as on the menu."""
+        asking, self.state.asking = self.state.asking, []
+        cart = await self.call("view_cart")
+        # The cart, the budget or an allergy may have changed since the question.
+        _, profile, self.saved_budget = await self.save(Intent(action="cart"), "")
+        if any(not allowed(profile, dishes[key]) for key, _, _ in asking):
+            raise CommerceError("That dish conflicts with your dietary restrictions.")
+        cost = sum(quantity * dishes[key]["price"] for key, quantity, _ in asking)
+        if cart["total"] + cost > profile.budget:
+            raise CommerceError(f"That exceeds your ₹{profile.budget} budget.")
+        for key, quantity, how in asking:
+            if self.note and key not in cart["quantities"]:
+                await self.note({key: how or ""})
+            cart = await self.call(
+                "add_to_cart",
+                dish_id=key,
+                quantity=quantity,
+                expected=cart["quantities"],
+            )
+            self.emit(type="cart", cart=cart)
+        return cart
+
+    async def meanwhile(
+        self, intent: Intent, text: str, cart: dict, profile: Profile
+    ) -> tuple[str, dict]:
+        """The user said something else while a dish waits for an answer.
+
+        Returns a complete reply, or nothing if the message is handled as usual.
+        """
+        state = self.state
+        waiting = self.open_dish()
+        dish = dishes[waiting[0]]
+        if any(not allowed(profile, dishes[key]) for key, _, _ in state.asking):
+            left = self.leave()
+            warning = clash(cart, profile)
+            return f"{left} {warning or say('which_dish')}", cart
+        looks = re.search(r"\b(?:show|suggest|find|recommend|options)\b", text)
+        if not looks and not understand(intent.query).parts and not intent.items:
+            level = taste.level(text, taste.kind(dish))
+            if not level and taste.kind(dish) == "spicy":
+                level = "less" if intent.max_spice is not None else ""
+                level = level or ("extra" if intent.min_spice else "")
+            if level:
+                return await self.tasted(level), cart
+        about = not intent.target or (
+            intent.target.upper() == dish["id"] or named(intent.target, dish["name"])
+        )
+        if (
+            intent.action == "clarify"
+            and intent.question not in {WHICH_ALLERGEN, WHICH_BUDGET}
+            and not intent.missing_dish
+        ):
+            return self.ask(state.asking), cart
+        if intent.action == "remove" and about:
+            state.asking = []
+            return say("taste_dropped"), cart
+        if intent.action == "set" and about and intent.quantity:
+            quantity = intent.quantity + (waiting[1] if intent.more else 0)
+            return self.ask(
+                [
+                    [key, quantity if key == dish["id"] else old, how]
+                    for key, old, how in state.asking
+                ]
+            ), cart
+        if intent.action == "swap" and about:
+            state.asking = []
+            intent.action, intent.target = "add", ""
+        elif intent.action == "preview":
+            return await self.preview(await self.add_asked()), cart
+        elif intent.action == "add":
+            if intent.query.lower() in {dish["id"].lower(), dish["name"].lower()}:
+                return self.ask(state.asking), cart
+            return "", await self.add_asked()  # They want both.
+        return "", cart
 
     async def spoken_yes(self, handle: str) -> str:
         """Why a spoken yes is not enough here, or nothing if it is."""
@@ -329,8 +522,7 @@ class Agent:
         if asks_eta(text):
             return await self.arrival(text, cart)
         if question := allergen_question(text):
-            ids = [l["dish_id"] for l in cart["lines"]] + state.options
-            return allergen_answer(question, ids)
+            return allergen_answer(question, self.in_view(cart))
         choice = re.fullmatch(
             r"(?:add |get |order |choose )?(?:the )?(?:option )?(first|second|third|[123])(?: one)?",
             text,
@@ -387,14 +579,20 @@ class Agent:
             if asks_eta(text):
                 reply = await self.arrival(text, cart)
             elif question := allergen_question(text):
-                ids = [l["dish_id"] for l in cart["lines"]] + state.options
-                reply = allergen_answer(question, ids)
+                reply = allergen_answer(question, self.in_view(cart))
             if reply:
                 return f"{reply} {clash(cart, profile)}".strip()
         if intent.new_budget is not None:
             return self.budget_changed(intent.new_budget, profile, cart)
         if intent.new_eta is not None:
             return say("time_set", eta=intent.new_eta)
+        left = ""
+        if state.asking:
+            reply, cart = await self.meanwhile(intent, text, cart, profile)
+            if reply:
+                return reply
+            if state.asking and (meal or intent.action in {"search", "usual"}):
+                left = self.leave() + "\n"
         action = intent.action
         warning = clash(cart, profile)
         browsing = intent.query or re.search(
@@ -524,7 +722,13 @@ class Agent:
         reply = await self.select(intent, cart, profile, limits, text, meal, climate)
         if outdoors and not climate and state.options and intent.action == "search":
             reply = f"{say('no_weather')}\n{reply}"
-        return f"{warning}\n{reply}" if warning and action == "search" else reply
+        reply = f"{warning}\n{reply}" if warning and action == "search" else reply
+        return left + reply
+
+    def in_view(self, cart: dict) -> list[str]:
+        """The dishes a question such as "does it have nuts?" can be about."""
+        waiting = [key for key, _, _ in self.state.asking]
+        return [l["dish_id"] for l in cart["lines"]] + self.state.options + waiting
 
     def way_out(self, limits: Limits, profile: Profile, need: int) -> str:
         """How to lift a chat limit, but only if the saved profile would allow it."""
@@ -633,6 +837,16 @@ class Agent:
                 if cost > room:
                     lowest = min(lowest or cost, cost)
                     continue
+                asking = [
+                    [
+                        d["id"],
+                        n,
+                        None if self.wants_taste(d, cart, filters(i, name)) else "",
+                    ]
+                    for (n, name), d in zip(i.items, picked, strict=True)
+                ]
+                if any(how is None for _, _, how in asking):
+                    return self.ask(asking)
                 for (quantity, _), dish in zip(i.items, picked, strict=True):
                     cart = await self.call(
                         "add_to_cart",
@@ -983,6 +1197,8 @@ class Agent:
                 + say("which_option")
             )
         selected = candidates[0][0]
+        if not swap and self.wants_taste(selected, cart, parsed):
+            return self.ask([[selected["id"], quantity, None]])
         updated = await self.call(
             "add_to_cart",
             dish_id=selected["id"],

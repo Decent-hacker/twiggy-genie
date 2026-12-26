@@ -14,6 +14,7 @@ class Session:
     items: dict[str, int] = field(default_factory=dict)
     pending: tuple[Preview, float] | None = None
     orders: dict[str, tuple[Order, float]] = field(default_factory=dict)
+    tastes: dict = field(default_factory=dict)
 
     def cart(self, items: dict[str, int]) -> Cart:
         total = eta = 0
@@ -44,6 +45,7 @@ class Session:
                     unit_price=d["price"],
                     quantity=qty,
                     subtotal=qty * d["price"],
+                    taste=self.tastes.get(key, ""),
                 )
             )
             total += qty * d["price"]

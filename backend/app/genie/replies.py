@@ -40,6 +40,7 @@ _LIMIT_HINT_HI = (
 
 # Replies with no dynamic data.
 _FIXED = {
+    "Okay, I haven’t added it.": "Theek hai, maine add nahi kiya.",
     "Nothing fits all your limits together. Which one would you like to change?": (
         "Saari limits ek saath lagane par kuch nahi mila. Aap kaunsi limit badalna chahenge?"
     ),
@@ -65,6 +66,19 @@ _FIXED = {
 # Replies with dynamic values. Each group is copied through unchanged.
 _AMOUNT = r"(₹\S+)"
 _PATTERNS = (
+    (
+        re.compile(
+            r"How spicy would you like (.+): less spicy, as on the menu or extra spicy\?"
+        ),
+        r"\1 kitna teekha chahiye: kam teekha, menu jaisa ya zyada teekha?",
+    ),
+    (
+        re.compile(
+            r"How sweet would you like (.+): less sweet, as on the menu or extra sweet\?"
+        ),
+        r"\1 kitna meetha chahiye: kam meetha, menu jaisa ya zyada meetha?",
+    ),
+    (re.compile(r"I haven’t added (.+)\."), r"Maine \1 add nahi kiya hai."),
     (
         re.compile(r"Your time limit for this chat is now (\d+) minutes\."),
         r"Is chat mein aapki time limit ab \1 minute hai.",

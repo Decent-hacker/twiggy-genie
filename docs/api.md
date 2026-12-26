@@ -87,9 +87,12 @@ The website uses these routes. They need the normal login. Another user's chat r
 | POST | `/api/chats` | Create an empty chat |
 | GET, PATCH, DELETE | `/api/chats/{id}` | Read with all messages, rename with `{"title":"..."}`, delete. Orders and the cart are not touched |
 | POST | `/api/chats/{id}/stop` | Stop the reply that is running |
+| POST | `/api/chats/{id}/rewind` | Stop the reply, then remove the message `{"turn_id":"..."}` and everything after it. Returns the chat and `notes` about what stayed |
 | POST | `/api/auth/demo` | Fresh test account with a browser cookie. Needs `X-Twiggy-Client: web`. 5 a minute per address |
 
 `POST /api/genie` accepts `chat_id` to save the turn, and `edit_turn_id` to replace that message and everything after it. It answers 409 while a reply in the chat is running. With `chat_id` the stream also sends `turn`, `note`, `cards` and `stopped`. Without it nothing changes.
+
+With `"ask_taste": true`, Genie asks how spicy or sweet a new dish should be before adding it, and the stream sends `taste`. The website turns this on. It is off by default, so scripts and the evaluation add a dish straight away. The eight MCP tools take the same input as before. Each cart line they return has one more field, `taste`, which is empty unless the user asked for something.
 
 ## Group orders
 

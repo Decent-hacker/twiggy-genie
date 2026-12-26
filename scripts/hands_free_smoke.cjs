@@ -16,6 +16,7 @@ const CLIPS = {
   talk: 'I think we should leave at nine tomorrow',
   wake: 'Hey Genie',
   add: 'Add dish D 0 0 0 1',
+  mild: 'Less spicy',
   yes: 'Yes',
   oneBreath: 'Hey Genie, show my cart',
   stop: 'Stop',
@@ -153,7 +154,15 @@ async function main() {
       assert(await page.evaluate(() => window.__sounds) === 1, 'no sound');
       await say('add');
       await shows('Speaking');
-      assert((await api('cart')).quantities.D0001 === 1 && await users.count() === 1);
+      assert(!(await api('cart')).quantities.D0001 && await users.count() === 1, 'added before the answer');
+      await finishReading();
+    });
+
+    await step('how spicy is asked and answered by voice', async () => {
+      await say('mild');
+      await shows('Speaking');
+      const cart = await api('cart');
+      assert(cart.quantities.D0001 === 1 && cart.lines[0].taste === 'less spicy' && await users.count() === 2);
     });
 
     await step('Genie does not hear itself', async () => {
