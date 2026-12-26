@@ -29,6 +29,9 @@ The main choices, why they were made and what each one costs. [ARCHITECTURE.md](
 | Rewind uses the same rules as an edit | Two ways back that behave differently would confuse people. | Taking a message out cannot undo an order either, and Genie says so. |
 | Spice and sweetness are asked on the website only | People like the choice. A script that says “add D0001” expects the dish in the cart. | One more tap for each new dish. |
 | The answer is a request, not a filter | The menu has fixed spice levels and nothing about sugar. Pretending that the dish changes would be wrong. | The kitchen in this sandbox is simulated, so nobody acts on it. |
+| Taste answers are separate from diet and allergens | One is a wish and the other is a safety rule. Code that checks a dish never sees the wishes. | Two places in the form that look alike, so the form says which one is for allergies. |
+| No free text for the kitchen | Someone could write “no peanuts” there and believe that we check it. | Only five requests to choose from. |
+| A new taste answer keeps the cart | It cannot make a dish unsafe or too expensive. | The user has to approve the order again. |
 | One server process | Approval handles, running replies and rate counters can stay in memory. | Adding a second one needs shared storage first. |
 
 ## Left out on purpose

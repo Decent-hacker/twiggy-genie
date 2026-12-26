@@ -4,7 +4,7 @@ from sqlalchemy import CheckConstraint, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from app.mcp.contracts import Profile
+from app.mcp.contracts import Account, Preferences, Profile
 
 
 class Base(DeclarativeBase):
@@ -36,6 +36,12 @@ class User(Base):
 
     def profile(self) -> Profile:
         return Profile.model_validate(self, from_attributes=True)
+
+    def likes(self) -> Preferences:
+        return Preferences.model_validate(self.preferences)
+
+    def account(self) -> Account:
+        return Account(**self.profile().model_dump(), preferences=self.likes())
 
 
 class Login(Base):

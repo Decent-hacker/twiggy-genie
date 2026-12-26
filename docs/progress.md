@@ -59,6 +59,7 @@ On an older Windows setup, run `./scripts/start-db.ps1` first to apply the migra
 - **Edit after an order.** Place an order, then edit an earlier message. The order stays, with a “Still placed” card. Editing a message to “yes” orders nothing.
 - **Rewind.** Press the arrow under one of your messages. It and everything after it leave the chat, the cart goes back, and the text returns to the box. If later messages would go too, Genie asks first. It also works while Genie is answering.
 - **Spice and sweetness.** Send “add D0001”. Genie asks how spicy before adding it. Tap an answer, type “kam teekha”, or say it. Desserts get a question about sweetness, and a dish without spice gets none.
+- **Your taste.** Choose **Tell Genie your taste** or **Profile**. Pick “Less spicy”, “South Indian” and “No onion”, save, then send “add D0001”. Genie does not ask. The dish is less spicy, the cart shows “For the kitchen: no onion”, and two buttons change this dish only.
 - **Stop.** Press **Stop** while Genie is answering. Changes already made stay, and an approval that was waiting is gone.
 - **History.** Rename, search and delete chats on the left. Deleting a chat does not touch its orders. Refresh the page and the chat is still open.
 
@@ -84,6 +85,7 @@ node scripts/bonus_smoke.cjs
 node scripts/phase9_smoke.cjs
 node scripts/chat_smoke.cjs
 node scripts/hands_free_smoke.cjs
+node scripts/taste_smoke.cjs
 ```
 
 The hands-free check makes its spoken clips with the voice built into Windows. `npm --prefix frontend test` checks the wake phrase rules.
@@ -130,6 +132,18 @@ On 27 December 2026, with the built site and a local database, before any releas
 - The version before (`a9dd366`) opened a cart, a chat and an open question that this version had saved, so going back needs no database change.
 
 Not checked at that point: free wording through the real Gemini service, a real phone, and the wording of the new sentences by native speakers.
+
+## Checked locally for the taste questions
+
+On 27 December 2026, with the built site and a local database, before any release:
+
+- All 1,863 backend tests passed, including 45 for the taste questions.
+- All six Chrome checks passed, 88 steps in all. The new one signs up with answers, orders without being asked, changes one dish and then the profile.
+- The 40 intents and the 114 everyday conversations gave the same result on every row as the version before, 36 of 40 and 0 violations. Both ran without a language model, because the test key had reached its daily limit.
+- The commit to go back to (`d972217`) opened a profile, a chat and a cart that this version had saved, and placed the order. The answers were still there afterwards.
+- The form and the chat were looked at on a phone-sized screen in the light and the dark theme.
+
+Not checked: a real phone, a change in free wording through the real Gemini service, and the live site.
 
 ## Checked on the live site
 

@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.api.auth import digest, identity
 from app.database.models import Basket, Purchase
+from app.genie import taste
 from app.genie.limits import Limits
 from app.mcp.contracts import Cart, Menu, Order, Preview
 from app.services.catalogue import dishes, menu
@@ -19,11 +20,12 @@ class Commerce:
         self.key = key
         self.user = identity(db, key, lock=True)
         self.profile = self.user.profile()
+        self.likes = self.user.likes()
         self.basket = db.get_one(Basket, self.user.id)
         self.limits = Limits.model_validate(self.basket.limits)
 
     def search(self, filters: Filters) -> list[Menu]:
-        return search(self.limits.apply(self.profile), filters)
+        return search(self.limits.apply(self.profile), filters, self.likes)
 
     def menu(self, restaurant_id: str) -> Menu:
         return menu(self.limits.apply(self.profile), restaurant_id)
@@ -31,7 +33,10 @@ class Commerce:
     def _checkout(self) -> tuple[Basket, Checkout]:
         basket = self.basket
         state = Checkout(
-            self.profile, items=basket.items.copy(), tastes=self.limits.tastes
+            self.profile,
+            items=basket.items.copy(),
+            tastes=self.limits.tastes,
+            kitchen=self.likes.kitchen,
         )
         if basket.preview and basket.preview_owner == self.key and basket.expires_at:
             state.pending = (Preview.model_validate(basket.preview), basket.expires_at)
@@ -66,11 +71,22 @@ class Commerce:
             self.basket.limits = self.limits.model_dump()
 
     def season(self, tastes: dict[str, str]) -> None:
-        """How the user wants these dishes. Called just before they are added."""
-        wanted = {**self.limits.tastes, **tastes}
-        self.set_tastes({key: how for key, how in wanted.items() if how})
+        """How the user wants these dishes. Nothing means as on the menu.
+
+        For a new dish this is called just before it is added. An empty answer is
+        kept, because it also says not to use the one in the profile.
+        """
+        self.set_tastes({**self.limits.tastes, **tastes})
         # A yes was for the dish as it was shown.
         self.basket.preview = self.basket.preview_owner = self.basket.expires_at = None
+
+    def use_saved_taste(self, dish_id: str) -> None:
+        """The answer in the profile, unless the user said something for this dish."""
+        kind = taste.kind(dishes[dish_id])
+        level = self.likes.level(kind)
+        if kind and level != "ask" and dish_id not in self.limits.tastes:
+            how = taste.request(level, kind)
+            self.set_tastes({**self.limits.tastes, dish_id: how})
 
     def cart(self) -> Cart:
         _, state = self._checkout()
@@ -101,6 +117,9 @@ class Commerce:
             ):
                 raise CommerceError("Invalid replacement")
             state.items.pop(swap_out)
+        if quantity and dish_id in dishes and dish_id not in state.items:
+            self.use_saved_taste(dish_id)
+            state.tastes = self.limits.tastes
         result = state.add(dish_id, quantity, replace)
         if quantity:
             self.check_limits(result)

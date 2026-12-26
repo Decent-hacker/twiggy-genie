@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { cartLines, label, money, type Cart } from './chats'
+import { cartLines, kitchenNote, label, money, type Cart } from './chats'
 import { GroupOrder } from './GroupOrder'
 import { Icon } from './Icon'
 
@@ -43,6 +43,7 @@ export function CartPanel({ cart, busy, sheet, open, onClose, onSend, onRefresh 
               </li>
             ))}
           </ul>
+          {kitchenNote(cart) && <p className="g-taste">{kitchenNote(cart)}</p>}
           <dl className="g-sum">
             <div><dt>Total</dt><dd>{money(cart?.total ?? 0)}</dd></div>
             <div><dt>ETA</dt><dd>{cart?.eta_minutes ?? 0} min</dd></div>

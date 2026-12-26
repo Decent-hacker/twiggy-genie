@@ -2,7 +2,7 @@ from dataclasses import replace
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.mcp.contracts import Dish, Menu, Profile
+from app.mcp.contracts import Dish, Menu, Preferences, Profile
 from app.services.catalogue import menu, restaurants
 from app.services.match import name_words, part_rank, understand
 
@@ -31,8 +31,14 @@ class Filters(BaseModel):
         return self
 
 
-def search(profile: Profile, filters: Filters) -> list[Menu]:
-    """Return the three best matching dishes per open restaurant."""
+def search(
+    profile: Profile, filters: Filters, likes: Preferences | None = None
+) -> list[Menu]:
+    """Return the three best matching dishes per open restaurant.
+
+    ``likes`` decides what counts as best. It never adds or hides a restaurant.
+    """
+    likes = likes or Preferences()
     query = understand(filters.query)
     if filters.min_spice > 0 or filters.max_spice < 5:
         query = replace(query, min_spice=filters.min_spice, max_spice=filters.max_spice)
@@ -73,7 +79,12 @@ def search(profile: Profile, filters: Filters) -> list[Menu]:
         complete = True
         for rank in ranks:
             part = [
-                (score, -d.rating, d.price, d.id, d)
+                (
+                    score,
+                    likes.order(result.cuisine, d.rating, d.price, d.eta_minutes),
+                    d.id,
+                    d,
+                )
                 for d in eligible
                 if (score := rank(d.name, result.name, result.cuisine)) is not None
             ]
@@ -87,5 +98,6 @@ def search(profile: Profile, filters: Filters) -> list[Menu]:
             for *_, dish in sorted(matches):
                 best[dish.id] = dish
             result.dishes = list(best.values())[:3]
-            results.append((not complete, -result.rating, key, result))
+            other = result.cuisine not in likes.cuisines
+            results.append((not complete, other, -result.rating, key, result))
     return [row[-1] for row in sorted(results)]

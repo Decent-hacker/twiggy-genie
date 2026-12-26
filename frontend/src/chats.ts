@@ -4,12 +4,16 @@ export type Cart = {
   total: number
   eta_minutes: number
   lines?: CartLine[]
+  /** Requests for the whole order, from the profile. */
+  kitchen?: string[]
 }
 type Order = Cart & { order_id: string; status: string }
-export type Dish = { id: string; name: string; restaurant: string; price: number; eta_minutes: number; spice_level: number; diet: string }
+export type Dish = { id: string; name: string; restaurant: string; price: number; eta_minutes: number; spice_level: number; diet: string; favourite?: boolean }
 type Cards = { swap: boolean; quantity: number; dishes: Dish[] }
 /** Genie asks how this dish should be before it goes in the cart. */
 type Taste = { kind: 'spicy' | 'sweet'; dish: string }
+/** The dish got the answer that is saved in the profile. */
+type Seasoned = Taste & { level: 'less' | 'menu' | 'extra' }
 type Tool = { name: string; summary: string }
 
 export type GenieEvent =
@@ -22,6 +26,7 @@ export type GenieEvent =
   | { type: 'order'; order: Order; kept?: boolean }
   | ({ type: 'cards' } & Cards)
   | ({ type: 'taste' } & Taste)
+  | ({ type: 'seasoned' } & Seasoned)
   | { type: 'stopped' | 'usage' }
 
 export type Turn = {
@@ -38,6 +43,7 @@ export type Turn = {
   preview?: Cart
   cards?: Cards
   taste?: Taste
+  seasoned?: Seasoned
   stopped?: boolean
   error?: boolean
 }
@@ -55,6 +61,9 @@ export type Rewound = Chat & { notes: string[] }
 
 export const money = (n: number) => '₹' + n.toLocaleString('en-IN')
 export const label = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase())
+/** "For the kitchen: no onion, less oil" */
+export const kitchenNote = (cart?: Cart | null) => cart?.kitchen?.length ? `For the kitchen: ${cart.kitchen.join(', ')}` : ''
+export const levels = (kind: string) => ({ less: `Less ${kind}`, menu: 'As on the menu', extra: `Extra ${kind}` })
 export const chatPath = (id: string) => 'chats/' + encodeURIComponent(id)
 export const fromHash = () => new URLSearchParams(location.hash.slice(1)).get('c') || ''
 
@@ -81,6 +90,7 @@ export function applyEvent(turn: Turn, event: GenieEvent): Turn {
     case 'preview': return { ...turn, preview: event.cart }
     case 'cards': return { ...turn, cards: event }
     case 'taste': return { ...turn, taste: event }
+    case 'seasoned': return { ...turn, seasoned: event }
     case 'order': return { ...turn, orders: [...turn.orders, { ...event.order, kept: event.kept }] }
     case 'stopped': return { ...turn, stopped: true }
     case 'error': return { ...turn, error: true, text: [turn.text, event.text].filter(Boolean).join('\n') }

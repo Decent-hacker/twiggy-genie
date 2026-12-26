@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -41,6 +41,65 @@ class Profile(BaseModel):
         return values
 
 
+Level = Literal["ask", "less", "menu", "extra"]  # "ask" is a question for each dish.
+Cuisine = Literal[
+    "Biryani",
+    "Chinese",
+    "Desserts",
+    "Healthy",
+    "North Indian",
+    "Seafood",
+    "South Indian",
+    "Street Food",
+]
+Request = Literal["no onion", "no garlic", "no coriander", "less oil", "less salt"]
+KITCHEN: tuple[str, ...] = get_args(Request)
+
+
+class Preferences(BaseModel):
+    """What the user likes. Every answer is optional.
+
+    It changes what comes first and what the kitchen is asked for. It never decides
+    which dish is safe or allowed: that is the diet and the allergens in ``Profile``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    spice: Level = "ask"
+    sweet: Level = "ask"
+    cuisines: list[Cuisine] = Field(default_factory=list)
+    first: Literal["rating", "time", "price"] = "rating"
+    kitchen: list[Request] = Field(default_factory=list)
+
+    @field_validator("cuisines")
+    @classmethod
+    def in_one_order(cls, values):
+        return sorted(set(values))
+
+    @field_validator("kitchen")
+    @classmethod
+    def as_offered(cls, values):
+        return [text for text in KITCHEN if text in values]
+
+    def level(self, kind: str) -> Level:
+        """The saved answer for a "spicy" or a "sweet" dish."""
+        return self.sweet if kind == "sweet" else self.spice
+
+    def order(self, cuisine: str, rating: float, price: int, eta: int) -> tuple:
+        """Sort key: favourite food first, then what matters most to the user."""
+        by = {
+            "rating": (-rating, price),
+            "time": (eta, -rating, price),
+            "price": (price, -rating),
+        }
+        return (cuisine not in self.cuisines, *by[self.first])
+
+
+class Account(Profile):
+    """The saved profile, as its owner sees it."""
+
+    preferences: Preferences
+
+
 class Dish(BaseModel):
     id: str
     restaurant_id: str
@@ -81,6 +140,8 @@ class Cart(BaseModel):
     # Older stored orders contain only quantities, totals and ETA.
     restaurant_id: str | None = None
     lines: list[CartLine] = Field(default_factory=list)
+    # Requests for the whole order, from the user's profile.
+    kitchen: list[str] = Field(default_factory=list)
 
 
 SECOND_YES = (

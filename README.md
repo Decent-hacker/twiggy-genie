@@ -12,7 +12,7 @@ Twiggy Genie lets you find food, edit a cart and approve a simulated order in ch
 **A login with your own email and password.** Choose **New here? Create an account**. There is no shared login, because each account has one cart and two judges would edit each other's orders.
 
 1. Enter a unique made-up email and a test password of 10–128 characters.
-2. Choose **Bengaluru**, **Vegetarian** and **Peanut**. Enter `1500` for the budget and `Test Street` for the address. Leave coordinates blank.
+2. Choose **Bengaluru**, **Vegetarian** and **Peanut**. Enter `1500` for the budget and `Test Street` for the address. Leave coordinates blank and **Your taste** as it is.
 3. Select **Create account**. Send these messages one at a time.
 
 | Message | What to check |
@@ -47,6 +47,7 @@ Choose **No** to stop, or approve the latest preview to watch the simulated deli
 | Edit a message | The cart goes back to that point | Edit `make it two` with the pencil under it |
 | Rewind to here | Takes a message and everything after it out of the chat, even while Genie is answering | Press the arrow under one of your messages |
 | Spice and sweetness | Asked on the website before a dish is added. Shown in the cart, the preview and the order | Send `add D0001`, or add a dessert |
+| Your taste | Optional questions at signup and under **Profile**: spice, sweetness, favourite food, what comes first and requests for the kitchen | Choose **Tell Genie your taste** on the first screen |
 | Group orders | Host approves | [Start a group order](docs/api.md#group-orders) with a second account |
 | Weather | Open-Meteo | Choose **Suggest for the weather outside** |
 

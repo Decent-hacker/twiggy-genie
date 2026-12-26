@@ -40,6 +40,7 @@ The [models](backend/app/database/models.py) and [migrations](backend/db_migrati
 | `budget` | INTEGER | Must be positive, in rupees |
 | `latitude` | FLOAT | Nullable. API accepts −90 to 90 |
 | `longitude` | FLOAT | Nullable. API accepts −180 to 180 and requires both coordinates together |
+| `preferences` | JSONB | What the user likes. Database default `{}`, which means nothing was chosen |
 
 Evaluation users have no email or password. Their profiles are immutable.
 
@@ -65,7 +66,7 @@ Evaluation users have no email or password. Their profiles are immutable.
 | `invite_digest` | VARCHAR | Unique, nullable. SHA-256 digest of the current group link token |
 | `invite_until` | FLOAT | Nullable. Group link expires after one hour |
 
-All logins share the cart. A profile change clears the cart, pending approval and invite.
+All logins share the cart. A profile change clears the cart, pending approval and invite. A change to only `preferences` clears just the approval.
 
 ### orders
 
@@ -179,6 +180,17 @@ Genie says in the reply which of these kept something. Requests without `chat_id
 3. The answer is matched by code first: whole messages in English, Hindi and Hinglish, and Genie's own three answers in all 20 languages. Other wording goes through the planner's English translation.
 4. Then the budget, diet and allergens are checked again and the dish is added through `add_to_cart` like any other. A request that changes after a preview cancels that preview.
 5. “Preview order” or another dish without an answer means as on the menu. A search leaves the dish out, and Genie says so.
+
+## Saved taste
+
+The profile form asks five optional questions. `Preferences` in [contracts.py](backend/app/mcp/contracts.py) checks the answers, and only fixed choices are possible.
+
+- **Order of suggestions.** `Preferences.order` sorts dishes by favourite cuisine first, then by rating, time or price. [search.py](backend/app/services/search.py) and Genie both use it after the filters, so it can move a dish up but never let one in. A dish that matches the words exactly still comes first.
+- **Spice and sweetness.** `use_saved_taste` in [commerce.py](backend/app/services/commerce.py) puts the saved answer on a new dish, so an MCP client gets it as well. A message that says the opposite, such as “add a spicy dosa” from someone who likes it mild, wins for that dish. The page offers the other two answers, and they change only the dish that was just added.
+- **Requests for the kitchen.** They are read from the profile each time the cart is built and are part of what the user approves. If they change after a preview, that preview no longer counts. A dessert order leaves them out.
+- **Group orders.** The host's requests apply to the order. The host's spice level is not put on a guest's dish.
+
+`preferences` is not part of the `Profile` that decides which dishes are safe.
 
 ## Mixed-language turns and meal suggestions
 

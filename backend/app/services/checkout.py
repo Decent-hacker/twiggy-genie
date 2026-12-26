@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from secrets import token_urlsafe
 from time import time
@@ -15,6 +16,7 @@ class Session:
     pending: tuple[Preview, float] | None = None
     orders: dict[str, tuple[Order, float]] = field(default_factory=dict)
     tastes: dict = field(default_factory=dict)
+    kitchen: Sequence[str] = ()
 
     def cart(self, items: dict[str, int]) -> Cart:
         total = eta = 0
@@ -52,12 +54,15 @@ class Session:
             eta = max(eta, d["prep_minutes"] + minutes)
         if total > self.profile.budget:
             raise CommerceError("Cart exceeds profile budget")
+        # Nobody puts onion in a gulab jamun.
+        cooked = source and restaurants[source]["cuisine"] != "Desserts"
         return Cart(
             quantities=items,
             total=total,
             eta_minutes=eta,
             restaurant_id=source,
             lines=lines,
+            kitchen=list(self.kitchen) if cooked else [],
         )
 
     def add(self, key: str, qty: int, replace: bool) -> Cart:
@@ -106,6 +111,7 @@ class Session:
             or cart.total != preview.total
             or cart.eta_minutes != preview.eta_minutes
             or cart.lines != preview.lines
+            or cart.kitchen != preview.kitchen
             or cart.restaurant_id != preview.restaurant_id
             or not self.items
         ):

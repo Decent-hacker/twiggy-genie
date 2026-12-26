@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { cartLines, label, money, type Cart, type Dish, type Turn } from './chats'
+import { cartLines, kitchenNote, label, levels, money, type Cart, type Dish, type Turn } from './chats'
 import { Icon } from './Icon'
 import { findLanguage } from './languages'
 import { TextBox } from './TextBox'
@@ -121,11 +121,12 @@ export function Message({ turn, shown, last, busy, canConfirm, chips, playing, o
       )}
       {ready && last && turn.taste && !turn.stopped && (
         <div className="g-quick g-tastes" role="group" aria-label={`How ${turn.taste.kind} should ${turn.taste.dish} be?`}>
-          {[`Less ${turn.taste.kind}`, 'As on the menu', `Extra ${turn.taste.kind}`].map(answer => (
+          {Object.values(levels(turn.taste.kind)).map(answer => (
             <button key={answer} type="button" disabled={busy} onClick={() => onSend(answer)}>{answer}</button>
           ))}
         </div>
       )}
+      {ready && last && turn.seasoned && !turn.stopped && <Seasoned {...turn.seasoned} busy={busy} onSend={onSend} />}
       {ready && last && !turn.taste && chips.length > 0 && (
         <div className="g-quick" role="group" aria-label="Suggested next steps">
           {chips.map(c => <button key={c.label} type="button" disabled={busy} onClick={() => onSend(c.text)}>{c.label}</button>)}
@@ -135,12 +136,26 @@ export function Message({ turn, shown, last, busy, canConfirm, chips, playing, o
   </>
 }
 
+/** Says that the answer came from the profile, and offers the other two for this dish. */
+function Seasoned({ kind, dish, level, busy, onSend }: NonNullable<Turn['seasoned']> & Pick<Props, 'busy' | 'onSend'>) {
+  const answers = levels(kind)
+  return (
+    <div className="g-quick g-tastes" role="group" aria-label={`Change how ${kind} ${dish} should be`}>
+      <span className="g-muted">{answers[level]}, from your profile. Only this time:</span>
+      {Object.values(answers).filter(answer => answer !== answers[level]).map(answer => (
+        <button key={answer} type="button" disabled={busy} onClick={() => onSend(answer)}>{answer}</button>
+      ))}
+    </div>
+  )
+}
+
 function DishCard({ dish, action, busy, onPick }: { dish: Dish; action: string; busy: boolean; onPick: () => void }) {
   return (
     <li className="g-dish">
       <span className={'g-diet' + (dish.diet === 'nonveg' ? ' g-nonveg' : dish.diet.startsWith('egg') ? ' g-egg' : '')}>{DIET[dish.diet] ?? label(dish.diet)}</span>
       <strong>{dish.name}</strong>
       <span className="g-muted">{dish.restaurant}</span>
+      {dish.favourite && <span className="g-fav">Food you like</span>}
       <span className="g-facts">{money(dish.price)} · {dish.eta_minutes} min</span>
       <span className="g-spice">{SPICE[dish.spice_level]}<span aria-hidden="true">{'●'.repeat(dish.spice_level)}{'○'.repeat(5 - dish.spice_level)}</span></span>
       <button type="button" className="g-primary" disabled={busy} aria-label={`${action} ${dish.name}`} onClick={onPick}>{action}</button>
@@ -170,6 +185,7 @@ function CartCard({ cart, title }: { cart: Cart; title?: string }) {
           <li key={l.dish_id}><span>{l.quantity} × {l.name}{l.taste && <small className="g-taste">{label(l.taste)}</small>}</span><span>{l.subtotal ? money(l.subtotal) : ''}</span></li>
         ))}
       </ul>
+      {kitchenNote(cart) && <p className="g-taste">{kitchenNote(cart)}</p>}
       <div className="g-card-total"><span>Total · {cart.eta_minutes} min</span><strong>{money(cart.total)}</strong></div>
     </div>
   )

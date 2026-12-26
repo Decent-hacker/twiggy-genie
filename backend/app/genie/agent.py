@@ -32,7 +32,7 @@ from app.genie.phrases import LABELS, AllergenQuestion, allergen_question, asks_
 from app.genie.planner import Intent
 from app.genie.replies import in_hinglish
 from app.genie.weather_rank import COOL, HOT, RAIN, rank_for_weather
-from app.mcp.contracts import Cart, Profile
+from app.mcp.contracts import Cart, Preferences, Profile
 from app.services.catalogue import allowed, dishes, restaurants, travel
 from app.services.errors import CommerceError
 from app.services.match import Query, base, named, part_rank, relevance, understand
@@ -56,6 +56,8 @@ class Conversation:
     # Dishes that are not in the cart yet: [id, quantity, taste]. The taste is None
     # until the user has said how spicy or sweet it should be.
     asking: list[list] = field(default_factory=list)
+    # The dishes added last, for "make it extra spicy".
+    last: list[str] = field(default_factory=list)
 
 
 def filters(i: Intent, name: str) -> Query:
@@ -75,6 +77,15 @@ def fits_diet(query: Query, dish: dict) -> bool:
         and (not query.nonveg or dish["veg_type"] != "veg")
         and (not query.jain or dish["jain_friendly"])
     )
+
+
+def cuisine_of(dish: dict) -> str:
+    return restaurants[dish["restaurant_id"]]["cuisine"]
+
+
+def told(dish: dict, query: Query) -> bool:
+    """The message itself says how spicy, such as "add something mild"."""
+    return taste.kind(dish) == "spicy" and (query.min_spice > 0 or query.max_spice < 5)
 
 
 def taste_key(request: str) -> str:
@@ -198,6 +209,7 @@ class Agent:
         cards: bool = False,
         note: Callable[[dict[str, str]], Awaitable] | None = None,
         ask_taste: bool = False,
+        likes: Preferences | None = None,
     ):
         self.state = state
         self.call = call
@@ -207,6 +219,7 @@ class Agent:
         self.cards = cards
         self.note = note
         self.ask_taste = ask_taste
+        self.likes = likes or Preferences()
         self.asked = False  # This reply asks how a dish should taste.
         self.saved_budget = 0
 
@@ -245,10 +258,10 @@ class Agent:
         text = re.sub("[\u200e\u200f\u2066-\u2069]", "", text)
         pending, state.pending = state.pending, None
         previous = state.language
-        if state.asking and not hint:
+        if (kind := self.about()) and not hint:
             # "Menos picante" is Spanish and Portuguese. It answers what we asked.
             current.set(previous)
-            hint = previous if self.offered(text) else None
+            hint = previous if self.offered(text, kind) else None
         written = written_in(text, hint, previous)
         state.language = reply_in(text, hint, previous)
         current.set(state.language)
@@ -279,6 +292,8 @@ class Agent:
             level = "menu" if said == "yes" or agreed in YES else self.level(raw)
             if level:
                 return reply_with(await self.tasted(level))
+        elif reply := await self.taste_again(raw):
+            return in_hinglish(reply) if roman and normalize(text) != text else reply
         if said == "question" or (agreed in YES and asks(raw)):
             return say("yes_was_a_question")
         if said == "yes" or agreed in YES:
@@ -340,15 +355,71 @@ class Agent:
     # --- how spicy or how sweet ---------------------------------------------
 
     def wants_taste(self, dish: dict, cart: dict, query: Query) -> bool:
-        """Ask only if there is something to choose and the user has not said it."""
+        """Ask only if there is something to choose and nobody has said it yet."""
         kind = taste.kind(dish)
-        told = kind == "spicy" and (query.min_spice > 0 or query.max_spice < 5)
         return bool(
             self.ask_taste
             and kind
-            and not told
+            and self.likes.level(kind) == "ask"
+            and not told(dish, query)
             and dish["id"] not in cart["quantities"]
         )
+
+    async def by_profile(self, picked: list[tuple[dict, Query]], cart: dict) -> dict:
+        """What to show if these dishes get the answer that is saved in the profile.
+
+        The shop applies it, for every client. "Add something spicy" is stronger than
+        "less spicy" in the profile, so for that dish the shop is told not to.
+        """
+        new = [(d, q) for d, q in picked if d["id"] not in cart["quantities"]]
+        # One restaurant, so one kind. A plain idli next to a dosa has none.
+        kind = next((k for d, _ in picked if (k := taste.kind(d))), "")
+        level = self.likes.level(kind)
+        if not kind or level == "ask":
+            return {}
+
+        def against(query: Query) -> bool:
+            return kind == "spicy" and (
+                query.min_spice > 0 if level == "less" else query.max_spice < 5
+            )
+
+        if other := {d["id"]: "" for d, q in new if against(q)}:
+            await self.keep(other)
+        names = [d["name"] for d, q in new if taste.kind(d) and not against(q)]
+        if not names:
+            return {}
+        return {
+            "type": "seasoned",
+            "kind": kind,
+            "dish": listing(names),
+            "level": level,
+        }
+
+    def added(self, ids: list[str], seasoned: dict) -> None:
+        self.state.last = [key for key in ids if taste.kind(dishes[key])]
+        if seasoned:
+            self.emit(**seasoned)
+
+    async def keep(self, tastes: dict[str, str]) -> None:
+        if self.note:
+            await self.note(tastes)
+
+    async def taste_again(self, text: str) -> str:
+        """ "Extra spicy" after a dish was added changes that dish."""
+        kind = self.about()
+        if not self.ask_taste or not kind:
+            return ""
+        level = self.offered(text, kind) or taste.change(text, kind)
+        if not level:
+            return ""
+        cart = await self.call("view_cart")
+        here = [key for key in self.state.last if key in cart["quantities"]]
+        if not here:
+            return ""
+        await self.keep(dict.fromkeys(here, taste.request(level, kind)))
+        cart = await self.call("view_cart")
+        self.emit(type="cart", cart=cart)
+        return await self.preview(cart)
 
     def ask(self, asking: list[list]) -> str:
         """Ask about the next dish. Nothing is added until every dish has an answer."""
@@ -376,9 +447,14 @@ class Agent:
     def open_dish(self) -> list:
         return next(item for item in self.state.asking if item[2] is None)
 
-    def offered(self, text: str) -> str:
+    def about(self) -> str:
+        """Spicy or sweet, for the dish that an answer such as "less" is about."""
+        state = self.state
+        keys = [self.open_dish()[0]] if state.asking else state.last
+        return taste.kind(dishes[keys[0]]) if keys else ""
+
+    def offered(self, text: str, kind: str) -> str:
         """The level, if this is one of the three answers in our own question."""
-        kind = taste.kind(dishes[self.open_dish()[0]])
         answers = {
             "less": say(taste_key(f"less {kind}")),
             "menu": say("taste_menu"),
@@ -388,7 +464,7 @@ class Agent:
 
     def level(self, text: str) -> str:
         kind = taste.kind(dishes[self.open_dish()[0]])
-        return self.offered(text) or taste.level(text, kind)
+        return self.offered(text, kind) or taste.level(text, kind)
 
     async def tasted(self, level: str) -> str:
         """The user answered for one dish. Ask about the next one or add them all."""
@@ -415,8 +491,8 @@ class Agent:
         if cart["total"] + cost > profile.budget:
             raise CommerceError(f"That exceeds your ₹{profile.budget} budget.")
         for key, quantity, how in asking:
-            if self.note and key not in cart["quantities"]:
-                await self.note({key: how or ""})
+            if key not in cart["quantities"]:
+                await self.keep({key: how or ""})
             cart = await self.call(
                 "add_to_cart",
                 dish_id=key,
@@ -424,6 +500,7 @@ class Agent:
                 expected=cart["quantities"],
             )
             self.emit(type="cart", cart=cart)
+        self.added([key for key, _, _ in asking], {})
         return cart
 
     async def meanwhile(
@@ -847,6 +924,9 @@ class Agent:
                 ]
                 if any(how is None for _, _, how in asking):
                     return self.ask(asking)
+                names = [filters(i, name) for _, name in i.items]
+                pairs = list(zip(picked, names, strict=True))
+                seasoned = await self.by_profile(pairs, cart)
                 for (quantity, _), dish in zip(i.items, picked, strict=True):
                     cart = await self.call(
                         "add_to_cart",
@@ -855,6 +935,7 @@ class Agent:
                         expected=cart["quantities"],
                     )
                     self.emit(type="cart", cart=cart)
+                self.added([d["id"] for d in picked], seasoned)
                 self.state.options = []
                 return await self.preview(cart)
         if lowest:
@@ -1125,8 +1206,12 @@ class Agent:
         candidates.sort(
             key=lambda pair: (
                 rank(pair[0]["name"], pair[1], "") != 0,  # exact dish first
-                -pair[0]["rating"],
-                pair[0]["price"],
+                *self.likes.order(
+                    cuisine_of(pair[0]),
+                    pair[0]["rating"],
+                    pair[0]["price"],
+                    pair[0]["eta_minutes"],
+                ),
                 pair[0]["id"],
             )
         )
@@ -1141,8 +1226,7 @@ class Agent:
                 for part in parsed.parts:
                     matches = part_rank(part)
                     for d, name in candidates:
-                        cuisine = restaurants[d["restaurant_id"]]["cuisine"]
-                        if matches(d["name"], name, cuisine) is None:
+                        if matches(d["name"], name, cuisine_of(d)) is None:
                             continue
                         if (d, name) not in first:
                             first.append((d, name))
@@ -1174,6 +1258,11 @@ class Agent:
                             "spice_level": d["spice_level"],
                             "diet": d["veg_type"],
                         }
+                        | (
+                            {"favourite": True}
+                            if cuisine_of(d) in self.likes.cuisines
+                            else {}
+                        )
                         for d, r in candidates[:3]
                     ],
                 )
@@ -1199,6 +1288,7 @@ class Agent:
         selected = candidates[0][0]
         if not swap and self.wants_taste(selected, cart, parsed):
             return self.ask([[selected["id"], quantity, None]])
+        seasoned = await self.by_profile([(selected, parsed)], cart)
         updated = await self.call(
             "add_to_cart",
             dish_id=selected["id"],
@@ -1207,5 +1297,6 @@ class Agent:
             expected=cart["quantities"],
         )
         self.emit(type="cart", cart=updated)
+        self.added([selected["id"]], seasoned)
         self.state.options = []
         return await self.preview(updated)
