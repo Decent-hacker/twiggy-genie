@@ -1,38 +1,14 @@
 # AI usage log
 
-## What I decided and checked
+AI assistants wrote most of the code in this repository. This page says who did what, what was checked and what went wrong.
 
-### Which design choice did I make myself?
+## What the developer decided
 
-_To be written by me._
-
-### Which AI suggestion did I reject, and why?
-
-_To be written by me._
-
-### How did I check the generated code?
-
-_To be written by me._
-
-### What failure did I reproduce?
-
-_To be written by me._
-
-### How did I test checkout consent?
-
-_To be written by me._
-
-### What did I verify about the evaluation score?
-
-_To be written by me._
-
-## Phase 5
-
-Claude Code implemented the HTTP runner (`cl-1224-5015d5`), catalogue scorer (`cl-1224-f12c8a`), reports (`cl-1224-444c5b`) and associated tests in parallel Switchboard worktrees. Twiggy's AI coding assistant integrated the modules, added option and cost telemetry, tightened checks for stale previews, unsolicited purchases, ETA and quantities, and verified the reports against raw catalogue data. The offline run exposed a missing named-restaurant clarification. The fallback parser now checks the venue before asking for a different one.
-
-## Phase 3
-
-Claude Code worked in parallel through Switchboard. Job `cl-1223-246261` wrote MCP contract tests. Job `cl-1223-d7e2fd` extended the Python client for HTTPS and private CAs. Twiggy's AI coding assistant integrated both, corrected the test budget for quantity edits and added stricter argument, transport, checkout and isolation tests. The SDK accepted extra fields and coerced some quantities. Strict fields and explicit argument checks now reject those calls before mutation. Verification included the official Inspector CLI and a separate HTTPS client container.
+- **How to work.** One phase at a time, each in its own pull request. One assistant leads and others get bounded jobs, whose results the lead has to check. No assistant pushes or deploys without the developer's yes.
+- **The dataset and the scoring stay as they are.** The developer asked for 40 of 40 without touching either. An [audit](../scripts/eval_ceiling.py) showed that no dish can pass the last four rows, so the score is reported as 36.
+- **Testing everything again before Phase 9 was pushed.** The developer asked for the finished phases to be run again first. That check found "show me dosa" returning Gulab Jamun, which the 40 intents had missed. It was fixed before the push.
+- **Microphone on the server.** The developer tapped the mic and got "speech service is unreachable". Speech now goes through our own server. The developer chose Sarvam first for Indian languages, with Gemini for the rest and as the backup.
+- **Features outside the brief.** Editing an earlier message, 20 languages with auto-detect and a wake phrase of your choice were the developer's ideas.
 
 ## Phase 0
 
@@ -40,7 +16,7 @@ Twiggy's AI coding assistant wrote the local catalogue importer, checkout simula
 
 Claude Code reviewed sample intents through Switchboard. A direct count found 13 distinct request texts across 40 rows, correcting its initial count of 10. A separate review identified missing confirmation expiry coverage in the HTTP smoke test. The service test covers the 300-second boundary. HTTP expiry remains a follow-up.
 
-The first checkout smoke test failed because the client expected a top-level confirmation ID. The SDK wraps the placement union in `result`. The client now checks for errors before reading that wrapper. This was an integration failure. Agent evaluation is still pending.
+The first checkout smoke test failed because the client expected a top-level confirmation ID. The SDK wraps the placement union in `result`. The client now checks for errors before reading that wrapper. This was an integration failure, found before the agent evaluation existed.
 
 Claude flagged a possible second-start failure. Running the HTTP test twice in one Python process reproduced the SDK's one-use session manager error. The app factory now creates a separate MCP server and session store for each app instance.
 
@@ -50,11 +26,19 @@ Twiggy's AI coding assistant implemented PostgreSQL persistence, account routes,
 
 ## Phase 2
 
-Twiggy's AI coding assistant added the shared commerce service, REST endpoints, simulator and regression tests. Claude Code reviewed edge cases through Switchboard and flagged the default spice filter. A count of the original JSON found 430 dishes at level zero. A search for Rasmalai at R007 failed before the fix. Both transports now support levels 0–5, and the regression test compares their results. This is a catalogue failure, separate from the pending agent evaluation.
+Twiggy's AI coding assistant added the shared commerce service, REST endpoints, simulator and regression tests. Claude Code reviewed edge cases through Switchboard and flagged the default spice filter. A count of the original JSON found 430 dishes at level zero. A search for Rasmalai at R007 failed before the fix. Both transports now support levels 0–5, and the regression test compares their results. This is a catalogue failure, separate from the agent evaluation in Phase 5.
+
+## Phase 3
+
+Claude Code worked in parallel through Switchboard. Job `cl-1223-246261` wrote MCP contract tests. Job `cl-1223-d7e2fd` extended the Python client for HTTPS and private CAs. Twiggy's AI coding assistant integrated both, corrected the test budget for quantity edits and added stricter argument, transport, checkout and isolation tests. The SDK accepted extra fields and coerced some quantities. Strict fields and explicit argument checks now reject those calls before mutation. Verification included the official Inspector CLI and a separate HTTPS client container.
 
 ## Phase 4
 
 Claude Code implemented the React chat and cart in Switchboard job `cl-1224-f8ad08` and the Gemini intent planner in `cl-1224-ed299e`. Twiggy's AI coding assistant integrated both, implemented the MCP client, conversation flow, cart limits, approvals, order memory and status stream, and added integration tests. The initial model returned HTTP 404 for generation despite a successful metadata request. A synthetic function call succeeded on `gemini-3.1-flash-lite`. Chrome checks covered desktop and mobile checkout and a live status change.
+
+## Phase 5
+
+Claude Code implemented the HTTP runner (`cl-1224-5015d5`), catalogue scorer (`cl-1224-f12c8a`), reports (`cl-1224-444c5b`) and associated tests in parallel Switchboard worktrees. Twiggy's AI coding assistant integrated the modules, added option and cost telemetry, tightened checks for stale previews, unsolicited purchases, ETA and quantities, and verified the reports against raw catalogue data. The offline run exposed a missing named-restaurant clarification. The fallback parser now checks the venue before asking for a different one.
 
 ## Phase 6
 
