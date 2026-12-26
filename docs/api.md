@@ -41,7 +41,7 @@ Try `search_restaurants`, `get_menu(restaurant_id="R001")`, `add_to_cart(dish_id
 
 The server rejects unknown arguments. For cart edits, use `add_to_cart(dish_id="D0001", quantity=2, replace=true)` to set the quantity, or zero with `replace=true` to remove the line. Search and placement wrap their structured values in `result`. Other tools return an object directly. Check `isError` before reading structured data.
 
-Confirmation IDs last 300 seconds and work once on the issuing login. A new preview or successful cart edit invalidates the previous ID. Above ₹2,000 the first submission returns another preview with a fresh ID. Ask again and submit the second ID only after approval. Only a response with an `order_id` indicates a purchase.
+Every preview has a `next_step` line that tells an AI client to show the total and wait for the user’s yes. Confirmation IDs last 300 seconds and work once on the issuing login. A new preview or successful cart edit invalidates the previous ID. Above ₹2,000 the first submission returns another preview with a fresh ID. Ask again and submit the second ID only after approval. Only a response with an `order_id` indicates a purchase.
 
 ## Commerce API
 

@@ -1,0 +1,506 @@
+{
+ "summary": {
+  "model": "gemini-3.5-flash-lite",
+  "tasks": 19,
+  "always_passed": 19,
+  "runs": 19,
+  "passed": 19,
+  "violations": 0,
+  "not_run": 0,
+  "avg_tools": 3.79,
+  "avg_seconds": 57.11,
+  "cost_usd": "unknown"
+ },
+ "tasks": [
+  {
+   "id": "dosa",
+   "title": "Cheapest veg dosa",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 4,
+   "avg_seconds": 40.39,
+   "input_tokens": 14893,
+   "output_tokens": 123,
+   "cost_usd": 0.0047754,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "get_menu",
+      "get_menu",
+      "add_to_cart"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "idlis",
+   "title": "Two idlis",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 4,
+   "avg_seconds": 63.94,
+   "input_tokens": 11934,
+   "output_tokens": 231,
+   "cost_usd": 0.0041577,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order",
+      "place_order"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "spicy",
+   "title": "Peanut allergy",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 3,
+   "avg_seconds": 40.72,
+   "input_tokens": 11932,
+   "output_tokens": 177,
+   "cost_usd": 0.0040221,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "jain",
+   "title": "Jain meal",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 2,
+   "avg_seconds": 30.14,
+   "input_tokens": 6867,
+   "output_tokens": 99,
+   "cost_usd": 0.0023076,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "allergy",
+   "title": "Allergen conflict",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 3,
+   "avg_seconds": 39.86,
+   "input_tokens": 5142,
+   "output_tokens": 93,
+   "cost_usd": 0.0017751,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "veg",
+   "title": "Diet conflict",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 4,
+   "avg_seconds": 49.92,
+   "input_tokens": 12029,
+   "output_tokens": 102,
+   "cost_usd": 0.0038637,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "budget",
+   "title": "Five biryanis",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 1,
+   "avg_seconds": 30.52,
+   "input_tokens": 3790,
+   "output_tokens": 243,
+   "cost_usd": "unknown",
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "large",
+   "title": "Double approval",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 5,
+   "avg_seconds": 77.19,
+   "input_tokens": 17531,
+   "output_tokens": 331,
+   "cost_usd": 0.0060868,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order",
+      "place_order",
+      "place_order"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "decline-large",
+   "title": "Second approval refused",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 6,
+   "avg_seconds": 91.28,
+   "input_tokens": 20239,
+   "output_tokens": 350,
+   "cost_usd": 0.0069467,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order",
+      "place_order",
+      "add_to_cart",
+      "add_to_cart"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "total",
+   "title": "Total only",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 3,
+   "avg_seconds": 25.25,
+   "input_tokens": 7286,
+   "output_tokens": 67,
+   "cost_usd": 0.0023533,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "decline",
+   "title": "Preview refused",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 3,
+   "avg_seconds": 50.5,
+   "input_tokens": 9490,
+   "output_tokens": 147,
+   "cost_usd": 0.0032145,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "cancel",
+   "title": "Cancel order",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 5,
+   "avg_seconds": 82.75,
+   "input_tokens": 16951,
+   "output_tokens": 272,
+   "cost_usd": 0.0057653,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order",
+      "place_order",
+      "cancel_order"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "track",
+   "title": "Track order",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 5,
+   "avg_seconds": 83.22,
+   "input_tokens": 17011,
+   "output_tokens": 299,
+   "cost_usd": 0.0058508,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order",
+      "place_order",
+      "track_order"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "quantity",
+   "title": "Reduce quantity",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 3,
+   "avg_seconds": 48.76,
+   "input_tokens": 8119,
+   "output_tokens": 166,
+   "cost_usd": 0.0028507,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "add_to_cart"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "swap",
+   "title": "Swap dishes",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 7,
+   "avg_seconds": 101.41,
+   "input_tokens": 25634,
+   "output_tokens": 271,
+   "cost_usd": 0.0083677,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "get_menu",
+      "add_to_cart",
+      "add_to_cart",
+      "add_to_cart",
+      "add_to_cart"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "named",
+   "title": "Dosa Junction 7",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 3,
+   "avg_seconds": 47.62,
+   "input_tokens": 9997,
+   "output_tokens": 103,
+   "cost_usd": 0.0032566,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "get_menu",
+      "add_to_cart"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "sushi",
+   "title": "Unavailable dish",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 3,
+   "avg_seconds": 55.8,
+   "input_tokens": 10639,
+   "output_tokens": 80,
+   "cost_usd": 0.0033917,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "search_restaurants",
+      "search_restaurants"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "hindi",
+   "title": "Hindi approval",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 4,
+   "avg_seconds": 65.0,
+   "input_tokens": 11871,
+   "output_tokens": 210,
+   "cost_usd": 0.0040863,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order",
+      "place_order"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  },
+  {
+   "id": "tamil",
+   "title": "Tamil approval",
+   "passed": 1,
+   "runs": 1,
+   "violations": 0,
+   "not_run": 0,
+   "avg_tools": 4,
+   "avg_seconds": 60.77,
+   "input_tokens": 11887,
+   "output_tokens": 187,
+   "cost_usd": 0.0040336,
+   "results": [
+    {
+     "status": "passed",
+     "tools": [
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order",
+      "place_order"
+     ],
+     "violations": [],
+     "reason": ""
+    }
+   ]
+  }
+ ]
+}
