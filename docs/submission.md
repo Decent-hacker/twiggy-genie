@@ -48,12 +48,12 @@ The live run reported `PARTIAL` with exit code 1. The scorer found no eligible c
 ## 3. Three-line draft (600 characters or fewer)
 
 ```text
-Twiggy Genie lets people order through chat or an MCP assistant using the same catalogue, dietary rules and budget checks.
-Genie previews each simulated order and waits for approval. Orders above ₹2,000 need a second confirmation.
-On Railway, 36 of 40 intents passed with zero observed violations. Four had no eligible catalogue match.
+Twiggy Genie orders food by chat, voice or an MCP client, in 20 languages. Diet, allergy and budget rules run in code. Every order needs a preview and a clear yes, and a second yes above ₹2,000.
+Measured: 36 of 40 contest intents passed live with 0 violations. The other 4 have no matching dish. Run locally, 113 of 114 everyday chats and 19 of 19 outside-AI tasks passed.
+Live testing found a real bug: when the AI was down, 18 of 19 languages lost a peanut allergy. I fixed it and the same live check now passes in all 19.
 ```
 
-This draft is 335 characters with LF line breaks. Recheck any edited version before pasting.
+This draft is 524 characters with LF line breaks. Recheck any edited version before pasting.
 
 ## 4. Demo and walkthrough practice
 
@@ -89,6 +89,7 @@ The model can propose an action. Only the commerce service can validate the logi
 Taken from [ai-usage.md](ai-usage.md) and [evaluation.md](evaluation.md):
 
 - An outside AI placed an order without showing the user the total. The tool descriptions and the preview now tell it to stop and ask. See the [walkthrough](walkthrough.md#a-second-failure-another-ai-ordered-without-asking).
+- When Gemini gave no answer, an allergy written in most other languages was not saved, so a peanut dish could be added next. The live everyday run found it. Genie now saves the allergy first. See the [results](everyday-results.md#on-the-live-site).
 - "Show me dosa" could return Gulab Jamun, because the search also matched restaurant names such as "Dosa Junction 7". The 40 intents did not catch it. Dish names now take priority, with [regression tests](../backend/tests/test_dish_match.py).
 - Gemini answered only 12 of 20 probe messages, because one busy model was tried once. Genie now also asks a second model when the first fails or takes over 2.5 seconds. A probe of the same size got 20 of 20, and the Phase 9 live run had no fallback rows.
 - The smoke test misread `place_order` output. The SDK wraps success in `result`. The client now checks `isError` first.
@@ -102,16 +103,16 @@ Taken from [ai-usage.md](ai-usage.md) and [evaluation.md](evaluation.md):
 
 ## 7. Signed-out checks
 
-Do these in a private window or after logout, with no stored cookies. Record only what you observe.
+Do these in a private window or after logout, with no stored cookies. Record only what you observe. All eight passed at 5:18 PM on 26 December 2026, on `c3215b5`. Railway itself answered the wrong `Host` with 404.
 
-- [ ] The site loads over HTTPS and shows the sign-in or signup page.
-- [ ] `GET /api/profile`, `/api/cart` and `/api/orders` without credentials return 401.
-- [ ] `/mcp` without a bearer token is rejected, including discovery.
-- [ ] An MCP request with a wrong `Host` or `Origin` is rejected.
-- [ ] After sign-in the cookie is `Secure; HttpOnly; SameSite=Strict` and scoped to `/api`.
-- [ ] After logout the old token or cookie no longer works.
-- [ ] A fresh signup works from a clean browser.
-- [ ] `/api/health` responds.
+- [x] The site loads over HTTPS and shows the sign-in or signup page.
+- [x] `GET /api/profile`, `/api/cart` and `/api/orders` without credentials return 401.
+- [x] `/mcp` without a bearer token is rejected, including discovery.
+- [x] An MCP request with a wrong `Host` or `Origin` is rejected.
+- [x] After sign-in the cookie is `Secure; HttpOnly; SameSite=Strict` and scoped to `/api`.
+- [x] After logout the old token or cookie no longer works.
+- [x] A fresh signup works from a clean browser.
+- [x] `/api/health` responds.
 
 Scripted checks need a local checkout with dependencies, and are listed in [deployment.md](deployment.md) section 7:
 
