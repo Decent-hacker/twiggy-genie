@@ -1,6 +1,6 @@
 # Railway deployment runbook
 
-Operator steps for running Twiggy Genie (API, MCP at `/mcp`, built frontend) on Railway from the repo `Dockerfile`. The live version is `c3215b5` since 26 December 2026. The [live report](live-evaluation.md) is from the version before it, `39bbcd0`.
+Operator steps for running Twiggy Genie (API, MCP at `/mcp`, built frontend) on Railway from the repo `Dockerfile`. The live version is `b709345` since 27 December 2026. The [live report](live-evaluation.md) is from an earlier version, `39bbcd0`. Some IDs in these documents are [older ones](progress.md#commit-ids).
 
 ## 1. Topology and hard constraints
 
