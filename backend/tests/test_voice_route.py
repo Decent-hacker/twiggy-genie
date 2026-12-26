@@ -215,3 +215,56 @@ def test_free_test_accounts_cannot_use_paid_speech(api):
     headers = {**auth(token), "Content-Type": "audio/webm"}
     error(client.post(URL, headers=headers, content=WEBM), 403, "failed")
     assert not calls
+
+
+def test_wake_duration_and_shared_site_limit(api, monkeypatch):
+    client, calls = api
+    monkeypatch.setenv("TWIGGY_VOICE_GLOBAL_PER_MINUTE", "3")
+    monkeypatch.setenv("TWIGGY_VOICE_PER_USER_PER_MINUTE", "1")
+
+    def send(ms, purpose="wake"):
+        clip = b"OggS\0\0" + (ms * 48).to_bytes(8, "little")
+        return client.post(
+            URL + "?purpose=" + purpose,
+            headers={**WEB, "Content-Type": "audio/ogg"},
+            content=clip,
+        )
+
+    assert send(500, "unknown").status_code == 422
+    error(send(399), 422, "too_quiet")
+    error(send(3501), 413, "too_long")
+    assert send(400).status_code == send(3500).status_code == 200
+    assert send(200, "dictation").status_code == 200
+    error(send(500), 429, "busy")
+    assert len(calls) == 3
+
+
+def test_wake_rolling_limits(api, monkeypatch):
+    from app.api import voice
+
+    client, calls = api
+    now = 0
+    monkeypatch.setattr(voice, "monotonic", lambda: now)
+    monkeypatch.setenv("TWIGGY_WAKE_GLOBAL_PER_DAY", "13")
+
+    def send():
+        return client.post(
+            URL + "?purpose=wake", headers=WEB, content=WEBM + cluster(500)
+        )
+
+    for _ in range(12):
+        assert send().status_code == 200
+    error(send(), 429, "busy")
+    now = 60
+    assert send().status_code == 200
+    client.post(
+        "/api/auth/signup",
+        json={**SIGNUP, "email": "wake@example.com"},
+        headers={"X-Twiggy-Client": "web"},
+    ).raise_for_status()
+    response = send()
+    assert response.status_code == 429 and response.json()["detail"]["code"] == "busy"
+    assert int(response.headers["Retry-After"]) == 86400 - 60
+    now = 86400
+    assert send().status_code == 200
+    assert len(calls) == 14

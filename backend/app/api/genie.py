@@ -273,6 +273,7 @@ async def run_saved(app, key, token, turn: Turn, reply: Reply, emit):
     state.touched = monotonic()
     for remembered, value in start.memory.items():
         setattr(state, remembered, value)
+    state.turn = start.turn_id
     if turn.edit_turn_id:
         state.pending = None
 

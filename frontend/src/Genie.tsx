@@ -3,8 +3,9 @@ import './genie.css'
 import { CartPanel } from './CartPanel'
 import {
   api, applyEvent, cartLines, chatPath, displayMessages, fromHash, label, money, newTurn, readStream, request, RequestError,
-  restore, trackingId, type Cart, type Chat, type ChatItem, type GenieEvent, type Turn
+  restore, trackingId, type Cart, type Chat, type ChatItem, type ChatRef, type GenieEvent, type Turn
 } from './chats'
+import { HandsFreeBar } from './HandsFreeBar'
 import { Icon } from './Icon'
 import { MealPrompts } from './MealPrompts'
 import { Message } from './Message'
@@ -41,6 +42,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
   const [version, setVersion] = useState(0)
   const [announce, setAnnounce] = useState(false)
   const [away, setAway] = useState(false)
+  const [handsFree, setHandsFree] = useState(false)
   const narrow = useMedia('(max-width: 1100px)')
   const phone = useMedia('(max-width: 820px)')
   const view = useRef<View>({ id: '', busy: false })
@@ -169,7 +171,8 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
     setListOpen(false)
   }
 
-  async function send(raw: string, { heard, edit }: { heard?: string; edit?: Turn } = {}) {
+  /** Returns where the reply is saved, once it is complete and still on screen. */
+  async function send(raw: string, { heard, edit, spoken: aloud }: { heard?: string; edit?: Turn; spoken?: boolean } = {}): Promise<ChatRef | undefined> {
     const here = view.current
     const message = raw.trim()
     if (!message || here.busy || loading) return
@@ -217,7 +220,8 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
         }
       }
       const res = await request('genie', 'POST', {
-        message, chat_id: here.id, edit_turn_id: edit?.id, language: asked, preview_id: approval || undefined
+        message, chat_id: here.id, edit_turn_id: edit?.id, language: asked, preview_id: approval || undefined,
+        input: aloud ? 'voice' : undefined
       })
       await readStream(res, '\n', line => {
         const event: GenieEvent = JSON.parse(line)
@@ -230,11 +234,12 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
       loadCart()
       if (!current()) return
       setBusy(false)
+      if (aloud) return { chat: here.id, turn: turnId }
       speak(turnId, spoken, findLanguage(replyLanguage)?.locale)
     } catch (error) {
       here.busy = false
       if (!current()) return
-      if (turnId) return void open(here.id) // The server is still answering, or has finished.
+      if (turnId) { void open(here.id); return } // The server is still answering, or has finished.
       setBusy(false)
       setTurns(before)
       setNotice(reason(error))
@@ -317,6 +322,8 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
           </div>
           {away && <button type="button" className="g-latest" onClick={() => { toEnd(); boxRef.current?.focus() }}><Icon name="down" />Latest</button>}
           {notice && <p className="g-notice" role="alert" dir="auto">{notice}</p>}
+          <HandsFreeBar language={language} hush={hush} onActive={setHandsFree}
+            send={(text, heard) => send(text, { heard, spoken: true })} />
           <form className="g-form" onSubmit={e => { e.preventDefault(); submit() }}>
             <TextBox ref={boxRef} value={input} placeholder="Ask Genie…" aria-label="Message Genie" autoComplete="off" onSubmit={submit}
               onChange={e => {
@@ -324,7 +331,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
                 setTyped(n => n + 1)
                 if (voice) setVoice(e.target.value ? { ...voice, edited: true } : undefined)
               }} />
-            <VoiceInput busy={busy} onDraft={draft} language={language} onLanguage={setLanguage}
+            <VoiceInput busy={busy || handsFree} onDraft={draft} language={language} onLanguage={setLanguage}
               edited={voice?.edited} typed={typed} hush={hush} />
             {/* Before the server has saved the message there is nothing to stop. */}
             {busy

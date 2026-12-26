@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { findLanguage, languages, rememberLanguage, type Language } from './languages'
+import { languages, rememberLanguage, type Language } from './languages'
 import { record, type Listening } from './recorder'
+import { FALLBACK, LONG, micError, QUIET, RETRY, transcribe } from './speech'
 import './voice.css'
 
 export interface VoiceInputProps {
@@ -39,10 +40,6 @@ function getCtor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
 }
 
-const LONG = 'That clip was too long. Try again in under 30 seconds.'
-const QUIET = 'Didn’t hear anything. Tap the mic and try again.'
-const RETRY = 'Couldn’t transcribe that. Tap the mic to try again or type instead.'
-const FALLBACK = "Our speech service didn't answer. Tap the mic to try your browser's."
 const READY = 'Ready. Check it, then press Send'
 const phases = {
   starting: 'Allow the microphone',
@@ -50,22 +47,6 @@ const phases = {
   recognizing: 'Listening',
   writing: 'Writing what you said',
   idle: '',
-}
-
-function micError(error: unknown) {
-  switch (error instanceof Error ? error.name : error) {
-    case 'NotAllowedError':
-    case 'SecurityError':
-    case 'not-allowed':
-    case 'service-not-allowed': return 'Microphone access is blocked. Allow it in site settings or type instead.'
-    case 'NotFoundError':
-    case 'audio-capture': return 'No microphone found. Connect one or type instead.'
-    case 'NotReadableError':
-    case 'AbortError': return 'Another app may be using the microphone. Close it and try again.'
-    case 'NotSupportedError': return 'This browser can’t record audio. Try another browser or type instead.'
-    case 'no-speech': return QUIET
-    default: return 'Couldn’t use the microphone. Tap the mic to try again or type instead.'
-  }
 }
 
 async function recognize(Ctor: RecognitionCtor, locale: string, signal: AbortSignal, listening: Listening) {
@@ -96,34 +77,6 @@ async function recognize(Ctor: RecognitionCtor, locale: string, signal: AbortSig
     window.clearTimeout(limit)
     rec.onstart = rec.onresult = rec.onerror = rec.onend = null
     try { rec.abort() } catch { /* Already stopped. */ }
-  }
-}
-
-async function transcribe(clip: Blob, language: Language, ctl: AbortController) {
-  const timer = window.setTimeout(() => ctl.abort(), 15_000)
-  try {
-    const res = await fetch('/api/voice/transcribe?language=' + language.code, {
-      method: 'POST', credentials: 'same-origin', signal: ctl.signal,
-      headers: { 'Content-Type': clip.type, 'X-Twiggy-Client': 'web' }, body: clip,
-    })
-    if (res.status === 401) return { error: 'Your session has expired. Please sign in again.' }
-    const data = await res.json()
-    if (!res.ok) {
-      switch (data?.detail?.code) {
-        case 'too_quiet': return { error: QUIET }
-        case 'too_long': return { error: LONG }
-        case 'busy':
-        case 'failed':
-        case 'not_configured': return { error: FALLBACK }
-        default: return { error: RETRY }
-      }
-    }
-    const detected = language.code === 'auto' && data?.detected ? findLanguage(data.language) : undefined
-    return { text: typeof data?.text === 'string' ? data.text : '', detected }
-  } catch {
-    return { error: FALLBACK }
-  } finally {
-    window.clearTimeout(timer)
   }
 }
 
