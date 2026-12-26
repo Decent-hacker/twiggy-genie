@@ -16,14 +16,16 @@ type Props = {
   onPlay?: (id: string, text: string, locale?: string) => void
   onSend: (text: string) => void
   onEdit: (turn: Turn, text: string) => void
+  onRewind: (turn: Turn) => void
 }
 
 const SPICE = ['Not spicy', 'Very mild', 'Mild', 'Medium', 'Hot', 'Very hot']
 const DIET: Record<string, string> = { veg: 'Veg', jain: 'Jain', egg: 'Egg', eggetarian: 'Egg', nonveg: 'Non-veg' }
 
-export function Message({ turn, shown, last, busy, canConfirm, chips, playing, onPlay, onSend, onEdit }: Props) {
+export function Message({ turn, shown, last, busy, canConfirm, chips, playing, onPlay, onSend, onEdit, onRewind }: Props) {
   const [draft, setDraft] = useState<string>()
   const [copied, setCopied] = useState(false)
+  const [sure, setSure] = useState(false)
   const language = findLanguage(turn.language)
   const thinking = busy && last && !turn.text
   const ready = turn.id && !(busy && last)
@@ -47,9 +49,21 @@ export function Message({ turn, shown, last, busy, canConfirm, chips, playing, o
     <div className="g-msg g-user">
       {draft === undefined ? <>
         <p className="g-text" dir="auto">{shown}</p>
-        {turn.id && <div className="g-tools">
+        {turn.id && !sure && <div className="g-tools">
+          {/* This one also works while Genie is answering, because it stops the reply first. */}
+          <button type="button" className="g-icon" aria-label="Rewind to here"
+            title={'Rewind to here\nStops Genie and takes this message and everything after it out of the chat.'}
+            onClick={() => last ? onRewind(turn) : setSure(true)}><Icon name="rewind" /></button>
           <button type="button" className="g-icon" aria-label="Edit message" title="Edit message" disabled={busy}
             onClick={() => setDraft(turn.message)}><Icon name="edit" /></button>
+        </div>}
+        {sure && <div className="g-edit" role="group" aria-label="Rewind to here"
+          onKeyDown={e => { if (e.key === 'Escape') setSure(false) }}>
+          <p className="g-note">This message and everything after it will be taken out, and your cart goes back to this point. Placed orders stay.</p>
+          <div className="g-row">
+            <button type="button" onClick={() => setSure(false)}>Cancel</button>
+            <button type="button" className="g-primary" autoFocus onClick={() => { setSure(false); onRewind(turn) }}>Rewind</button>
+          </div>
         </div>}
       </> : (
         <form className="g-edit" onSubmit={e => { e.preventDefault(); save() }}>

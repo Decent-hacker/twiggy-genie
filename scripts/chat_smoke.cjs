@@ -64,6 +64,11 @@ async function edit(page, index, text) {
   await idle(page);
 }
 
+async function rewind(page, index) {
+  await users(page).nth(index).hover();
+  await users(page).nth(index).getByRole('button', { name: 'Rewind to here' }).click();
+}
+
 async function shot(page, name) {
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/chat-${name}.png` });
 }
@@ -144,6 +149,18 @@ async function main() {
       assert(await onlyOne(names[0]) && await users(page).count() === 2);
     });
 
+    await step('rewind the last message: text and cart come back', async () => {
+      await rewind(page, 1);
+      await page.waitForFunction(() => document.querySelectorAll('.g-msg.g-user').length === 1);
+      await idle(page);
+      assert(await box(page).inputValue() === 'option 1', 'the text is back in the box');
+      assert((await api(page, 'cart')).json.lines.length === 0, 'cart');
+      assert((await api(page, 'chats/' + new URLSearchParams(new URL(page.url()).hash.slice(1)).get('c'))).json.turns.length === 1, 'saved');
+      await send(page).click();
+      await idle(page);
+      assert(await onlyOne(names[0]) && await users(page).count() === 2, 'the options still work');
+    });
+
     await step('copy', async () => {
       await lastReply(page).getByRole('button', { name: 'Copy reply' }).click();
       await lastReply(page).getByRole('button', { name: 'Copied' }).waitFor();
@@ -218,6 +235,26 @@ async function main() {
       assert(Math.abs(await log.evaluate(el => el.scrollTop) - top) < 40, 'pulled down');
       await page.getByRole('button', { name: 'Latest' }).click();
       assert(await log.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight) < 5);
+    });
+
+    await step('rewind further back asks first, a placed order stays', async () => {
+      const count = await users(page).count();
+      await rewind(page, 1);
+      const sure = page.getByRole('group', { name: 'Rewind to here' });
+      await shot(page, 'rewind');
+      await sure.getByRole('button', { name: 'Cancel' }).click();
+      assert(await users(page).count() === count, 'Cancel changes nothing');
+      await rewind(page, 1);
+      await sure.getByRole('button', { name: 'Rewind', exact: true }).click();
+      await page.waitForFunction(() => document.querySelectorAll('.g-msg.g-user').length === 1);
+      await idle(page);
+      await page.locator('.g-notice', { hasText: 'order stays placed' }).waitFor();
+      await page.locator('.g-order .g-kept', { hasText: 'Still placed' }).waitFor();
+      const orders = (await api(page, 'orders')).json;
+      assert(orders.length === 1 && orders[0].status !== 'CANCELLED', 'order changed');
+      assert(await page.locator('.g-confirm').count() === 0, 'old approval');
+      await shot(page, 'rewound');
+      await say(page, 'show my cart');
     });
 
     const list = page.getByRole('navigation', { name: 'Your chats' });
