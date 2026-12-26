@@ -128,6 +128,7 @@ REPLIES = {
     "error_too_late": "Too late to cancel",
     "error_request": "I couldn’t complete that request. Please check your cart.",
     "error_unfinished": "I couldn’t finish. Check your cart and orders before retrying.",
+    "order_kept": "Your ₹{total} order stays placed.",
     "edit_order_kept": "Your ₹{total} order stays placed. Editing a message can’t undo it.",
     "edit_cart_kept": "Your cart was changed outside this chat, so I left it as it is.",
     "edit_cart_blocked": "I couldn’t put the old cart back because it no longer fits your profile or limits. Your cart is unchanged.",

@@ -46,6 +46,9 @@ export type Chat = {
   turns: { id: string; message: string; language: string | null; status: string; events: GenieEvent[] }[]
 }
 
+/** The chat after a rewind. The notes say what stayed, such as a placed order. */
+export type Rewound = Chat & { notes: string[] }
+
 export const money = (n: number) => '₹' + n.toLocaleString('en-IN')
 export const label = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase())
 export const chatPath = (id: string) => 'chats/' + encodeURIComponent(id)

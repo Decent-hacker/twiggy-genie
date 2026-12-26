@@ -128,6 +128,7 @@ REPLIES = {
     "error_too_late": "Il est trop tard pour annuler",
     "error_request": "Je n’ai pas pu donner suite à votre demande. Vérifiez votre panier.",
     "error_unfinished": "Je n’ai pas pu terminer. Vérifiez votre panier et vos commandes avant de réessayer.",
+    "order_kept": "Votre commande de ₹{total} est maintenue.",
     "edit_order_kept": "Votre commande de ₹{total} est maintenue. Modifier un message ne l’annule pas.",
     "edit_cart_kept": "Votre panier a été modifié en dehors de cette discussion, je l’ai donc laissé tel quel.",
     "edit_cart_blocked": "Je n’ai pas pu rétablir l’ancien panier, car il ne respecte plus votre profil ou vos limites. Votre panier n’a pas changé.",
