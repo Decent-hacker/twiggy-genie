@@ -112,11 +112,13 @@ def test_hsts_only_over_https_without_preload(tmp_path):
 
 def test_csp_fits_built_frontend():
     directives = dict(d.split(" ", 1) for d in CSP.split("; "))
-    assert directives["script-src"] == "'self'"
+    # WebAssembly for the hands-free speech detector. eval() stays blocked.
+    assert directives["script-src"] == "'self' 'wasm-unsafe-eval'"
     assert directives["style-src"] == "'self'"
     assert directives["frame-ancestors"] == "'none'"
     assert directives["connect-src"] == "'self'"
-    assert "unsafe" not in CSP and "*" not in CSP
+    for banned in ("'unsafe-eval'", "'unsafe-inline'", "*", "blob:", "data: "):
+        assert banned not in CSP
     dist = Path(__file__).resolve().parents[2] / "frontend" / "dist" / "index.html"
     if not dist.is_file():
         pytest.skip("frontend not built")

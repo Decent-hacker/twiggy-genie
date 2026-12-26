@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from itertools import product
 from time import monotonic
+from uuid import UUID
 
 from app.genie import weather
 from app.genie.daypart import meal_now, rank_for_meal
@@ -35,6 +36,8 @@ from app.services.catalogue import allowed, dishes, restaurants, travel
 from app.services.errors import CommerceError
 from app.services.match import Query, base, named, part_rank, relevance, understand
 
+VOICE_LIMIT = 2000  # Rupees. Above this, an order needs a tap.
+
 
 @dataclass
 class Conversation:
@@ -47,6 +50,8 @@ class Conversation:
     touched: float = field(default_factory=monotonic)
     waiting: bool = False
     language: str = "en"
+    turn: UUID | None = None  # The saved turn that ``pending`` came from.
+    read_out: str = ""  # The preview that was read aloud, for a spoken yes.
 
 
 def filters(i: Intent, name: str) -> Query:
@@ -207,8 +212,17 @@ class Agent:
             raise CommerceError("Your cart changed. Please preview it again.")
         return self.show(p)
 
-    async def turn(self, text: str, handle: str | None, hint: str | None = None) -> str:
-        """``hint`` is the language the user picked or spoke, if the page knows it."""
+    async def turn(
+        self,
+        text: str,
+        handle: str | None,
+        hint: str | None = None,
+        voice: bool = False,
+    ) -> str:
+        """``hint`` is the language the user picked or spoke, if the page knows it.
+
+        ``voice`` means that nobody touched the screen to send this.
+        """
         state = self.state
         # Direction marks come along when text is copied from an Urdu reply.
         text = re.sub("[\u200e\u200f\u2066-\u2069]", "", text)
@@ -230,6 +244,8 @@ class Agent:
         if said == "yes" or agreed in YES:
             if not pending or handle != pending[0] or monotonic() >= pending[2]:
                 return say("preview_expired")
+            if voice and (question := await self.spoken_yes(pending[0])):
+                return question
             order = await self.call("place_order", confirmation_id=pending[1])
             if "order_id" not in order:
                 return self.show(order, again=True)
@@ -269,6 +285,18 @@ class Agent:
             normalized, weather.mentioned(romanize(text)), written, raw
         )
         return in_hinglish(reply) if roman else reply
+
+    async def spoken_yes(self, handle: str) -> str:
+        """Why a spoken yes is not enough here, or nothing if it is."""
+        cart = await self.call("view_cart")
+        heard = self.state.read_out == handle
+        if heard and cart["total"] <= VOICE_LIMIT:
+            return ""
+        self.emit(type="cart", cart=cart)
+        question = await self.preview(cart)
+        if cart["total"] > VOICE_LIMIT:
+            return say("voice_tap", total=f"{cart['total']:,}")
+        return question
 
     async def respond(
         self, text: str, outdoors: bool = False, written: str = "en", raw: str = ""

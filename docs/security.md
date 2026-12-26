@@ -58,11 +58,13 @@ Tests: [planner checks](../backend/tests/test_genie.py), [MCP contract](../backe
 
 Voice is limited per account instead: 10 clips a minute, 60 a minute for the whole site, 30 seconds and 1 MB each. Test accounts from `/api/eval/token` cannot use it, because they are free to create.
 
+Hands-free mode has two more limits per account: 12 wake checks and 20 spoken replies a minute. The whole site makes at most 300 wake checks a day, and one account at most half of them, so that a noisy room cannot use up the microphone's free quota. Hands-free then turns itself off and says why.
+
 Chat also stops after 5,000 messages until the server restarts. A chat message is limited to 1,000 characters and an MCP request to 64 KiB. A mistyped chat limit blocks chat instead of removing the limit.
 
 ## Browser and server
 
-- API and MCP responses are never cached. The app sends a strict content security policy, blocks framing and sets HSTS on HTTPS.
+- API and MCP responses are never cached. The app sends a strict content security policy, blocks framing and sets HSTS on HTTPS. The policy allows WebAssembly for the hands-free speech detector, which we host ourselves. It still blocks `eval()`, inline scripts and other sites' scripts.
 - MCP checks Host and Origin against the exact public address.
 - The server runs as a non-root user. Unexpected errors return a general message.
 - Gemini failures are logged with the model and reason only, without the message or key.
@@ -70,15 +72,28 @@ Chat also stops after 5,000 messages until the server restarts. A chat message i
 
 Tests: [response headers](../backend/tests/test_response_headers.py), [chat limits](../backend/tests/test_public_limits.py).
 
+## Hands-free ordering
+
+- It is off until the user turns it on. **Mic on** stays visible with a **Turn off** button.
+- A small model in the browser finds speech, so silence is never sent. Before the wake phrase, only clips of 0.4 to 3.4 seconds go to the server. The text is compared with the phrase and dropped.
+- It turns off when the tab is hidden, on logout, when the microphone is taken away, and after 10 minutes without use. Only one tab can listen.
+- The microphone is not used while Genie speaks, so Genie cannot wake or answer itself.
+- A spoken yes orders only if the live preview was read to its end just before, and the total is ₹2,000 or less. The whole sentence must be a yes. Otherwise Genie reads the preview again, or asks for a tap.
+- The server cannot hear the speaker. It trusts the user's own browser to say which reply was heard to its end.
+- A wake phrase cannot contain a yes or a no. It is saved only in the browser.
+
+Tests: [spoken yes](../backend/tests/test_voice_order.py), [reading aloud](../backend/tests/test_voice_speak.py), [wake phrase](../frontend/src/wakePhrase.test.ts), [Chrome check](../scripts/hands_free_smoke.cjs).
+
 ## What leaves the server
 
 - **Google Gemini:** the message, cart dish names and one flag, for messages that local rules cannot read. Its English translation of the message is used once for limits and is not stored or logged.
 - **Open-Meteo:** the city's approximate position, only for weather suggestions.
 - **Sarvam AI:** the voice recording, the chosen language and 50 dish names, when someone uses the microphone. It is asked first for English and the Indian languages.
 - **Google speech:** the same recording and up to 200 dish names, when Sarvam fails, is unsure or does not cover the language. Each request sets `store: false`, because Google otherwise keeps the recording.
+- **Spoken replies:** in hands-free mode the reply text goes to Sarvam AI, or to Google if Sarvam cannot answer. If both fail, the browser reads it.
 - **The browser's speech service:** used only after both services above fail and the user taps the microphone again. Chrome or Edge may send that audio to its maker.
 
-Twiggy never saves or logs a recording or its text. A failure is logged as the service name and a reason, such as `sarvam=timeout`. The text goes into the message box, and nothing happens until the user presses Send.
+Twiggy never saves or logs a recording or its text. A failure is logged as the service name and a reason, such as `sarvam=timeout`. With the microphone button, the text goes into the message box and nothing happens until the user presses Send. In hands-free mode, what is said after the wake phrase is sent by itself. Up to 32 spoken replies are kept in memory for repeats.
 
 ## Known gaps
 

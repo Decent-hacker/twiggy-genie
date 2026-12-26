@@ -31,6 +31,7 @@ Set these on the app service. Use Railway reference variables for the database s
 | `SARVAM_API_KEY` | secret, optional | Speech in English and the Indian languages. Without it Gemini is used, and voice in Tamil and Urdu is unavailable. Failures are logged as `sarvam=<reason>` or `gemini=<reason>`. |
 | `TWIGGY_VOICE_PER_USER_PER_MINUTE` | integer > 0 (default 10) | Voice clips per account, 60 s window. |
 | `TWIGGY_VOICE_GLOBAL_PER_MINUTE` | integer > 0 (default 60) | Voice clips across all accounts. |
+| `TWIGGY_WAKE_GLOBAL_PER_DAY` | integer > 0 (default 300) | Wake phrase checks across all accounts, 24 h window. One account can use half. |
 | `TWIGGY_CHAT_PER_IP_PER_MINUTE` | integer > 0 (default 60) | Per client IP, 60 s window. |
 | `TWIGGY_CHAT_GLOBAL_PER_MINUTE` | integer > 0 (default 120) | Across all clients. |
 | `TWIGGY_CHAT_MAX_TURNS` | optional integer > 0 | Total chat turns per process boot, so a restart resets it. Use it as a cost ceiling. The live service uses 5,000. |
@@ -61,7 +62,7 @@ The frontend is built inside the Docker build (`npm ci && npm run build` in the 
 
 - Migrations run automatically on every start (`alembic upgrade head`) using `DATABASE_URL`. Alembic config is `backend/alembic.ini`, scripts in `backend/db_migrations`.
 - **Before deploying a revision with schema changes, take a Railway Postgres backup/snapshot** (or a `pg_dump` over the public proxy from a trusted machine).
-- Rolling back application code: redeploy the previous deployment/commit from Railway's deployment list. This is safe only if the schema is still compatible. The previous code does not downgrade the schema, and on boot `alembic upgrade head` is a no-op for an already-newer database; check whether the old code tolerates the newer schema.
+- Rolling back application code: redeploy the previous commit from Railway's deployment list. If the newer release changed the schema, step the database back first. The old code runs `alembic upgrade head` on boot, does not know the newer revision and refuses to start (“Can't locate revision”). For saved chats, run `alembic downgrade b86d93f213e1` with the newer code, then deploy the older one. This deletes saved chats, but not accounts, carts or orders. It was rehearsed on a local database, not on Railway.
 - Rolling back schema: only if the migration has a tested downgrade. Run it as a deliberate one-off against the database (`alembic downgrade <revision>` with the correct `DATABASE_URL`), or restore the snapshot taken before the deploy. Restoring discards data written since the snapshot.
 - If a migration fails at start, the deploy crash-loops. Read the deploy logs, fix forward or redeploy the previous commit, and check `alembic current` before retrying.
 
@@ -78,6 +79,7 @@ node scripts/browser_smoke.cjs
 node scripts/bonus_smoke.cjs
 node scripts/phase9_smoke.cjs
 node scripts/chat_smoke.cjs
+node scripts/hands_free_smoke.cjs
 ```
 
 The browser and SDK checks create synthetic accounts and place and cancel simulated orders. The live runner stops before checkout. It returns exit 1 for partial, invalid or unsafe results. Inspect the mode counts even on exit 0 because fallback parsing can complete a task.

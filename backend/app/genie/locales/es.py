@@ -132,4 +132,5 @@ REPLIES = {
     "edit_cart_kept": "El carrito se modificó fuera de este chat, así que lo dejé como está.",
     "edit_cart_blocked": "No pude recuperar el carrito anterior porque ya no se ajusta a su perfil o a sus límites. El carrito no ha cambiado.",
     "edit_rules_kept": "Las reglas de dieta y alergias que me indicó siguen vigentes. Para borrarlas, escriba “reset preferences”.",
+    "voice_tap": "Este pedido cuesta ₹{total}. Por encima de ₹2,000 no basta con la voz. Pulse Yes en la pantalla.",
 }  # fmt: skip
