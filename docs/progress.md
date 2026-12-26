@@ -18,7 +18,7 @@ The first ten phases were merged by 24 December 2026. The recorded Railway run u
 | Search | Everyday requests, reasons for empty results and shorter docs | [#13](https://github.com/Decent-hacker/twiggy-genie/pull/13) |
 | Languages | Server speech recognition and replies in 20 languages | [#14](https://github.com/Decent-hacker/twiggy-genie/pull/14) |
 | Chat | Saved chats, message editing, dish cards, themes and a demo account | [#15](https://github.com/Decent-hacker/twiggy-genie/pull/15) |
-| Hands-free | Wake phrase, spoken replies and spoken approval | In progress |
+| Hands-free | Wake phrase, spoken replies and spoken approval | [#16](https://github.com/Decent-hacker/twiggy-genie/pull/16) |
 
 ## Local checks by phase
 
