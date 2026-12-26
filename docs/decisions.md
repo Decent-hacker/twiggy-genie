@@ -21,6 +21,8 @@ The main choices, why they were made and what each one costs. [ARCHITECTURE.md](
 | Replies are fixed text in one file per language | A model translating each reply could change a price or soften an allergy warning. | 19 files to keep in step. A test checks every key, value and typed command. The wording has not been checked by native speakers. |
 | Order status comes from elapsed time | It survives a restart and cannot move backwards. | The stages are simulated and unrelated to the ETA. |
 | Group guests can only add dishes | Only the host's approval can spend the host's budget. | Guests cannot fix their own mistakes. The host does it. |
+| Hands-free finds speech in the browser and checks the phrase on the server | Silence stays on the device, and any phrase in any of the 20 languages works. | A 17 MB first download, and short clips of nearby talk are sent. |
+| A spoken yes has a stricter rule than a tap | The user may not be looking at the screen, and a microphone can mishear. | Orders above ₹2,000 need a hand. |
 | Editing a message puts the cart back | The chat and the cart must tell the same story. | Every message stores a small copy of the cart and limits. |
 | Editing never loosens a diet or allergen rule | Someone who removed the message did not lose the allergy. | A mistyped allergy stays until the user types “reset preferences”. |
 | An edit leaves a cart that someone else changed | Overwriting a friend's dish is worse than a cart that does not go back. | The user has to fix the cart by hand, and Genie says so. |

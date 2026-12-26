@@ -189,6 +189,21 @@ async function main() {
       });
       await shows('because you left this tab');
       assert(await page.evaluate(() => window.__tracks.every(t => t.readyState === 'ended')), 'microphone still on');
+      await page.evaluate(() => { delete document.hidden; });
+    });
+
+    await step('an early stop never opens the microphone, and logout closes it at once', async () => {
+      await page.evaluate(() => { window.__tracks = []; });
+      await bar.getByRole('button', { name: 'Hands-free' }).click();
+      await bar.getByRole('button', { name: 'Turn off' }).click();
+      await bar.getByRole('button', { name: 'Hands-free' }).click();
+      await shows('Say “Hey Genie”');
+      const tracks = await page.evaluate(() => window.__tracks.length);
+      assert(tracks === 1, 'could not start again');
+      await page.route('**/api/auth/logout', () => {});  // The server never answers.
+      await page.getByRole('button', { name: 'Log out' }).click();
+      await page.waitForFunction(() => window.__tracks.every(t => t.readyState === 'ended'));
+      assert(await bar.count() === 0);
     });
 
     await step('fits a phone, with no page errors or CSP violations', async () => {

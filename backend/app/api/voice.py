@@ -28,7 +28,7 @@ MAX_TRACKED_USERS = 4096
 _lock = Lock()
 _transcriptions: deque[tuple[float, UUID, str]] = deque()
 _replies: deque[tuple[float, UUID, str]] = deque()
-_wakes: deque[float] = deque()
+_wakes: deque[tuple[float, UUID]] = deque()
 _hits: dict[str, dict[UUID, deque[float]]] = {"dictation": {}, "wake": {}, "speak": {}}
 _ERRORS = {
     "too_long": (413, "Try a shorter recording of up to 30 seconds and 1 MB."),
@@ -79,10 +79,14 @@ def _guard(user: UUID, purpose: str = "dictation") -> None:
             history.popleft()
             if not history:
                 del _hits[kind][previous]
-        while _wakes and _wakes[0] <= now - 86400:
+        while _wakes and _wakes[0][0] <= now - 86400:
             _wakes.popleft()
-        if daily and len(_wakes) >= daily:
-            raise _error("busy", retry=ceil(_wakes[0] + 86400 - now))
+        if daily:
+            # One account cannot use up the day for everyone.
+            mine = [at for at, owner in _wakes if owner == user]
+            if len(_wakes) >= daily or len(mine) >= max(1, daily // 2):
+                first = _wakes[0][0] if len(_wakes) >= daily else mine[0]
+                raise _error("busy", retry=ceil(first + 86400 - now))
         accounts = _hits[purpose]
         hits = accounts.get(user)
         if len(window) >= total or (not hits and len(accounts) >= MAX_TRACKED_USERS):
@@ -92,7 +96,7 @@ def _guard(user: UUID, purpose: str = "dictation") -> None:
         accounts.setdefault(user, deque()).append(now)
         window.append((now, user, purpose))
         if daily:
-            _wakes.append(now)
+            _wakes.append((now, user))
 
 
 def _authorize(engine, key: str) -> UUID:

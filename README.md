@@ -41,6 +41,7 @@ Choose **No** to stop, or approve the latest preview to watch the simulated deli
 | Voice input | 20 languages with auto-detect | Tap the mic, speak and check the draft. Needs `GEMINI_API_KEY`, and `SARVAM_API_KEY` for Tamil and Urdu |
 | Replies in 20 languages | Follows the language you use | Try `எனக்கு வேர்க்கடலை ஒவ்வாமை. தோசை காட்டுங்கள்` (needs Gemini) |
 | Read aloud | Off by default | Turn on **Read replies aloud** in a supported browser |
+| Hands-free ordering | Wake phrase of your choice | Choose **Hands-free**, then say “Hey Genie, show my cart” |
 | Saved chats | List, search, rename, delete | Refresh the page and the chat stays |
 | Edit a message | The cart goes back to that point | Send `add D0001`, then `make it two`, and edit the second message |
 | Group orders | Host approves | [Start a group order](docs/api.md#group-orders) with a second account |

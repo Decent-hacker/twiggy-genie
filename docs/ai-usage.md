@@ -122,3 +122,11 @@ Its first drafts had mistakes that its own tests and reading caught. A cancelled
 Antigravity then reviewed the branch without changing files and reported six faults. Four were fixed with a failing test first. The other two describe intended behaviour: a message that was already sent still goes to its own chat when the user switches away, and the screen offers Stop only once the message is saved. The most serious let a later edit remove a dish that a friend had added while a reply was starting. One of its questions led to another fix: placing an order used to clear an allergy mentioned earlier in the same chat.
 
 Phone screenshots showed one more fault that every automated check had passed. Typing right after closing the cart left the page shifted up, with the header gone. The browser check now covers it.
+
+## Hands-free ordering, 26 December 2026
+
+A Claude Code session designed this round. It wrote the rule for a spoken yes, the wake phrase matching, the listening code, the screen and the Chrome check. Twiggy's AI coding assistant wrote the speech reply route, the two speech services behind it and the wake limits.
+
+The assistant pointed out that its own route could never recognise a saved preview, because the preview's ID is removed before a chat is saved. The lead session tied the rule to the turn instead.
+
+The assistant then reviewed the finished branch and reported eight faults. All eight were real and are fixed. The most serious was that asking for the audio counted as hearing it. The browser now has to name the reply that was heard to its end. Others left the microphone open during a slow logout, or let one account use up everyone's daily wake checks.

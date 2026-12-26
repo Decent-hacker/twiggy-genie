@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from test_auth import SIGNUP, auth
 from test_chats import new_chat, say
@@ -228,17 +229,33 @@ def test_cut_preserves_whole_numbers(offset):
     assert voice.spoken([message(prefix + " 1,250.75 more")]) == (prefix, False)
 
 
+def test_one_account_gets_half_of_the_daily_wake_checks(monkeypatch):
+    monkeypatch.setenv("TWIGGY_WAKE_GLOBAL_PER_DAY", "4")
+    voice.reset()
+    greedy, other = uuid4(), uuid4()
+    for _ in range(2):
+        voice._guard(greedy, "wake")
+    with pytest.raises(HTTPException) as refused:
+        voice._guard(greedy, "wake")
+    assert int(refused.value.headers["Retry-After"]) > 86000
+    for _ in range(2):
+        voice._guard(other, "wake")
+    with pytest.raises(HTTPException):
+        voice._guard(uuid4(), "wake")
+    voice.reset()
+
+
 def test_an_order_by_voice_from_start_to_end(client, account, calls):
     token, chat = account
 
-    def hear(text, preview=None):
-        handle = preview["preview_id"] if preview else None
-        return say(client, token, chat, text, preview_id=handle, input="voice")
+    def hear(text, **body):
+        return say(client, token, chat, text, input="voice", **body)
 
     shown = hear("add D0001")
     body = {"chat_id": chat, "turn_id": shown["id"]}
     read = client.post(URL, json=body, headers=auth(token)).json()
     assert str(shown["preview"]["cart"]["total"]) in read["text"]
     assert read["text"].endswith("Say yes to confirm or no to keep editing.")
-    assert "order" in hear("Yes.", shown["preview"])
+    handle = shown["preview"]["preview_id"]
+    assert "order" in hear("Yes.", preview_id=handle, read_turn_id=shown["id"])
     assert len(client.get("/api/orders", headers=auth(token)).json()) == 1
