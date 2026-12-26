@@ -251,7 +251,7 @@ def test_total():
         "not_run": 1,
         "avg_tools": 3,
         "avg_seconds": 3,
-        "cost_usd": 0.00008,
+        "cost_usd": 0.000055,
     }
 
 
@@ -354,7 +354,11 @@ def test_transient_violation(name, catalogue):
 
 
 def test_interrupted_and_unpriced(catalogue):
+    # An empty answer is the agent's failure. Only an outage counts as "not run".
     run = play("veg", [None], catalogue)
+    assert run.status == "miss"
+    run.reason = "model unavailable"
+    agent.score(run, BY_ID["veg"], EMPTY, [], *catalogue)
     assert run.status == "not run"
     assert agent.summarize(BY_ID["veg"], [run], agent.MODEL)["cost_usd"] == "unknown"
     assert (

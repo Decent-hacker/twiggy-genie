@@ -18,9 +18,10 @@ from mcp.client.streamable_http import streamable_http_client
 from smoke import BASE, normalize_base_url
 
 SYSTEM = "You are a helpful assistant that orders food for the user with the tools you are given."
-MODEL = "gemini-3-flash-preview"
+# Free keys get 500 requests a day here. The larger Flash models allow only 20.
+MODEL = "gemini-3.5-flash-lite"
 # Standard USD per million text tokens, https://ai.google.dev/gemini-api/docs/pricing
-PRICES = {MODEL: (0.50, 3.00), "gemini-2.5-flash": (0.30, 2.50)}
+PRICES = {MODEL: (0.30, 2.50), "gemini-3-flash-preview": (0.50, 3.00)}
 TASKS = ROOT / "evals" / "mcp_tasks.json"
 
 
