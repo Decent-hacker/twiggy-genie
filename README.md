@@ -32,7 +32,7 @@ Choose **No** to stop, or approve the latest preview to watch the simulated deli
 | M3 MCP server | Eight tools | [Connect a client](#connect-claude-and-cursor) |
 | M4 Genie agent | Available | Try the three messages above and watch tool activity |
 | M5 Guardrails | Enforced in code | [Diet, allergens, budget and checkout](backend/app/services/commerce.py), [consent tests](backend/tests/test_phase7_dialogue.py) |
-| M6 Evals | Three tests, 0 violations | [Results](#evaluation-results) |
+| M6 Evals | Three tests, 0 violations in the recorded runs | [Results](#evaluation-results) |
 | G1 Streaming replies | NDJSON | [Chat stream](docs/api.md#chat-and-tracking) |
 | G2 “My usual” | Uses order history | After a non-cancelled order, ask `my usual` |
 | G3 Live order tracking | Simulated, via SSE | Watch the order card or ask `track order` |
@@ -178,7 +178,7 @@ Three separate tests, each with its own number. They compare the cart, the order
 
 All three ran on 26 December 2026. The last two ran on a laptop that was busy with other work, so their times are higher than a quiet server would give.
 
-The live site runs `39bbcd0`. On it, 71 of 72 everyday conversations and 5 of 5 outside AI tasks also passed, with 0 violations. The full sets need more requests than the free Gemini limit leaves in a day. [All live checks](docs/progress.md#checked-on-the-live-site).
+On the live site, version `39bbcd0`, 102 of 114 everyday conversations passed. Ten of the 12 failures came after the free Gemini limit ran out: an allergy written in ten languages was not kept, and a peanut dish could be added. That is 20 violations. The fix saves the allergy without a model, and a local run without one then had 0 violations in 19 languages. All 7 outside AI tasks that could run live passed. [All live checks](docs/progress.md#checked-on-the-live-site).
 
 **What failed**
 

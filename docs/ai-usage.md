@@ -139,4 +139,6 @@ The assistant then reviewed both checkers and listed 20 ways in which a wrong re
 
 The outside AI then found a fault that no other test had. It placed an order in the same turn as the preview, without asking the user. After a first wording fix it asked once, but it used that one yes for both steps of an order above ₹2,000. The tool descriptions, the preview and the second preview now each say when to stop.
 
+Running the rest of the everyday conversations on the live site found one more fault. When Gemini’s free limit ran out, an allergy written in a language other than English or Hindi was not saved. The Claude Code session reproduced it without a model, wrote failing tests for each language and fixed it.
+
 One point was not followed. The word “sweet” on its own now always means desserts, even though ten restaurants have it in their names. Their full names still work.
