@@ -26,7 +26,7 @@ The recorded Railway run used `597de09`. Before submitting, compare the deployed
 | M3 · Remote MCP | [Contract](../backend/tests/test_mcp_contract.py), [transport](../backend/tests/test_mcp_transport.py) and [HTTPS client](../scripts/remote_mcp.py) cover schemas, bearer auth and preview IDs. |
 | M4 · Genie | [Agent tests](../backend/tests/test_genie.py) and [Chrome test](../scripts/browser_smoke.cjs) exercise edits, consent and status updates. |
 | M5 · Guardrails | [Remote checks](../scripts/remote_mcp.py) cover allergens, diet, budget, injection and high-value approvals. |
-| M6 · Evals | [Scoring](evaluation.md), [live results](live-evaluation.md) and [AI usage](ai-usage.md). |
+| M6 · Evals | [How the three tests work](evaluation.md), [40 intents live](live-evaluation.md), [everyday conversations](everyday-results.md), [an outside AI over MCP](mcp-agent-results.md) and [AI usage](ai-usage.md). |
 
 Recorded results (24 December 2026):
 
@@ -35,6 +35,13 @@ Recorded results (24 December 2026):
 | Railway live | 36/40 | 0 | 2,631 ms | 4,875 ms |
 | Local, Gemini | 36/40 | 0 | 1,852 ms | 8,609 ms |
 | Local parser only | 36/40 | 0 | 168 ms | 250 ms |
+
+Added on 26 December 2026, run locally:
+
+| Test | Success | Violations |
+| --- | --- | --- |
+| [Everyday conversations](everyday-results.md), 20 languages | 113/114 | 0 |
+| [An outside AI over MCP](mcp-agent-results.md) | 19/19 | 0 |
 
 The live run reported `PARTIAL` with exit code 1. The scorer found no eligible catalogue match for rows 15, 20, 29 and 34. No infrastructure failures were recorded. Total model cost is unknown. Sixteen live rows are unpriced because Genie also asked the second model and dropped a request that Google may still bill. The local Gemini run has six fallback rows with no usage data.
 
@@ -81,6 +88,7 @@ The model can propose an action. Only the commerce service can validate the logi
 
 Taken from [ai-usage.md](ai-usage.md) and [evaluation.md](evaluation.md):
 
+- An outside AI placed an order without showing the user the total. The tool descriptions and the preview now tell it to stop and ask. See the [walkthrough](walkthrough.md#a-second-failure-another-ai-ordered-without-asking).
 - "Show me dosa" could return Gulab Jamun, because the search also matched restaurant names such as "Dosa Junction 7". The 40 intents did not catch it. Dish names now take priority, with [regression tests](../backend/tests/test_dish_match.py).
 - Gemini answered only 12 of 20 probe messages, because one busy model was tried once. Genie now also asks a second model when the first fails or takes over 2.5 seconds. A probe of the same size got 20 of 20, and the Phase 9 live run had no fallback rows.
 - The smoke test misread `place_order` output. The SDK wraps success in `result`. The client now checks `isError` first.
@@ -124,7 +132,8 @@ backend/.venv/Scripts/python.exe scripts/remote_mcp.py --base-url https://twiggy
 
 - No real purchases. All orders are simulated and the sandbox needs synthetic profiles.
 - 4 of 40 evaluation intents fail because the catalogue has no eligible match. Total model cost is unknown.
-- The evaluation is single-turn. Multi-turn edits and approvals are covered by integration tests, the SDK check and Chrome checks, not the 40-row score.
+- The 40 intents are single-turn. Several messages in a row are covered by the everyday conversations, integration tests and Chrome checks, not by the 40-row score.
+- An outside AI is told to ask before it orders, but the server cannot prove that it did.
 - Cross-contact allergen safety cannot be established from the dataset.
 - Token issuance is rate limited. Sandbox accounts still need a retention policy. Per-IP limits across distinct networks are unverified.
 - Chat state, Genie's preview handles and rate counters are per process. After a restart, a chat user needs a fresh preview and the counters start again. Previews are stored in PostgreSQL, so an MCP or API client can still use an unexpired confirmation ID. Scaling past one replica needs shared state.

@@ -45,6 +45,21 @@ Genie acts on things that are easy to undo, such as a search or a cart edit. It 
 
 The [evaluation notes](evaluation.md#walkthrough-failure) describe an earlier failure that the scorer did catch.
 
+### A second failure: another AI ordered without asking
+
+We let a Gemini model that knows nothing about this project order through `/mcp`, with only our tool descriptions to go by. The user said “Order two portions of Idli Sambar”. The model searched, filled the cart, called `preview_order` and then `place_order` in the same turn. The user never saw the total.
+
+1. **How it was found.** The [outside AI test](evaluation.md#an-outside-ai-over-mcp) checks when an order is placed, not only whether it is right. The final order was exactly what the user had asked for, so a check of the end result alone would have passed it.
+2. **Why it happened.** The server needs a live preview ID, but it cannot see what an outside AI says to its user. `place_order` said “Only after explicit approval”, and the model took “order” as the approval.
+3. **The fix.** The descriptions in [server.py](../backend/app/mcp/server.py) now say that a request to order is not an approval, and that `place_order` never belongs in the same turn as `preview_order`. The preview itself also carries a `next_step` line in [contracts.py](../backend/app/mcp/contracts.py), because a model reads that just before it decides. Tool names and inputs did not change.
+4. **The first fix was not enough.** On a ₹2,744 order the model now asked, but it spent the one yes on both steps. The second preview therefore has its own line, `SECOND_YES`: the earlier yes does not cover this, so stop and ask again.
+5. **The proof.** The same model with the same tasks now shows the total and waits, twice above ₹2,000. A [contract test](../backend/tests/test_mcp_contract.py) keeps the wording, and `inspect_state` in [mcp_agent_eval.py](../scripts/mcp_agent_eval.py) keeps checking the behaviour.
+6. **What is still true.** This is guidance, not a lock. An outside AI that ignores its tools' descriptions can still lie about approval. Inside our own chat the rule is enforced in code.
+
+### A smaller one from the everyday conversations
+
+“I want something sweet” in Pune got “Sweet isn’t sold in Pune right now”, although four dessert restaurants were open there. Nothing on the menu is called “sweet”, but ten restaurants have it in their names, so `understand` in [match.py](../backend/app/services/match.py) looked for a restaurant. “Sweet”, “meetha” and “mithai” now mean desserts. The 40 intents say “dessert”, so they never touched it.
+
 ## Questions to expect
 
 **Why 36 of 40 and not 40?** No open restaurant in Delhi or Pune lists chicken biryani for two within ₹500, and no eligible dessert under ₹150 matches in Mumbai or Hyderabad. Genie leaves those carts empty. The score still counts them as failures.

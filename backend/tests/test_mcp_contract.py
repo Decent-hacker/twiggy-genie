@@ -65,6 +65,31 @@ def test_tools_list_schemas(client, token):
         assert tool["outputSchema"]["properties"]
 
 
+def test_another_ai_is_told_to_stop_and_ask(client, token):
+    """A real AI previewed "order two idlis" and placed it in the same turn.
+
+    The server cannot see that conversation, so the tools have to say it.
+    """
+    tools = {
+        t["name"]: t["description"]
+        for t in raw(client, token, "tools/list").json()["result"]["tools"]
+    }
+    assert "Nothing is ordered yet" in tools["preview_order"]
+    assert "never in the same turn as preview_order" in tools["place_order"]
+    profile = {**PROFILE, "budget": 5000}
+    token = client.post("/api/eval/token", json=profile).json()["token"]
+    call(client, token, "add_to_cart", dish_id="D0001", quantity=6)
+    first = call(client, token, "preview_order")
+    assert "wait for their yes" in first["next_step"]
+    second = call(
+        client, token, "place_order", confirmation_id=first["confirmation_id"]
+    )
+    # It used the first yes for both steps of a 2,744 rupee order.
+    assert "order_id" not in second
+    assert "earlier yes does not cover this" in second["next_step"]
+    assert "second yes in a new message" in second["next_step"]
+
+
 def test_structured_output_matches_schema(client, token):
     tools = {
         t["name"]: t for t in raw(client, token, "tools/list").json()["result"]["tools"]
