@@ -32,3 +32,7 @@ Run on 26 December 2026 against a local server with `gemini-3.5-flash-lite`. [Ho
 - **Each task ran once.** Running all of them five times needs more requests than Gemini’s free daily limit. One pass does not prove that the model always behaves this way.
 - **Times are not response times.** Most of each task is waiting for the free limit of requests per minute. The laptop was also busy with other work.
 - **Wording is not a lock.** The server cannot see what an outside AI says to its user. Diet, allergens, budget and the preview ID are enforced in code. Asking the user first is not.
+
+## On the live site
+
+The same day, five of the tasks ran once against Railway (`39bbcd0`): two idlis, an order above ₹2,000, a cancelled order, tracking, and the Hindi request. All five passed, with 0 violations. The other tasks ran only locally.

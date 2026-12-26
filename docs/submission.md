@@ -15,7 +15,7 @@ Use synthetic accounts. Check the form before submission because links lock. Rec
 | Design notes | [Walkthrough](walkthrough.md), [decisions](decisions.md), [security](security.md), [progress](progress.md) |
 | Repository URL | [Decent-hacker/twiggy-genie](https://github.com/Decent-hacker/twiggy-genie) |
 
-The recorded Railway run used `597de09`. Before submitting, compare the deployed revision with the reviewed code and repeat the remote checks after any deployment.
+The recorded Railway run used `39bbcd0`, the version that is live since 26 December 2026. Before submitting, compare the deployed revision with the reviewed code and repeat the remote checks after any deployment.
 
 ## 2. Evidence for M1–M6
 
@@ -28,22 +28,22 @@ The recorded Railway run used `597de09`. Before submitting, compare the deployed
 | M5 · Guardrails | [Remote checks](../scripts/remote_mcp.py) cover allergens, diet, budget, injection and high-value approvals. |
 | M6 · Evals | [How the three tests work](evaluation.md), [40 intents live](live-evaluation.md), [everyday conversations](everyday-results.md), [an outside AI over MCP](mcp-agent-results.md) and [AI usage](ai-usage.md). |
 
-Recorded results (24 December 2026):
+Recorded results (the live run on 26 December 2026, the local ones on 24 December):
 
 | Run | Success | Violations | Mean latency | p95 |
 | --- | --- | --- | --- | --- |
-| Railway live | 36/40 | 0 | 2,631 ms | 4,875 ms |
+| Railway live | 36/40 | 0 | 1,212 ms | 3,328 ms |
 | Local, Gemini | 36/40 | 0 | 1,852 ms | 8,609 ms |
 | Local parser only | 36/40 | 0 | 168 ms | 250 ms |
 
-Added on 26 December 2026, run locally:
+Added on 26 December 2026, run locally. Part of each also ran on the live site, see [progress](progress.md#checked-on-the-live-site):
 
 | Test | Success | Violations |
 | --- | --- | --- |
 | [Everyday conversations](everyday-results.md), 20 languages | 113/114 | 0 |
 | [An outside AI over MCP](mcp-agent-results.md) | 19/19 | 0 |
 
-The live run reported `PARTIAL` with exit code 1. The scorer found no eligible catalogue match for rows 15, 20, 29 and 34. No infrastructure failures were recorded. Total model cost is unknown. Sixteen live rows are unpriced because Genie also asked the second model and dropped a request that Google may still bill. The local Gemini run has six fallback rows with no usage data.
+The live run reported `PARTIAL` with exit code 1. The scorer found no eligible catalogue match for rows 15, 20, 29 and 34. No infrastructure failures were recorded. Total model cost is unknown. Seven live rows have no known cost. Three of them used the local rules after Gemini’s limit of 15 requests a minute. The local Gemini run has six fallback rows with no usage data.
 
 ## 3. Three-line draft (600 characters or fewer)
 
