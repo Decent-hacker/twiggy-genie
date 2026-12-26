@@ -141,8 +141,10 @@ On 26 December 2026, after the saved chats release (`c323cd5`):
 On 26 December 2026, after the hands-free and evaluation release (`39bbcd0`):
 
 - 36 of 40 evaluation intents passed with no observed violations. The mean response was 1,212 ms and p95 was 3,328 ms, against 2,631 ms and 4,875 ms on 24 December. Three rows used the local rules, because the runner passed Gemini’s limit of 15 requests a minute. See the [live report](live-evaluation.md).
-- 71 of 72 everyday conversations passed with no violations. These were all consent and trap conversations and every other one that needs no language model.
-- An outside AI passed 5 of 5 ordering tasks over `/mcp`, with no violations: two portions, an order above ₹2,000, a cancelled order, tracking, and a Hindi request.
+- 102 of 114 everyday conversations passed. Ten failed after the free Gemini limit ran out, because an allergy written in another language was not saved. They count as 20 violations. The fault is [fixed](everyday-results.md#on-the-live-site).
+- An outside AI passed all 7 of the 19 ordering tasks that could run over `/mcp`, with no violations. Claude Code also connected, added a dosa and showed the cart.
+- One Chrome session followed an order from PLACED to DELIVERED in 133 seconds without a refresh. It also checked an order above ₹2,000, a Hinglish request, a blocked microphone, and a phone-sized screen in light and dark.
+- Recorded English, Hindi, Tamil and Bengali clips became text through the microphone button on Auto-detect. The Tamil one was cut short once.
 - The MCP check and all five Chrome checks passed, 77 steps in all.
 - An English reply was spoken by the site and correctly written down again from that audio. Hindi used the browser’s voice, because Gemini’s free tier allows 10 spoken replies a day and Sarvam has no credits.
 - After one restart, the same login, profile, cart, chat and order were still there.
@@ -152,7 +154,7 @@ The first Chrome check covered signup, secure cookie flags, quantity edits, decl
 
 ## Evaluation history
 
-The [raw Railway report](live-evaluation.json) names `39bbcd0`, which is also the deployed commit. An earlier run on 24 December, on Phase 9 (`597de09`), also passed 36 of 40, with 2,631 ms mean latency and 4,875 ms p95.
+The [raw Railway report](live-evaluation.json) names `39bbcd0`. An earlier run on 24 December, on Phase 9 (`597de09`), also passed 36 of 40, with 2,631 ms mean latency and 4,875 ms p95.
 
 The run before that, on Phase 8 (`450442d`) before the second model was added, used the fallback parser on four rows, with 2,364 ms mean latency and 8,453 ms p95. Each is a single run, so the latency difference is an observation and not a controlled comparison.
 
