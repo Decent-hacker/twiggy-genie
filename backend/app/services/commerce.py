@@ -30,7 +30,9 @@ class Commerce:
 
     def _checkout(self) -> tuple[Basket, Checkout]:
         basket = self.basket
-        state = Checkout(self.profile, items=basket.items.copy())
+        state = Checkout(
+            self.profile, items=basket.items.copy(), tastes=self.limits.tastes
+        )
         if basket.preview and basket.preview_owner == self.key and basket.expires_at:
             state.pending = (Preview.model_validate(basket.preview), basket.expires_at)
         return basket, state
@@ -44,6 +46,9 @@ class Commerce:
         ):
             basket.stop_sharing()
         basket.items = state.items
+        self.set_tastes(
+            {key: how for key, how in self.limits.tastes.items() if key in state.items}
+        )
         if state.pending:
             preview, basket.expires_at = state.pending
             # Persist only a digest. The raw ID is returned once to the caller.
@@ -54,6 +59,18 @@ class Commerce:
             basket.preview_owner = self.key
         else:
             basket.preview = basket.expires_at = basket.preview_owner = None
+
+    def set_tastes(self, tastes: dict[str, str]) -> None:
+        if tastes != self.limits.tastes:
+            self.limits = self.limits.model_copy(update={"tastes": tastes})
+            self.basket.limits = self.limits.model_dump()
+
+    def season(self, tastes: dict[str, str]) -> None:
+        """How the user wants these dishes. Called just before they are added."""
+        wanted = {**self.limits.tastes, **tastes}
+        self.set_tastes({key: how for key, how in wanted.items() if how})
+        # A yes was for the dish as it was shown.
+        self.basket.preview = self.basket.preview_owner = self.basket.expires_at = None
 
     def cart(self) -> Cart:
         _, state = self._checkout()

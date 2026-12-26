@@ -113,6 +113,12 @@ async function signUp(page, base, prefix) {
 }
 
 // Send a chat message and wait until Genie has replied and is idle again.
+/** Genie asks how spicy or sweet a new dish should be. Tap an answer. */
+async function taste(page, answer = 'As on the menu') {
+  await page.locator('.g-tastes').getByRole('button', { name: answer }).click();
+  await page.locator('.g-tastes').waitFor({ state: 'detached' });
+}
+
 async function say(page, text) {
   const users = page.locator('.g-msg.g-user');
   const before = await users.count();
@@ -371,6 +377,7 @@ async function main() {
 
     await step('owner starts with a non-empty cart (D0001)', async () => {
       await say(owner, `${DISH} add karo`);
+      await taste(owner);
       await openCartIfCollapsed(owner);
       await owner.locator('.g-lines li', { hasText: DISH }).waitFor();
       const r = await api(owner, 'GET', '/api/cart');

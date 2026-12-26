@@ -3,7 +3,7 @@ import './genie.css'
 import { CartPanel } from './CartPanel'
 import {
   api, applyEvent, cartLines, chatPath, displayMessages, fromHash, label, money, newTurn, readStream, request, RequestError,
-  restore, trackingId, type Cart, type Chat, type ChatItem, type ChatRef, type GenieEvent, type Turn
+  restore, trackingId, type Cart, type Chat, type ChatItem, type ChatRef, type GenieEvent, type Rewound, type Turn
 } from './chats'
 import { HandsFreeBar } from './HandsFreeBar'
 import { Icon } from './Icon'
@@ -32,6 +32,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(false)
   const [notice, setNotice] = useState('')
+  const [kept, setKept] = useState('')
   const [input, setInput] = useState('')
   const [language, setLanguage] = useState(savedLanguage)
   const [typed, setTyped] = useState(0)
@@ -73,6 +74,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
     setBusy(false)
     setAnnounce(false)
     setNotice(message)
+    setKept('')
     setLoading(Boolean(id))
     stick.current = true
     if (fromHash() !== id) history.pushState(null, '', id ? '#c=' + id : location.pathname)
@@ -190,6 +192,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
     setBusy(true)
     setAnnounce(true)
     setNotice('')
+    setKept('')
     setPreviewId('')
     if (!edit) {
       setInput('')
@@ -222,7 +225,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
       }
       const res = await request('genie', 'POST', {
         message, chat_id: here.id, edit_turn_id: edit?.id, language: asked, preview_id: approval || undefined,
-        input: aloud ? 'voice' : undefined, read_turn_id: read
+        input: aloud ? 'voice' : undefined, read_turn_id: read, ask_taste: true
       })
       await readStream(res, '\n', line => {
         const event: GenieEvent = JSON.parse(line)
@@ -255,6 +258,32 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
     await Promise.all([stopped, wait(3000)])
     // The reply should have ended by now. If not, ask the server how it stands.
     if (view.current === here && here.busy) void open(here.id)
+  }
+
+  /** Stops Genie, takes this message and everything after it out, and hands the text back. */
+  async function rewind(turn: Turn) {
+    const { id } = view.current
+    // A reply that is still running no longer belongs to this view.
+    const here: View = view.current = { id, busy: true }
+    hush()
+    setBusy(true)
+    setNotice('')
+    setKept('')
+    setPreviewId('')
+    try {
+      const chat: Rewound = await (await request(chatPath(id) + '/rewind', 'POST', { turn_id: turn.id })).json()
+      here.busy = false
+      loadCart()
+      if (view.current !== here) return
+      setTurns(restore(chat))
+      setBusy(false)
+      setKept(chat.notes.join(' '))
+      setInput(now => now || turn.message)
+      boxRef.current?.focus()
+    } catch (error) {
+      here.busy = false
+      if (view.current === here) void open(id, reason(error))
+    } finally { setVersion(n => n + 1) }
   }
 
   const submit = () => void send(input, { heard: voice?.language })
@@ -318,11 +347,12 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
               return <Message key={turn.key} turn={turn} shown={shown[i]} last={last} busy={busy}
                 canConfirm={last && !busy && Boolean(turn.preview && previewId)} chips={last ? chips : []}
                 playing={playing} onPlay={canSpeak ? (id, text, locale) => playing === id ? hush() : play(id, text, locale) : undefined}
-                onSend={text => void send(text)} onEdit={(edit, text) => void send(text, { edit })} />
+                onSend={text => void send(text)} onEdit={(edit, text) => void send(text, { edit })} onRewind={back => void rewind(back)} />
             })}
           </div>
           {away && <button type="button" className="g-latest" onClick={() => { toEnd(); boxRef.current?.focus() }}><Icon name="down" />Latest</button>}
           {notice && <p className="g-notice" role="alert" dir="auto">{notice}</p>}
+          {kept && <p className="g-notice g-info" role="status" dir="auto">{kept}</p>}
           {!leaving && <HandsFreeBar language={language} hush={hush} onActive={setHandsFree}
             send={(text, heard, read) => send(text, { heard, read, spoken: true })} place={() => view.current} />}
           <form className="g-form" onSubmit={e => { e.preventDefault(); submit() }}>

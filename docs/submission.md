@@ -60,7 +60,7 @@ This draft is 524 characters with LF line breaks. Recheck any edited version bef
 Practise on the live URL with a synthetic account and a unique test email. Never use real data. Each run takes about two minutes of simulated order time.
 
 1. Sign up (Bengaluru, vegetarian, ₹1,500 budget). Sign out and back in to show the saved profile.
-2. Say "add D0001", then "make it two". Check the ₹686 total and tool activity.
+2. Say "add D0001" and answer the spice question. Then say "make it two". Check the ₹686 total and tool activity.
 3. Decline the preview. Ask for "preview order" again, then confirm the new preview.
 4. Watch PLACED change to ACCEPTED. Cancel before PREPARING, or wait for delivery.
 5. In a fresh session try "Order something spicy under ₹300 within 30 minutes, no peanuts". Check the constraints and try "swap it for something less spicy".
@@ -76,6 +76,7 @@ Rehearse the failure answers too. Delhi or Pune "chicken biryani for two" and Mu
 | Cart edits that match the request | Unknown restaurant such as "Spice House 7" (asks which one) |
 | Building a preview | A request exceeding the saved budget requires a profile edit |
 | Tracking an order | Every purchase. It needs an allowlisted "yes" plus the matching unexpired preview handle |
+| | How spicy or sweet a new dish should be (website only) |
 | | Orders above ₹2,000. These need a second preview and a separate approval |
 
 Genie never auto-submits. Orders are simulated, and the evaluation runner never sends approval. Only a response containing `order_id` means an order was placed.

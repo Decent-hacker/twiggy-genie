@@ -70,6 +70,8 @@ class CartLine(BaseModel):
     quantity: int
     unit_price: int
     subtotal: int
+    # What the user asked the kitchen for. Empty means as on the menu.
+    taste: Literal["", "less spicy", "extra spicy", "less sweet", "extra sweet"] = ""
 
 
 class Cart(BaseModel):

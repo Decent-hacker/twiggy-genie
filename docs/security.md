@@ -35,7 +35,10 @@ Tests: [multi-turn safety](../backend/tests/test_phase7_dialogue.py), [which wor
 
 - Another user's chat, or a message from another chat, returns the same 404 as one that does not exist.
 
-Tests: [chats](../backend/tests/test_chats.py), [editing](../backend/tests/test_chat_edit.py).
+- Rewinding follows all of these rules. It also clears the approval at once, so another client that holds the ID cannot use it.
+- While Genie asks how spicy or sweet a dish should be, a yes only answers that question. It cannot place an order, even with an old preview handle.
+
+Tests: [chats](../backend/tests/test_chats.py), [editing](../backend/tests/test_chat_edit.py), [rewinding](../backend/tests/test_chat_rewind.py), [spice and sweetness](../backend/tests/test_taste.py).
 
 ## Prompt injection
 

@@ -6,7 +6,7 @@ export interface GroupOrderProps {
   onRefresh: () => void
 }
 
-type CartLine = { dish_id: string; name: string; quantity: number; unit_price: number; subtotal: number }
+type CartLine = { dish_id: string; name: string; quantity: number; unit_price: number; subtotal: number; taste?: string }
 type Cart = { quantities: Record<string, number>; total: number; eta_minutes: number; lines?: CartLine[] }
 type Dish = { id: string; name: string; veg_type?: string; spice_level?: number; price: number }
 type Menu = { name: string; dishes: Dish[] }
@@ -90,7 +90,7 @@ function CartList({ cart, empty }: { cart: Cart | null; empty: string }) {
   if (!lines.length) return <p className="grp-muted">{empty}</p>
   return <>
     <ul className="grp-lines">
-      {lines.map(l => <li key={l.dish_id}><span>{l.quantity} × {l.name}</span><span>{l.subtotal ? money(l.subtotal) : ''}</span></li>)}
+      {lines.map(l => <li key={l.dish_id}><span>{l.quantity} × {l.name}{l.taste && ` (${l.taste})`}</span><span>{l.subtotal ? money(l.subtotal) : ''}</span></li>)}
     </ul>
     <p className="grp-total"><span>Total · {cart?.eta_minutes ?? 0} min</span><strong>{money(cart?.total ?? 0)}</strong></p>
   </>

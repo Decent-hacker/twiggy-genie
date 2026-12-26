@@ -57,6 +57,8 @@ On an older Windows setup, run `./scripts/start-db.ps1` first to apply the migra
 - **Try the demo.** One tap on the sign-in page makes a fresh Bengaluru account with an ₹800 budget.
 - **Edit.** Send “show vegetarian food under 300”, press **Add** on a dish, then **Make it two**. Point at the second message, choose the pencil and send “option 1”. The later message goes and the cart holds one portion of the first dish.
 - **Edit after an order.** Place an order, then edit an earlier message. The order stays, with a “Still placed” card. Editing a message to “yes” orders nothing.
+- **Rewind.** Press the arrow under one of your messages. It and everything after it leave the chat, the cart goes back, and the text returns to the box. If later messages would go too, Genie asks first. It also works while Genie is answering.
+- **Spice and sweetness.** Send “add D0001”. Genie asks how spicy before adding it. Tap an answer, type “kam teekha”, or say it. Desserts get a question about sweetness, and a dish without spice gets none.
 - **Stop.** Press **Stop** while Genie is answering. Changes already made stay, and an approval that was waiting is gone.
 - **History.** Rename, search and delete chats on the left. Deleting a chat does not touch its orders. Refresh the page and the chat is still open.
 
@@ -117,6 +119,17 @@ On 26 December 2026, with synthetic voices played into Chrome's microphone and t
 - Turning off, leaving the tab, logging out and ten minutes without use each closed the microphone.
 
 Not checked: a real person's voice, a noisy room, a real phone, a wake phrase in another language, and any browser except Chrome. “Card” is sometimes heard for “cart”, which Genie understands.
+
+## Checked locally for Rewind, spice and sweetness
+
+On 27 December 2026, with the built site and a local database, before any release:
+
+- All 1,818 backend tests passed, including 13 for Rewind and 96 for spice and sweetness. Every one of the 20 languages asks the question and understands its own three answers.
+- All five Chrome checks passed, 81 steps in all. A running reply was rewound in about a quarter of a second with nothing else running, and the spice question was answered by voice.
+- The 40 intents and the 114 everyday conversations gave the same result on every row as the version before, 36 of 40 and 0 violations. Both ran without a language model, because the test key had reached its daily limit.
+- The version before (`a9dd366`) opened a cart, a chat and an open question that this version had saved, so going back needs no database change.
+
+Not checked: free wording through the real Gemini service, a real phone, and the wording of the new sentences by native speakers.
 
 ## Checked on the live site
 

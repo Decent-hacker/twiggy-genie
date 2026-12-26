@@ -23,6 +23,9 @@ class Limits(BaseModel):
     eta: int | None = None
     allergens: list[str] = Field(default_factory=list)
     diet: str = "nonveg"
+    # Dish id to "less spicy" and so on. A request to the kitchen, not a limit, but
+    # it lives and ends with the same cart.
+    tastes: dict[str, str] = Field(default_factory=dict)
 
     def apply(self, profile: Profile) -> Profile:
         diet = max((self.diet, profile.diet), key=DIETS.index)
