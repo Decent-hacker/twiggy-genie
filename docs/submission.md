@@ -15,7 +15,7 @@ Use synthetic accounts. Check the form before submission because links lock. Rec
 | Design notes | [Walkthrough](walkthrough.md), [decisions](decisions.md), [security](security.md), [progress](progress.md) |
 | Repository URL | [Decent-hacker/twiggy-genie](https://github.com/Decent-hacker/twiggy-genie) |
 
-The recorded Railway run used `39bbcd0`, the version that is live since 26 December 2026. Before submitting, compare the deployed revision with the reviewed code and repeat the remote checks after any deployment.
+The recorded Railway run used `39bbcd0`. The live version is `c3215b5`, deployed on 26 December 2026. It adds the [allergy fix](everyday-results.md#on-the-live-site), and the remote checks were repeated on it. Before submitting, compare the deployed revision with the reviewed code and repeat the remote checks after any deployment.
 
 ## 2. Evidence for M1–M6
 
