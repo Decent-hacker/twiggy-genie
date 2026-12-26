@@ -100,12 +100,21 @@ def view_cart() -> Cart:
 
 
 def preview_order() -> Preview:
-    """Review cart and show the user before asking for confirmation."""
+    """Get the exact order and total to show the user. Nothing is ordered yet.
+
+    Then stop and ask the user. "Order two idlis" is a request for a preview, not an
+    approval, because the user has not seen the total.
+    """
     return current.get().preview()
 
 
 def place_order(confirmation_id: OpaqueID) -> Order | Preview:
-    """Only after explicit approval. If a new preview is returned ask again before submitting its id."""
+    """Place the previewed order. Call this only after the user has seen that preview
+    and said yes in a later message, never in the same turn as preview_order.
+
+    Above 2,000 INR the first call orders nothing and returns a new preview. Show it,
+    ask again and wait for a second yes before you submit its id.
+    """
     return current.get().place(confirmation_id)
 
 

@@ -81,10 +81,23 @@ class Cart(BaseModel):
     lines: list[CartLine] = Field(default_factory=list)
 
 
+SECOND_YES = (
+    "Stop. Nothing is ordered yet. The total is above 2,000 INR, so the user has to"
+    " confirm twice and their earlier yes does not cover this. Do not call place_order"
+    " now. Tell them the total again, ask if they are sure, and wait for a second yes"
+    " in a new message."
+)
+
+
 class Preview(Cart):
     confirmation_id: str
     expires_in_seconds: int
     needs_second_confirmation: bool
+    # An AI that uses these tools reads this just before it decides what to do.
+    next_step: str = (
+        "Nothing is ordered yet. Show the items and the total to the user, ask if they"
+        " want to order, and wait for their yes in a new message before place_order."
+    )
 
 
 OrderStatus = Literal[

@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from secrets import token_urlsafe
 from time import time
 
-from app.mcp.contracts import Cart, CartLine, Order, Preview, Profile
+from app.mcp.contracts import SECOND_YES, Cart, CartLine, Order, Preview, Profile
 from app.services.catalogue import allowed, dishes, restaurants, travel
 from app.services.errors import CommerceError, Unavailable
 from app.services.simulator import STAGES, status_at
@@ -111,6 +111,7 @@ class Session:
         if preview.needs_second_confirmation:
             second = self.preview()
             second.needs_second_confirmation = False
+            second.next_step = SECOND_YES
             return second
         order = Order(**cart.model_dump(), order_id=token_urlsafe(16), status=STAGES[0])
         self.orders[order.order_id] = (order, time())
