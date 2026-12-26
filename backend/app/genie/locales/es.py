@@ -128,4 +128,8 @@ REPLIES = {
     "error_too_late": "Ya es tarde para cancelar",
     "error_request": "No pude completar su solicitud. Revise su carrito.",
     "error_unfinished": "No pude terminar. Revise su carrito y sus pedidos antes de volver a intentarlo.",
+    "edit_order_kept": "Su pedido de ₹{total} sigue en pie. Cambiar un mensaje no lo anula.",
+    "edit_cart_kept": "El carrito se modificó fuera de este chat, así que lo dejé como está.",
+    "edit_cart_blocked": "No pude recuperar el carrito anterior porque ya no se ajusta a su perfil o a sus límites. El carrito no ha cambiado.",
+    "edit_rules_kept": "Las reglas de dieta y alergias que me indicó siguen vigentes. Para borrarlas, escriba “reset preferences”.",
 }  # fmt: skip

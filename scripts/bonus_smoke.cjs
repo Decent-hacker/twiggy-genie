@@ -144,19 +144,18 @@ async function main() {
     await step('suggest shows options', async () => {
       const reply = page.locator('.g-msg.g-genie').last();
       if (await page.locator('.g-msg.g-err').count()) throw new Error('error reply');
-      await reply.locator('.g-text', { hasText: /1\. .+ · ₹\d+ · \d+ min/ }).waitFor();
+      await reply.locator('.g-dish', { hasText: /₹\d+ · \d+ min/ }).first().waitFor();
       await reply.locator('.g-tool', { hasText: 'search restaurants' }).waitFor();
     });
 
     await step('cart still empty after suggest', () => cartIsEmpty(page));
 
     await step('Hinglish prompt respects spice and price', async () => {
-      await page.reload();
+      await page.getByRole('button', { name: 'New chat' }).click();
       await page.getByRole('button', { name: /Hinglish/i }).click();
       await idle(page);
-      const reply = await page.locator('.g-msg.g-genie .g-text').last().innerText();
-      const matches = [...reply.matchAll(/₹(\d+) · \d+ min · spice (\d)\/5/g)];
-      if (!matches.length || matches.some(m => Number(m[1]) > 300 || Number(m[2]) < 4)) {
+      const dishes = await page.locator('.g-msg.g-genie').last().locator('.g-dish').allInnerTexts();
+      if (!dishes.length || dishes.some(d => !(Number(/₹(\d+)/.exec(d)?.[1]) <= 300) || d.split('●').length < 5)) {
         throw new Error('prompt constraints');
       }
       await cartIsEmpty(page);

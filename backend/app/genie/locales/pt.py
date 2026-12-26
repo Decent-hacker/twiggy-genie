@@ -128,4 +128,8 @@ REPLIES = {
     "error_too_late": "Já passou o prazo para cancelar",
     "error_request": "Não consegui atender à sua solicitação. Confira seu carrinho.",
     "error_unfinished": "Não consegui concluir. Confira seu carrinho e seus pedidos antes de tentar de novo.",
+    "edit_order_kept": "Seu pedido de ₹{total} continua valendo. Editar uma mensagem não o cancela.",
+    "edit_cart_kept": "Seu carrinho foi alterado fora desta conversa, então deixei como está.",
+    "edit_cart_blocked": "Não consegui recuperar o carrinho anterior porque ele não se encaixa mais no seu perfil ou nos seus limites. Seu carrinho não mudou.",
+    "edit_rules_kept": "As regras de dieta e alergia que você informou continuam valendo. Para apagá-las, digite “reset preferences”.",
 }  # fmt: skip

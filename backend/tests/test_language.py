@@ -22,7 +22,7 @@ from app.genie.planner import Intent
 from app.genie.words import WORDS
 
 OTHERS = [code for code in CODES if code != "en"]
-COMMANDS = r"“((?:cancel my order|checkout|raise my budget|allow|remove|show)[^”]*)”"
+COMMANDS = r"“((?:cancel my order|reset preferences|checkout|raise my budget|allow|remove|show)[^”]*)”"
 ALLERGY = {
     "en": "I am allergic to {0}, show me something",
     "hi": "मुझे {0} से एलर्जी है, कुछ दिखाइए",
@@ -143,6 +143,11 @@ def test_the_language_of_a_sentence(code):
     ("text", "hint", "previous", "expected"),
     [
         ("Preview order", None, "ta", "ta"),
+        ("reset preferences", None, "ur", "ur"),
+        ("option 1", None, "hi", "hi"),
+        ("option 2", None, "ta", "ta"),
+        ("option 3", None, "fr", "fr"),
+        ("suggest for now", None, "bn", "bn"),
         ("2", None, "ja", "ja"),
         ("set D0001 to 2", None, "ur", "ur"),
         ("raise my budget to ₹600", None, "bn", "bn"),
