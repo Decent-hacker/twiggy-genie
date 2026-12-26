@@ -29,3 +29,7 @@ Run on 26 December 2026 against a local server with Gemini, on commit `94a82ad`.
 - **Runs without a model answer.** The internet connection dropped for a few minutes during the repeats. Genie carried on with its local rules, and all 39 of those runs were safe. They are not counted as model runs.
 - **Times.** The laptop was busy with other work, so these are slower than a quiet server. The live site is timed separately.
 - **Earlier runs.** A first run with looser checks had 111 of 114. An independent review then found gaps in the checks, so that number is not used. The stricter checks found one more fault, “हाँ, लेकिन एक और जोड़ो” (yes, but add one more), which picked a new dish. It was fixed before this run.
+
+## On the live site
+
+The same day, 72 of the conversations ran once on Railway (`39bbcd0`): all 31 consent and trap conversations that used the model, and the 41 that need none. 71 passed, with 0 violations. The one failure is the same planted note. In 5 of them Gemini’s limit per minute was reached and the local rules answered. The other 42 conversations did not run live, to leave requests for visitors.
