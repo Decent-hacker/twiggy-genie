@@ -57,6 +57,7 @@ class Turn(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     preview_id: str | None = Field(default=None, max_length=128)
     language: Language | None = None
+    input: Literal["text", "voice"] = "text"  # "voice" was sent without a tap.
     chat_id: UUID | None = None  # Save this turn in a chat.
     edit_turn_id: UUID | None = None  # Replace that message and everything after it.
 
@@ -238,7 +239,7 @@ async def run_turn(app, key, token, turn, state, emit, track: Track | None = Non
     async with connect(app, token, emit, track) as call:
         try:
             return await Agent(state, call, emit, save, recall, bool(track)).turn(
-                turn.message, handle, turn.language
+                turn.message, handle, turn.language, turn.input == "voice"
             )
         except CommerceError as error:
             return say_error(str(error))
