@@ -32,6 +32,7 @@ class User(Base):
     budget: Mapped[int]
     latitude: Mapped[float | None]
     longitude: Mapped[float | None]
+    preferences: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
     def profile(self) -> Profile:
         return Profile.model_validate(self, from_attributes=True)
