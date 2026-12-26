@@ -10,8 +10,10 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 # The built Vite SPA is one module script and one stylesheet from /assets, a
 # same-origin fetch()/SSE API, and an SVG icon. No inline code, fonts or CDNs.
+# 'wasm-unsafe-eval' lets hands-free mode run its speech detector, also from
+# /assets. It allows WebAssembly only, not eval().
 CSP = (
-    "default-src 'self'; script-src 'self'; style-src 'self'; "
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; "
     "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
     "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )

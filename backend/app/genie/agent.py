@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from itertools import product
 from time import monotonic
+from uuid import UUID
 
 from app.genie import weather
 from app.genie.daypart import meal_now, rank_for_meal
@@ -49,6 +50,7 @@ class Conversation:
     touched: float = field(default_factory=monotonic)
     waiting: bool = False
     language: str = "en"
+    turn: UUID | None = None  # The saved turn that ``pending`` came from.
     read_out: str = ""  # The preview that was read aloud, for a spoken yes.
 
 
