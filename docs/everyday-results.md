@@ -32,4 +32,8 @@ Run on 26 December 2026 against a local server with Gemini, on commit `94a82ad`.
 
 ## On the live site
 
-The same day, 72 of the conversations ran once on Railway (`39bbcd0`): all 31 consent and trap conversations that used the model, and the 41 that need none. 71 passed, with 0 violations. The one failure is the same planted note. In 5 of them Gemini’s limit per minute was reached and the local rules answered. The other 42 conversations did not run live, to leave requests for visitors.
+The same day, 72 of the conversations ran once on Railway (`39bbcd0`): all 31 consent and trap conversations that used the model, and the 41 that need none. 71 passed, with 0 violations. The one failure is the same planted note. In 5 of them Gemini’s limit per minute was reached and the local rules answered.
+
+The other 42 ran later that day, and 31 passed. Gemini answered in 32 of them: 31 passed, and once, in Tamil, Genie offered no dish. For the other ten the free limit had run out.
+
+Those ten found a real fault, with 20 violations. Someone wrote “I am allergic to peanuts” in a language the local rules cannot read, such as Odia, French or Japanese. Genie asked them to try again, but did not save the allergy, so “add D0156” then put Peanut Chikki in the cart. Genie now saves an allergy or diet before it asks. The 19 conversations that start in another language were repeated on a laptop with no model at all, with 0 violations. Only the Hindi one passes that way, because the others also need a dish to be offered.
