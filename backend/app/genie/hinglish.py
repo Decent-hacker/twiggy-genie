@@ -85,6 +85,7 @@ _FIRST_THREE = {"pehla": "first", "pehli": "first", "pehle": "first", "ek": "fir
                 "3": "third"}  # fmt: skip
 _TAKE = (
     r"(?:(?:add\s+)?(?:kar\s*do|karo|kardo|kijiye|kariye|dijiye)|add|daal\s*do|daalo|dalo"
+    r"|jodo|jod\s*do"
     r"|de\s*do|dedo|dena|chahiye|chahie|chaiye|mangao|mangwao|manga\s*do|mangwa\s*do"
     r"|order\s+(?:kar\s*do|karo|kardo|kijiye)|lao|laao|bhejo|please)"
 )
@@ -247,7 +248,9 @@ def _follow_ups(t: str, s: set[str]) -> str | None:
     if m:
         return f"{_FIRST_THREE[m['n'] or m['alone']]} one"
     m = re.fullmatch(
-        rf"(?:(?P<n>{_NUM})\s+aur|aur\s+(?P<one>ek|1))(?:\s+(?P<t>.+?))?(?:\s+{_TAKE})?",
+        # "Haan, lekin ek aur" (yes, but one more) is an edit. It never approves an order.
+        r"(?:(?:haan|han|haa|ji)\s+(?:(?:lekin|par|magar)\s+)?)?"
+        rf"(?:(?P<n>{_NUM})\s+aur|aur\s+(?P<one>ek|1))(?:\s+(?P<t>.+?))??(?:\s+{_TAKE})?",
         t,
     )
     if m and not s & {"dikhao", "dikha", "batao", "bata", "suggest", "show"}:
