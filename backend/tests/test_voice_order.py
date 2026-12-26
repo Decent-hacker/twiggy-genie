@@ -38,6 +38,38 @@ def test_a_spoken_yes_needs_a_preview_that_was_read_out(client):
     assert len(orders(client, t)) == 1
 
 
+def test_a_reading_that_was_skipped_does_not_count(client):
+    t = login(client)
+    chat = new_chat(client, t)
+    shown = hear(client, t, chat, "add D0001")
+    read_out(client, shown["preview"])
+    again = hear(client, t, chat, "yes", shown["preview"], unread=True)
+    assert again["preview"] and not orders(client, t)
+    read_out(client, again["preview"])
+    hear(client, t, chat, "yes", again["preview"])
+    assert len(orders(client, t)) == 1
+
+
+def test_the_short_commands_people_say(client):
+    t = login(client)
+    chat = new_chat(client, t)
+
+    def cart():
+        return client.get("/api/cart", headers=auth(t)).json()["quantities"]
+
+    hear(client, t, chat, "find me something veg under 200")
+    hear(client, t, chat, "The first one.")
+    assert list(cart().values()) == [1]
+    hear(client, t, chat, "Make it two.")
+    assert list(cart().values()) == [2]
+    before = cart()
+    assert hear(client, t, chat, "Show cart.")["text"] and cart() == before
+    hear(client, t, chat, "Cancel.")
+    assert not orders(client, t)
+    hear(client, t, chat, "Track order.")
+    assert cart() == before and not orders(client, t)
+
+
 def test_reading_out_an_old_preview_does_not_approve_a_new_one(client):
     t = login(client)
     chat = new_chat(client, t)

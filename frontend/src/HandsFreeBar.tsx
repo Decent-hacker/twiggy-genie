@@ -10,7 +10,7 @@ import './hands-free.css'
 type Props = {
   language: Language
   /** Sends what was said, and returns where the reply is. */
-  send: (text: string, heard?: string) => Promise<ChatRef | undefined>
+  send: (text: string, heard: string | undefined, unread: boolean) => Promise<ChatRef | undefined>
   hush: () => void
   onActive: (active: boolean) => void
 }
@@ -41,7 +41,7 @@ export function HandsFreeBar({ language, send, hush, onActive }: Props) {
     const next = session.current = new HandsFree({
       phrase: words,
       language: () => latest.current.language,
-      send: (text, heard) => latest.current.send(text, heard),
+      send: (text, heard, unread) => latest.current.send(text, heard, unread),
       change: (now, why) => {
         if (session.current !== next) return
         setStatus(now)
