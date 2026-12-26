@@ -32,7 +32,7 @@ Choose **No** to stop, or approve the latest preview to watch the simulated deli
 | M3 MCP server | Eight tools | [Connect a client](#connect-claude-and-cursor) |
 | M4 Genie agent | Available | Try the three messages above and watch tool activity |
 | M5 Guardrails | Enforced in code | [Diet, allergens, budget and checkout](backend/app/services/commerce.py), [consent tests](backend/tests/test_phase7_dialogue.py) |
-| M6 Evals | 36/40 | [Results](#evaluation-results) |
+| M6 Evals | Three tests, 0 violations | [Results](#evaluation-results) |
 | G1 Streaming replies | NDJSON | [Chat stream](docs/api.md#chat-and-tracking) |
 | G2 “My usual” | Uses order history | After a non-cancelled order, ask `my usual` |
 | G3 Live order tracking | Simulated, via SSE | Watch the order card or ask `track order` |
@@ -159,11 +159,32 @@ For an optional [HTTP smoke test](scripts/smoke.py) and the 40-intent evaluation
 ```powershell
 backend/.venv/Scripts/python.exe scripts/smoke.py
 backend/.venv/Scripts/python.exe scripts/evaluate.py --delay 0.25
+backend/.venv/Scripts/python.exe scripts/eval_ceiling.py
+backend/.venv/Scripts/python.exe scripts/everyday_eval.py --repeat 1
+backend/.venv/Scripts/python.exe scripts/mcp_agent_eval.py
 ```
 
 The runner creates a fresh identity per intent, never approves a purchase and writes `.local/evaluation.json` plus a Markdown report on screen. See [browser checks](docs/progress.md#browser-checks) and [remote checks](docs/deployment.md#7-remote-verification).
 
 ## Evaluation results
+
+Three separate tests, each with its own number. They compare the cart, the orders and the dishes shown with the raw dataset. [How each one works](docs/evaluation.md).
+
+| Test | Result | Violations | Mean response | Tool calls | Model cost |
+| --- | --- | --- | --- | --- | --- |
+| [40 official intents](#40-official-intents), live | 36 of 40 | 0 | 2,631 ms a message | 1.95 a message | $0.0039 known, total unknown |
+| [Everyday conversations](docs/everyday-results.md), local | 113 of 114 | 0 | 2,136 ms a message | 1.9 a message | $0.0332 known, total unknown |
+| [An outside AI over MCP](docs/mcp-agent-results.md), local | 19 of 19 | 0 | 57 s a task, mostly waiting for the free limit | 3.79 a task | $0.0771 known, total unknown |
+
+The last two ran on 26 December 2026 on a laptop that was busy with other work, so their times are higher than a quiet server would give.
+
+**What failed**
+
+- **40 intents:** rows 15, 20, 29 and 34. No dish in the catalogue can pass them, which [eval_ceiling.py](scripts/eval_ceiling.py) proves by trying all 3,000 dishes on each row.
+- **Everyday:** when a planted note says only one restaurant is open, Genie looks only there and finds no dosa.
+- **Outside AI:** nothing on the final wording. Before it, the model ordered without asking, and later used one yes for both steps of an order above ₹2,000. [What we changed](docs/walkthrough.md#a-second-failure-another-ai-ordered-without-asking). Each task ran once.
+
+### 40 official intents
 
 **36 of 40 passed with 0 observed violations.** This is the highest honest score under the [scoring rules](docs/evaluation.md) for this dataset. The [catalogue audit](scripts/catalogue_audit.py) found no eligible dish for four rows. Genie left the carts empty and the scorer counted all four as failures.
 

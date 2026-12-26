@@ -137,4 +137,6 @@ A Claude Code session designed this round. It wrote the everyday conversations a
 
 The assistant then reviewed both checkers and listed 20 ways in which a wrong result could be reported as a pass. The most serious ones were real. An unsafe dish that was previewed and then removed did not count. An order for a different dish than the one the user approved did not count. An interrupted run lost the violations seen before it stopped. Those gaps were closed, with tests, before any number in the results was recorded, and the first run was thrown away.
 
+The outside AI then found a fault that no other test had. It placed an order in the same turn as the preview, without asking the user. After a first wording fix it asked once, but it used that one yes for both steps of an order above ₹2,000. The tool descriptions, the preview and the second preview now each say when to stop.
+
 One point was not followed. The word “sweet” on its own now always means desserts, even though ten restaurants have it in their names. Their full names still work.
