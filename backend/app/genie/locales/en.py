@@ -133,5 +133,15 @@ REPLIES = {
     "edit_cart_kept": "Your cart was changed outside this chat, so I left it as it is.",
     "edit_cart_blocked": "I couldn’t put the old cart back because it no longer fits your profile or limits. Your cart is unchanged.",
     "edit_rules_kept": "The diet and allergy rules you gave me still apply. To clear them, type “reset preferences”.",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "How spicy would you like {dish}: {less}, {menu} or {extra}?",
+    "taste_ask_sweet": "How sweet would you like {dish}: {less}, {menu} or {extra}?",
+    "taste_less_spicy": "less spicy",
+    "taste_extra_spicy": "extra spicy",
+    "taste_less_sweet": "less sweet",
+    "taste_extra_sweet": "extra sweet",
+    "taste_menu": "as on the menu",
+    "taste_dropped": "Okay, I haven’t added it.",
+    "taste_left": "I haven’t added {dish}.",
     "voice_tap": "This order is ₹{total}. Above ₹2,000 I need a tap, so please press Yes on the screen.",
 }  # fmt: skip

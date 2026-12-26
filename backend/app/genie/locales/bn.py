@@ -133,5 +133,15 @@ REPLIES = {
     "edit_cart_kept": "আপনার কার্ট এই চ্যাটের বাইরে বদলানো হয়েছে, তাই আমি সেটা যেমন আছে তেমনই রেখেছি।",
     "edit_cart_blocked": "আগের কার্টটা ফেরানো গেল না, কারণ সেটা এখন আর আপনার প্রোফাইল বা সীমার সঙ্গে মেলে না। আপনার কার্ট বদলায়নি।",
     "edit_rules_kept": "খাবার আর অ্যালার্জি নিয়ে আপনার বলা নিয়মগুলো এখনও চালু আছে। সরাতে “reset preferences” লিখুন।",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "{dish} কতটা ঝাল চান: {less}, {menu} নাকি {extra}?",
+    "taste_ask_sweet": "{dish} কতটা মিষ্টি চান: {less}, {menu} নাকি {extra}?",
+    "taste_less_spicy": "কম ঝাল",
+    "taste_extra_spicy": "বেশি ঝাল",
+    "taste_less_sweet": "কম মিষ্টি",
+    "taste_extra_sweet": "বেশি মিষ্টি",
+    "taste_menu": "মেনুর মতোই",
+    "taste_dropped": "ঠিক আছে, এটা যোগ করিনি।",
+    "taste_left": "{dish} যোগ করিনি।",
     "voice_tap": "এই অর্ডারের দাম ₹{total}। ₹2,000-এর বেশি হলে মুখে বলে অর্ডার করা যায় না। স্ক্রিনে Yes চাপুন।",
 }  # fmt: skip

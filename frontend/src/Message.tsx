@@ -119,7 +119,14 @@ export function Message({ turn, shown, last, busy, canConfirm, chips, playing, o
             aria-pressed={playing === turn.id} onClick={() => onPlay(turn.id!, turn.text, language?.locale)}><Icon name="sound" /></button>}
         </div>
       )}
-      {ready && last && chips.length > 0 && (
+      {ready && last && turn.taste && !turn.stopped && (
+        <div className="g-quick g-tastes" role="group" aria-label={`How ${turn.taste.kind} should ${turn.taste.dish} be?`}>
+          {[`Less ${turn.taste.kind}`, 'As on the menu', `Extra ${turn.taste.kind}`].map(answer => (
+            <button key={answer} type="button" disabled={busy} onClick={() => onSend(answer)}>{answer}</button>
+          ))}
+        </div>
+      )}
+      {ready && last && !turn.taste && chips.length > 0 && (
         <div className="g-quick" role="group" aria-label="Suggested next steps">
           {chips.map(c => <button key={c.label} type="button" disabled={busy} onClick={() => onSend(c.text)}>{c.label}</button>)}
         </div>
@@ -160,7 +167,7 @@ function CartCard({ cart, title }: { cart: Cart; title?: string }) {
       {title && <h3>{title}</h3>}
       <ul>
         {cartLines(cart).map(l => (
-          <li key={l.dish_id}><span>{l.quantity} × {l.name}</span><span>{l.subtotal ? money(l.subtotal) : ''}</span></li>
+          <li key={l.dish_id}><span>{l.quantity} × {l.name}{l.taste && <small className="g-taste">{label(l.taste)}</small>}</span><span>{l.subtotal ? money(l.subtotal) : ''}</span></li>
         ))}
       </ul>
       <div className="g-card-total"><span>Total · {cart.eta_minutes} min</span><strong>{money(cart.total)}</strong></div>

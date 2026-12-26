@@ -225,7 +225,7 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
       }
       const res = await request('genie', 'POST', {
         message, chat_id: here.id, edit_turn_id: edit?.id, language: asked, preview_id: approval || undefined,
-        input: aloud ? 'voice' : undefined, read_turn_id: read
+        input: aloud ? 'voice' : undefined, read_turn_id: read, ask_taste: true
       })
       await readStream(res, '\n', line => {
         const event: GenieEvent = JSON.parse(line)

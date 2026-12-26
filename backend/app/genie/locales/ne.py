@@ -133,5 +133,15 @@ REPLIES = {
     "edit_cart_kept": "तपाईंको कार्ट यो च्याटबाहिर बदलिएको थियो, त्यसैले मैले त्यसलाई जस्ताको तस्तै राखेँ।",
     "edit_cart_blocked": "पुरानो कार्ट फर्काउन सकिएन, किनभने त्यो अब तपाईंको प्रोफाइल वा सीमासँग मिल्दैन। तपाईंको कार्ट बदलिएको छैन।",
     "edit_rules_kept": "तपाईंले भन्नुभएका खाना र एलर्जीका नियम अझै लागू छन्। तिनलाई हटाउन “reset preferences” टाइप गर्नुहोस्।",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "{dish} कति पिरो चाहियो: {less}, {menu} कि {extra}?",
+    "taste_ask_sweet": "{dish} कति गुलियो चाहियो: {less}, {menu} कि {extra}?",
+    "taste_less_spicy": "कम पिरो",
+    "taste_extra_spicy": "बढी पिरो",
+    "taste_less_sweet": "कम गुलियो",
+    "taste_extra_sweet": "बढी गुलियो",
+    "taste_menu": "मेनुमा भएजस्तै",
+    "taste_dropped": "ठिक छ, मैले त्यो थपेको छैन।",
+    "taste_left": "मैले {dish} थपेको छैन।",
     "voice_tap": "यो अर्डर ₹{total} को हो। ₹2,000 भन्दा माथिको अर्डर बोलेर पक्का हुँदैन। कृपया स्क्रिनमा Yes थिच्नुहोस्।",
 }  # fmt: skip

@@ -133,5 +133,15 @@ REPLIES = {
     "edit_cart_kept": "Ihr Warenkorb wurde außerhalb dieses Chats geändert, deshalb habe ich ihn so gelassen.",
     "edit_cart_blocked": "Der alte Warenkorb passt nicht mehr zu Ihrem Profil oder Ihren Limits und konnte nicht wiederhergestellt werden. Ihr Warenkorb ist unverändert.",
     "edit_rules_kept": "Ihre Angaben zu Ernährung und Allergien gelten weiterhin. Um sie zu löschen, geben Sie “reset preferences” ein.",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "Wie scharf möchten Sie {dish}: {less}, {menu} oder {extra}?",
+    "taste_ask_sweet": "Wie süß möchten Sie {dish}: {less}, {menu} oder {extra}?",
+    "taste_less_spicy": "weniger scharf",
+    "taste_extra_spicy": "extra scharf",
+    "taste_less_sweet": "weniger süß",
+    "taste_extra_sweet": "extra süß",
+    "taste_menu": "wie auf der Karte",
+    "taste_dropped": "In Ordnung, ich habe es nicht hinzugefügt.",
+    "taste_left": "Ich habe {dish} nicht hinzugefügt.",
     "voice_tap": "Diese Bestellung kostet ₹{total}. Über ₹2,000 reicht die Stimme nicht. Tippen Sie bitte auf Yes.",
 }  # fmt: skip

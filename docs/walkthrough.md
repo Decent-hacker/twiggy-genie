@@ -67,6 +67,10 @@ We let a Gemini model that knows nothing about this project order through `/mcp`
 
 **What happens when someone edits an old message?** The later messages go, and the cart returns to what it was before that message. Three things do not go back: an order that was placed, a diet or allergen rule, and a cart that someone else has changed since. Genie says so each time. `begin` in [chats.py](../backend/app/services/chats.py) does this in one database transaction, and the edited message cannot use an old approval.
 
+**How is Rewind different from Stop and Edit?** Stop ends the reply and keeps the message. Edit replaces a message and answers the new one. Rewind takes the message and everything after it out and answers nothing. Edit and Rewind share `_go_back` in [chats.py](../backend/app/services/chats.py), so both keep placed orders and allergies.
+
+**Why does Genie ask how spicy, and could that yes place an order?** It asks before the dish is in the cart, so there is no preview and no approval at that moment. `turn` in [agent.py](../backend/app/genie/agent.py) reads the message as an answer to that question before it looks at any order. The cart is previewed again after that, and only a yes to the preview can order.
+
 **What if Gemini is down?** A second model is tried, then a local parser. The parser alone also scored 36 of 40, but it understands fewer ways of asking.
 
 **What breaks with two servers?** Genie's preview handles and the rate counters are in memory. A yes that reached the other server would find no matching handle, so Genie would ask for a fresh preview and not place an order. The preview itself is in PostgreSQL, so MCP and API clients would not notice.

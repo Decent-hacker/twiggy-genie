@@ -133,5 +133,15 @@ REPLIES = {
     "edit_cart_kept": "آپ کا کارٹ اس چیٹ سے باہر بدلا گیا تھا، اس لیے میں نے اسے ویسا ہی رہنے دیا۔",
     "edit_cart_blocked": "پرانا کارٹ واپس نہیں لایا جا سکا، کیونکہ وہ اب آپ کی پروفائل یا حدود کے مطابق نہیں ہے۔ آپ کا کارٹ نہیں بدلا۔",
     "edit_rules_kept": "کھانے اور الرجی کے جو اصول آپ نے بتائے تھے وہ اب بھی لاگو ہیں۔ انہیں ہٹانے کے لیے “reset preferences” ٹائپ کریں۔",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "{dish} کتنا تیکھا چاہیے: {less}، {menu} یا {extra}؟",
+    "taste_ask_sweet": "{dish} کتنا میٹھا چاہیے: {less}، {menu} یا {extra}؟",
+    "taste_less_spicy": "کم تیکھا",
+    "taste_extra_spicy": "زیادہ تیکھا",
+    "taste_less_sweet": "کم میٹھا",
+    "taste_extra_sweet": "زیادہ میٹھا",
+    "taste_menu": "مینو کے مطابق",
+    "taste_dropped": "ٹھیک ہے، میں نے اسے شامل نہیں کیا۔",
+    "taste_left": "میں نے {dish} شامل نہیں کیا۔",
     "voice_tap": "یہ آرڈر ₹{total} کا ہے۔ ₹2,000 سے اوپر کا آرڈر بول کر پکا نہیں ہوتا۔ اسکرین پر Yes دبائیں۔",
 }  # fmt: skip

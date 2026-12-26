@@ -26,6 +26,9 @@ The main choices, why they were made and what each one costs. [ARCHITECTURE.md](
 | Editing a message puts the cart back | The chat and the cart must tell the same story. | Every message stores a small copy of the cart and limits. |
 | Editing never loosens a diet or allergen rule | Someone who removed the message did not lose the allergy. | A mistyped allergy stays until the user types “reset preferences”. |
 | An edit leaves a cart that someone else changed | Overwriting a friend's dish is worse than a cart that does not go back. | The user has to fix the cart by hand, and Genie says so. |
+| Rewind uses the same rules as an edit | Two ways back that behave differently would confuse people. | Taking a message out cannot undo an order either, and Genie says so. |
+| Spice and sweetness are asked on the website only | People like the choice. A script that says “add D0001” expects the dish in the cart. | One more tap for each new dish. |
+| The answer is a request, not a filter | The menu has fixed spice levels and nothing about sugar. Pretending that the dish changes would be wrong. | The kitchen in this sandbox is simulated, so nobody acts on it. |
 | One server process | Approval handles, running replies and rate counters can stay in memory. | Adding a second one needs shared storage first. |
 
 ## Left out on purpose

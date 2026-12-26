@@ -1,4 +1,4 @@
-export type CartLine = { dish_id: string; name: string; quantity: number; unit_price: number; subtotal: number }
+export type CartLine = { dish_id: string; name: string; quantity: number; unit_price: number; subtotal: number; taste?: string }
 export type Cart = {
   quantities: Record<string, number>
   total: number
@@ -8,6 +8,8 @@ export type Cart = {
 type Order = Cart & { order_id: string; status: string }
 export type Dish = { id: string; name: string; restaurant: string; price: number; eta_minutes: number; spice_level: number; diet: string }
 type Cards = { swap: boolean; quantity: number; dishes: Dish[] }
+/** Genie asks how this dish should be before it goes in the cart. */
+type Taste = { kind: 'spicy' | 'sweet'; dish: string }
 type Tool = { name: string; summary: string }
 
 export type GenieEvent =
@@ -19,6 +21,7 @@ export type GenieEvent =
   | { type: 'preview'; preview_id?: string; cart: Cart }
   | { type: 'order'; order: Order; kept?: boolean }
   | ({ type: 'cards' } & Cards)
+  | ({ type: 'taste' } & Taste)
   | { type: 'stopped' | 'usage' }
 
 export type Turn = {
@@ -34,6 +37,7 @@ export type Turn = {
   cart?: Cart
   preview?: Cart
   cards?: Cards
+  taste?: Taste
   stopped?: boolean
   error?: boolean
 }
@@ -76,6 +80,7 @@ export function applyEvent(turn: Turn, event: GenieEvent): Turn {
     case 'cart': return { ...turn, cart: event.cart }
     case 'preview': return { ...turn, preview: event.cart }
     case 'cards': return { ...turn, cards: event }
+    case 'taste': return { ...turn, taste: event }
     case 'order': return { ...turn, orders: [...turn.orders, { ...event.order, kept: event.kept }] }
     case 'stopped': return { ...turn, stopped: true }
     case 'error': return { ...turn, error: true, text: [turn.text, event.text].filter(Boolean).join('\n') }

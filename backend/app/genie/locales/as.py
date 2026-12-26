@@ -134,5 +134,15 @@ REPLIES = {
     "edit_cart_kept": "আপোনাৰ কাৰ্টখন এই চেটৰ বাহিৰত সলনি কৰা হৈছে, সেয়ে মই সেইখন তেনেকৈয়ে ৰাখিছোঁ।",
     "edit_cart_blocked": "পুৰণি কাৰ্টখন ঘূৰাই আনিব পৰা নগ’ল, কাৰণ সেইখন এতিয়া আপোনাৰ প্ৰফাইল বা সীমাৰ সৈতে নিমিলে। আপোনাৰ কাৰ্ট সলনি হোৱা নাই।",
     "edit_rules_kept": "আপুনি কোৱা খাদ্য আৰু এলাৰ্জিৰ নিয়মবোৰ এতিয়াও প্ৰযোজ্য। সেইবোৰ আঁতৰাবলৈ “reset preferences” লিখক।",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "{dish} কিমান জলা লাগে: {less}, {menu} নে {extra}?",
+    "taste_ask_sweet": "{dish} কিমান মিঠা লাগে: {less}, {menu} নে {extra}?",
+    "taste_less_spicy": "কম জলা",
+    "taste_extra_spicy": "বেছি জলা",
+    "taste_less_sweet": "কম মিঠা",
+    "taste_extra_sweet": "বেছি মিঠা",
+    "taste_menu": "মেনুত থকাৰ দৰে",
+    "taste_dropped": "ঠিক আছে, মই সেইটো যোগ কৰা নাই।",
+    "taste_left": "মই {dish} যোগ কৰা নাই।",
     "voice_tap": "এই অৰ্ডাৰৰ দাম ₹{total}। ₹2,000তকৈ বেছি হ’লে মুখেৰে কৈ অৰ্ডাৰ নিশ্চিত কৰিব নোৱাৰি। স্ক্ৰীনত Yes টিপক।",
 }  # fmt: skip

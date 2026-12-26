@@ -58,7 +58,7 @@ Evaluation users have no email or password. Their profiles are immutable.
 | --- | --- | --- |
 | `user_id` | UUID | Primary key and foreign key to `users.id` with `ON DELETE CASCADE`. One cart per account |
 | `items` | JSONB | Dish IDs mapped to quantities. The app starts with `{}` |
-| `limits` | JSONB | Chat restrictions. Database default `{}` |
+| `limits` | JSONB | Chat restrictions, and how spicy or sweet the user wants each dish. Database default `{}` |
 | `preview_owner` | VARCHAR | Nullable. Issuing login digest, checked by the app without a foreign key |
 | `preview` | JSONB | Nullable. Cart snapshot with a digest of the confirmation ID |
 | `expires_at` | FLOAT | Nullable. Preview expires after 300 seconds |
@@ -166,7 +166,19 @@ Editing message N runs in one transaction before the new reply:
 4. Put the cart back to before message N, but only if it still equals the cart this chat last saw. If a friend, another chat or an MCP client changed it, even in the middle of a reply, the cart stays as it is.
 5. Check the old cart against the current profile, open restaurants and limits. If it no longer passes, the cart stays as it is.
 
+**Rewind to here** follows the same five steps without a new message. It first stops a reply that is still running and waits for a started step to finish. If an order was placed in the part that goes, its card moves to the message that is now the last one.
+
 Genie says in the reply which of these kept something. Requests without `chat_id`, such as the evaluation, save nothing and work as before.
+
+## Spice and sweetness
+
+[taste.py](backend/app/genie/taste.py) decides what to ask. A dish from a dessert restaurant gets a question about sweetness, and any other dish with a spice level above zero gets one about spice. The dataset has no sweetness field and no way to change a recipe, so the answer is a request to the kitchen. It never affects which dishes are allowed, the price or the ETA.
+
+1. Nothing is in the cart while the question is open. The waiting dish is part of the chat's memory, so a refresh, an edit and a rewind all bring the right question back.
+2. A yes to this question means “as on the menu”. It can never place an order, because no approval is open at the same time.
+3. The answer is matched by code first: whole messages in English, Hindi and Hinglish, and Genie's own three answers in all 20 languages. Other wording goes through the planner's English translation.
+4. Then the budget, diet and allergens are checked again and the dish is added through `add_to_cart` like any other. A request that changes after a preview cancels that preview.
+5. “Preview order” or another dish without an answer means as on the menu. A search leaves the dish out, and Genie says so.
 
 ## Mixed-language turns and meal suggestions
 
