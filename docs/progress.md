@@ -1,6 +1,6 @@
 # Progress
 
-The first ten phases were merged by 24 December 2026. The recorded Railway run used Phase 9 at revision `597de09`.
+The first ten phases were merged by 24 December 2026. The recorded Railway run used revision `39bbcd0` on 26 December 2026.
 
 | Phase | What it added | Pull request |
 | --- | --- | --- |
@@ -122,7 +122,7 @@ Not checked: a real person's voice, a noisy room, a real phone, a wake phrase in
 
 On 24 December 2026, after the Phase 9 deployment:
 
-- 36 of 40 evaluation intents passed with no observed violations. The other four have no eligible dish in the catalogue. See the [live report](live-evaluation.md).
+- 36 of 40 evaluation intents passed with no observed violations. The other four have no eligible dish in the catalogue.
 - The Python SDK exercised all eight tools over HTTPS. MCP Inspector listed tools and called `get_menu` on an earlier revision.
 - All three Chrome checks passed, covering chat checkout, Hinglish and meal suggestions, and Phase 9 features with a simulated microphone.
 
@@ -138,18 +138,28 @@ On 26 December 2026, after the saved chats release (`c323cd5`):
 - 36 of 40 evaluation intents passed with no observed violations and no fallbacks.
 - The MCP check and all four Chrome checks passed. Existing accounts were still there after the database change.
 
+On 26 December 2026, after the hands-free and evaluation release (`39bbcd0`):
+
+- 36 of 40 evaluation intents passed with no observed violations. The mean response was 1,212 ms and p95 was 3,328 ms, against 2,631 ms and 4,875 ms on 24 December. Three rows used the local rules, because the runner passed Gemini’s limit of 15 requests a minute. See the [live report](live-evaluation.md).
+- 71 of 72 everyday conversations passed with no violations. These were all consent and trap conversations and every other one that needs no language model.
+- An outside AI passed 5 of 5 ordering tasks over `/mcp`, with no violations: two portions, an order above ₹2,000, a cancelled order, tracking, and a Hindi request.
+- The MCP check and all five Chrome checks passed, 77 steps in all.
+- An English reply was spoken by the site and correctly written down again from that audio. Hindi used the browser’s voice, because Gemini’s free tier allows 10 spoken replies a day and Sarvam has no credits.
+- After one restart, the same login, profile, cart, chat and order were still there.
+- Going back to `c323cd5` was rehearsed on a local database. The older version opened carts, chats and an approved order that this version had saved.
+
 The first Chrome check covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
 
 ## Evaluation history
 
-The [raw Railway report](live-evaluation.json) names `211ee58`, the pull request commit used to start the runner. Its files are identical to the deployed `597de09`.
+The [raw Railway report](live-evaluation.json) names `39bbcd0`, which is also the deployed commit. An earlier run on 24 December, on Phase 9 (`597de09`), also passed 36 of 40, with 2,631 ms mean latency and 4,875 ms p95.
 
-The previous run, on Phase 8 (`450442d`) before the second model was added, used the fallback parser on four rows, with 2,364 ms mean latency and 8,453 ms p95. Each is a single run, so the latency difference is an observation and not a controlled comparison.
+The run before that, on Phase 8 (`450442d`) before the second model was added, used the fallback parser on four rows, with 2,364 ms mean latency and 8,453 ms p95. Each is a single run, so the latency difference is an observation and not a controlled comparison.
 
 ## Still open
 
 - Voice input has not been tried with a real person's voice. Sarvam accepts the key but has no credits, so Gemini answers instead. Tamil and Urdu speech picked by hand do not work until it has credits.
 - The translated replies have not been read by native speakers.
-- The Gemini key is on the free tier, which allows 15 requests per minute and 500 per day per model for the whole site. A day of testing on 26 December used up the main model. The backup model kept answering, but at 15 a minute. Billing should be enabled before judging.
+- The Gemini key is on the free tier, which allows 15 requests per minute and 500 per day per model for the whole site. A day of testing on 26 December used up the main model. The backup model kept answering, but at 15 a minute. Spoken replies are limited to 10 a day. Billing should be enabled before judging.
 - Railway credit has to last until 31 January 2027.
 - The [signed-out checks](submission.md#7-signed-out-checks) should be repeated just before submitting.

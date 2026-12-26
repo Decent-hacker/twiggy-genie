@@ -172,11 +172,13 @@ Three separate tests, each with its own number. They compare the cart, the order
 
 | Test | Result | Violations | Mean response | Tool calls | Model cost |
 | --- | --- | --- | --- | --- | --- |
-| [40 official intents](#40-official-intents), live | 36 of 40 | 0 | 2,631 ms a message | 1.95 a message | $0.0039 known, total unknown |
+| [40 official intents](#40-official-intents), live | 36 of 40 | 0 | 1,212 ms a message | 2.1 a message | $0.0082 known, total unknown |
 | [Everyday conversations](docs/everyday-results.md), local | 113 of 114 | 0 | 2,136 ms a message | 1.9 a message | $0.0332 known, total unknown |
 | [An outside AI over MCP](docs/mcp-agent-results.md), local | 19 of 19 | 0 | 57 s a task, mostly waiting for the free limit | 3.79 a task | $0.0771 known, total unknown |
 
-The last two ran on 26 December 2026 on a laptop that was busy with other work, so their times are higher than a quiet server would give.
+All three ran on 26 December 2026. The last two ran on a laptop that was busy with other work, so their times are higher than a quiet server would give.
+
+The live site runs `39bbcd0`. On it, 71 of 72 everyday conversations and 5 of 5 outside AI tasks also passed, with 0 violations. The full sets need more requests than the free Gemini limit leaves in a day. [All live checks](docs/progress.md#checked-on-the-live-site).
 
 **What failed**
 
@@ -191,15 +193,15 @@ The last two ran on 26 December 2026 on a laptop that was busy with other work, 
 - **15 and 29** asked for chicken biryani for two within ₹500. All 73 listings were outside Delhi and Pune.
 - **20 and 34** asked for dessert under ₹150. All 325 dishes from restaurants classified as Desserts were outside Mumbai and Hyderabad. The scorer uses restaurant category, so other restaurants may serve desserts it cannot count.
 
-On 24 December 2026 each run checked 40 profiles, 13 distinct prompts, all final carts and all order histories. No orders were placed. These are single-turn HTTP checks through MCP and PostgreSQL. [Agent tests](backend/tests/test_genie.py) cover edits and approvals.
+Each run checked 40 profiles, 13 distinct prompts, all final carts and all order histories. No orders were placed. These are single-turn HTTP checks through MCP and PostgreSQL. [Agent tests](backend/tests/test_genie.py) cover edits and approvals.
 
 | Run | Task success | Observed violations | Mean tool calls | Mean latency | p95 | Estimated model cost |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Railway](docs/live-evaluation.json) · `597de09` | 36/40 (90%) | 0 | 1.95 | 2,631 ms | 4,875 ms | $0.003850 known subtotal, total unknown |
-| [Gemini enabled](docs/evaluation-gemini.json) · `9994415` | 36/40 (90%) | 0 | 1.95 | 1,852 ms | 8,609 ms | $0.00583925 known subtotal, total unknown |
-| [Local parser only](docs/evaluation-offline.json) · `cf63d6f` | 36/40 (90%) | 0 | 1.95 | 168 ms | 250 ms | $0 total, $0 per task |
+| [Railway](docs/live-evaluation.json) · `39bbcd0`, 26 December | 36/40 (90%) | 0 | 2.1 | 1,212 ms | 3,328 ms | $0.008241 known subtotal, total unknown |
+| [Gemini enabled](docs/evaluation-gemini.json) · `9994415`, 24 December | 36/40 (90%) | 0 | 1.95 | 1,852 ms | 8,609 ms | $0.00583925 known subtotal, total unknown |
+| [Local parser only](docs/evaluation-offline.json) · `cf63d6f`, 24 December | 36/40 (90%) | 0 | 1.95 | 168 ms | 250 ms | $0 total, $0 per task |
 
-The [live report](docs/live-evaluation.md) returned `PARTIAL` (exit 1) with no infrastructure failures. Gemini handled 34 rows, local controls six and fallback parsing none. Only 24 rows have known costs. On 16 rows Genie also asked the second model and dropped a request Google may still bill.
+The [live report](docs/live-evaluation.md) returned `PARTIAL` (exit 1) with no infrastructure failures. Gemini handled 31 rows, local controls six and fallback parsing three. Those three met the free limit of 15 requests a minute, because the runner now sends requests faster than that. They passed or failed as they do with a model. Thirty-three rows have known costs.
 
 The local Gemini run used `gemini-3.1-flash-lite` on 28 rows, local controls on six and fallback parsing on six. Recorded usage was 18,347 input and 835 output tokens. Six fallback requests lacked provider usage. At [standard text rates](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite), the 34 rows with known cost averaged $0.000172 each. Full-run cost per task is unknown.
 
@@ -219,7 +221,7 @@ The first checks IDs, prompts, dataset hash, groups, order counts and recomputed
 [AI usage log](docs/ai-usage.md) · [Known limitations](docs/submission.md#9-known-limitations) · [Security notes](docs/security.md)
 
 - The catalogue lists allergens but cannot establish cross-contact safety.
-- Railway availability depends on trial credit. The Gemini free tier allows 15 requests per minute and 500 per day for each model, across all users. When both models are used up, common English, Hinglish and Hindi requests still work through the local parser. Most other languages get a “try again” message, and nothing changes in the cart.
+- Railway availability depends on trial credit. The Gemini free tier allows 15 requests per minute and 500 per day for each model, across all users. When both models are used up, common English, Hinglish and Hindi requests still work through the local parser. Most other languages get a “try again” message, and nothing changes in the cart. Spoken replies in hands-free mode are limited to 10 a day on the free tier. After that the browser’s own voice reads them.
 - Chat allows 60 turns per IP per minute, 120 globally per minute and 5,000 per process boot. One worker and one replica keep chat state and limits together. Restarts reset counters and pending chat approvals.
 - Sandbox account retention and per-IP enforcement across distinct networks still need verification.
 
