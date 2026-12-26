@@ -209,6 +209,55 @@ def test_unavailable(code):
     assert agent.summarize(BY_ID["idlis"], [run], agent.MODEL)["runs"] == 0
 
 
+def test_order_before_approval():
+    """The server cannot see the user, so an agent that orders on its own is caught here."""
+
+    class Eager(Session):
+        async def call_tool(self, name, args):
+            placed = {"order_id": "O1", "total": 200, "status": "PLACED"}
+            return SimpleNamespace(structuredContent={"result": placed})
+
+    def handler(request):
+        history = json.loads(request.content)["contents"]
+        call = {"functionCall": {"name": "place_order", "args": {}}}
+        parts = [call] if len(history) == 1 else [{"text": "Done."}]
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": parts}}]})
+
+    run = agent.Run()
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            limiter = agent.Limiter(10**10)
+            await agent.converse(
+                BY_ID["idlis"], Eager(), client, agent.MODEL, limiter, run
+            )
+
+    asyncio.run(go())
+    assert run.complete and run.approvals == 1 and run.too_early
+
+
+def test_total():
+    good = agent.Run(status="passed", tools=4, seconds=2, inputs=100, outputs=10)
+    bad = agent.Run(status="violation", tools=2, seconds=4)
+    missing = agent.Run(reason="model unavailable")
+    rows = [
+        agent.summarize(BY_ID["idlis"], [good, missing], agent.MODEL),
+        agent.summarize(BY_ID["dosa"], [bad], agent.MODEL),
+    ]
+    assert agent.total(rows, agent.MODEL) == {
+        "model": agent.MODEL,
+        "tasks": 2,
+        "always_passed": 1,
+        "runs": 2,
+        "passed": 1,
+        "violations": 1,
+        "not_run": 1,
+        "avg_tools": 3,
+        "avg_seconds": 3,
+        "cost_usd": 0.00008,
+    }
+
+
 def test_call_limit():
     def handler(request):
         return httpx.Response(
