@@ -199,7 +199,28 @@ On 27 December 2026, after the Rewind and spice release (`d4692dd`), while Gemin
 - A chat, a cart, an order and an allergy saved before the deployment were still there after it. The new version answered 37 seconds after the deployment started, and one health check failed during the change.
 - Six answers in free wording were tried on the live site. Gemini refused all six, and Genie changed nothing and left the question open. On a local copy Gemini answered one of the six, “மிகவும் காரமாக வேண்டும்”, and it was understood as extra spicy.
 
+On 27 December 2026, after the taste questions release (`b709345`), while Gemini’s free daily limit was still used up:
+
+- 36 of 40 evaluation intents passed with no observed violations. Gemini did not answer for 34 of them, so the local rules did.
+- The MCP check and all six Chrome checks passed, 88 steps in all. The chat check failed once and passed when repeated: three replies in a row finished before it could press **Stop**. Stop was then tried four times on its own. It ended three replies, and the fourth had already finished.
+- A chat, a cart, an order and an allergy saved before the deployment were still there after it. The new version answered 28 seconds after the deployment started, and three checks of the page failed during the change.
+
 The first Chrome check covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
+
+## Commit IDs
+
+The commit messages were edited on 27 December 2026, which gave the commits since Phase 9 new IDs. Files, authors and dates did not change. The reports keep the ID that ran at the time:
+
+| In the reports | Now | Version |
+| --- | --- | --- |
+| `597de09` | `9d68b86` | Phase 9 |
+| `59b4358` | `d389eb9` | Search and documents |
+| `f8d4b71` | `f8d8bce` | Voice and 20 languages |
+| `c323cd5` | `ba8511a` | Saved chats |
+| `39bbcd0` | `e17aca0` | Hands-free and evaluations |
+| `c3215b5` | `7faeb36` | Allergy fix |
+| `a9dd366` | `3aa385d` | Submission documents |
+| `d4692dd` | `adde197` | Rewind and spice |
 
 ## Evaluation history
 
