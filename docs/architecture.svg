@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="1110" viewBox="0 0 760 1110" role="img" aria-labelledby="title desc">
   <title id="title">Twiggy Genie architecture</title>
-  <desc id="desc">React calls the FastAPI routes. Genie uses Gemini for intent planning and Open-Meteo for weather. Its MCP client calls the same eight tools at /mcp as Claude and Cursor. REST and MCP share commerce checks in one FastAPI service. PostgreSQL stores account and order state. SQLite provides the read-only catalogue.</desc>
+  <desc id="desc">React calls the FastAPI routes. Genie uses Gemini for intent planning, Sarvam and Gemini for speech, and Open-Meteo for weather. Its MCP client calls the same eight tools at /mcp as Claude and Cursor. REST and MCP share commerce checks in one FastAPI service. PostgreSQL stores accounts, carts, orders and saved chats. SQLite provides the read-only catalogue.</desc>
   <defs>
     <marker id="arrow" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
       <path d="M0 0 6 3 0 6Z" fill="#245775"/>
@@ -42,10 +42,11 @@
       <text x="352" y="126">External APIs</text>
       <text x="612" y="126">MCP clients</text>
     </g>
-    <text x="120" y="172">Browser chat</text>
+    <text x="120" y="172">Chat, voice</text>
     <text x="120" y="207">and live cart</text>
-    <text x="352" y="172">Gemini</text>
-    <text x="352" y="207">Open-Meteo</text>
+    <text x="352" y="160">Gemini</text>
+    <text x="352" y="190">Sarvam</text>
+    <text x="352" y="220">Open-Meteo</text>
     <text x="612" y="172">Claude</text>
     <text x="612" y="207">Cursor</text>
 
@@ -85,8 +86,8 @@
     <text x="380" y="861">Ownership and consent (confirmation ID)</text>
 
     <text x="198" y="1001" font-size="25" font-weight="bold">PostgreSQL</text>
-    <text x="198" y="1035">users, logins, carts, orders</text>
-    <text x="198" y="1065">Persistent state</text>
+    <text x="198" y="1035">Users, logins, carts,</text>
+    <text x="198" y="1065">orders and saved chats</text>
     <text x="562" y="1001" font-size="25" font-weight="bold">SQLite catalogue</text>
     <text x="562" y="1035">Restaurants and dishes</text>
     <text x="562" y="1065">Read-only at runtime</text>
