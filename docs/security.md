@@ -20,7 +20,7 @@ Tests: [accounts](../backend/tests/test_auth.py), [commerce ownership](../backen
 - Text in every language is checked for consent before translation, so a translated phrase can never become a yes.
 - Each of the 20 languages has its own [yes and no words](../backend/app/genie/words.py). Only the whole message counts, and only in the language the chat was already in. In any other language Genie shows the order again and names the word to say. A test checks that no phrase means yes in one language and no in another.
 - If a message has an allergy word and the model returns no allergen, code adds the one named in the user's language or asks which one. The same file holds those names. This can only add a restriction.
-- If the model is down, Genie asks the user to try again instead of guessing at a language the local rules cannot read.
+- If the model is down, Genie asks the user to try again instead of guessing at a language the local rules cannot read. An allergy or diet named in the user's own words is saved first, in all 20 languages, so the next message cannot add that food.
 - A group link lets a signed-in guest add dishes, not order. It lasts one hour, is stored as a digest and stops at checkout.
 
 Tests: [multi-turn safety](../backend/tests/test_phase7_dialogue.py), [which words count as a yes](../backend/tests/test_chat_consent.py), [Hinglish consent](../backend/tests/test_bonus_dialogue.py), [groups](../backend/tests/test_groups.py).

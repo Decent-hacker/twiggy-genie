@@ -35,6 +35,7 @@ Genie acts on things that are easy to undo, such as a search or a cart edit. It 
 - An edit must match exactly one dish in the cart. Otherwise `target` asks which one.
 - The message must support the model's choice. If Gemini says "remove" but the message has no such word, Genie asks.
 - An allergy that the menu data cannot check gets a question, not a guess.
+- An allergy written in Tamil, or any of the 20 languages, is read by code from the user's own words. It counts even when Gemini misses it (`protect` in [language.py](../backend/app/genie/language.py)) or gives no answer (`Agent.unread` in [agent.py](../backend/app/genie/agent.py)).
 - A restaurant that does not exist gets a question, not a similar one.
 
 ## A failure and what changed
