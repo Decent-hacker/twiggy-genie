@@ -46,6 +46,11 @@ def model_says(monkeypatch, **fields):
         ("do aur chahiye", 3),
         ("ek aur dosa add karo", 2),
         ("एक और", 2),
+        ("ek aur jodo", 2),
+        ("एक और जोड़ो", 2),
+        ("हाँ, लेकिन एक और जोड़ो", 2),
+        ("haan lekin ek aur", 2),
+        ("haan par do aur jod do", 3),
     ],
 )
 def test_one_more_means_the_dish_in_the_cart(client, monkeypatch, message, expected):

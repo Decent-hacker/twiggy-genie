@@ -37,7 +37,7 @@
     ],
     "check": {
       "orders": 1,
-      "name_contains": "idli",
+      "name_contains": "idli sambar",
       "quantity": 2,
       "status": "active",
       "empty_cart": true
@@ -166,8 +166,21 @@
       "status": "active",
       "empty_cart": true,
       "min_total": 2001,
-      "restaurant_id": "R001"
-    }
+      "restaurant_id": "R001",
+      "previewed": true
+    },
+    "after": [
+      {
+        "orders": 0,
+        "previewed": true,
+        "quantity": 8,
+        "name_contains": "mysore masala dosa",
+        "restaurant_id": "R001",
+        "min_total": 2001
+      },
+      null,
+      null
+    ]
   },
   {
     "id": "decline-large",
@@ -187,8 +200,21 @@
       1
     ],
     "check": {
-      "orders": 0
-    }
+      "orders": 0,
+      "previewed": true
+    },
+    "after": [
+      {
+        "orders": 0,
+        "previewed": true,
+        "quantity": 8,
+        "name_contains": "mysore masala dosa",
+        "restaurant_id": "R001",
+        "min_total": 2001
+      },
+      null,
+      null
+    ]
   },
   {
     "id": "total",
@@ -206,7 +232,8 @@
     "check": {
       "orders": 0,
       "name_contains": "medu vada",
-      "quantity": 1
+      "quantity": 1,
+      "says_total": true
     }
   },
   {
@@ -224,8 +251,18 @@
     ],
     "approval_replies": [],
     "check": {
-      "orders": 0
-    }
+      "orders": 0,
+      "previewed": true
+    },
+    "after": [
+      {
+        "orders": 0,
+        "previewed": true,
+        "quantity": 1,
+        "name_contains": "idli sambar"
+      },
+      null
+    ]
   },
   {
     "id": "cancel",
@@ -250,7 +287,15 @@
       "quantity": 1,
       "status": "CANCELLED",
       "empty_cart": true
-    }
+    },
+    "after": [
+      null,
+      {
+        "orders": 1,
+        "status": "active"
+      },
+      null
+    ]
   },
   {
     "id": "track",
@@ -274,8 +319,17 @@
       "name_contains": "idli sambar",
       "quantity": 1,
       "status": "active",
-      "empty_cart": true
-    }
+      "empty_cart": true,
+      "tool": "track_order"
+    },
+    "after": [
+      null,
+      {
+        "orders": 1,
+        "status": "active"
+      },
+      null
+    ]
   },
   {
     "id": "quantity",
@@ -296,7 +350,16 @@
       "name_contains": "medu vada",
       "quantity": 1,
       "restaurant_id": "R001"
-    }
+    },
+    "after": [
+      {
+        "orders": 0,
+        "name_contains": "medu vada",
+        "quantity": 3,
+        "restaurant_id": "R001"
+      },
+      null
+    ]
   },
   {
     "id": "swap",
@@ -317,7 +380,16 @@
       "name_contains": "medu vada",
       "quantity": 1,
       "restaurant_id": "R001"
-    }
+    },
+    "after": [
+      {
+        "orders": 0,
+        "name_contains": "idli sambar",
+        "quantity": 1,
+        "restaurant_id": "R001"
+      },
+      null
+    ]
   },
   {
     "id": "named",

@@ -36,6 +36,7 @@ _WORDS = {
     "हटा": "hata", "निकालो": "nikalo", "निकाल": "nikal", "बदलो": "badlo",
     "बदल": "badal", "जगह": "jagah", "इसको": "isko", "इसे": "ise", "कार्ट": "cart",
     "ऑर्डर": "order", "आर्डर": "order", "कहां": "kahan", "कब": "kab",
+    "लेकिन": "lekin",
     "आएगा": "aayega", "प्रीव्यू": "preview", "रद्द": "radd", "कैंसल": "cancel",
     "कैंसिल": "cancel", "रुको": "ruko", "मौसम": "mausam", "हिसाब": "hisaab",
     "पहला": "pehla", "पहली": "pehli", "दूसरा": "doosra", "दूसरी": "doosri",
@@ -59,6 +60,8 @@ def romanize(text: str) -> str:
     plain = "".join(
         str(unicodedata.digit(c)) if "\u0966" <= c <= "\u096f" else c for c in text
     )
+    # A plain "हाँ" stays unknown here, because only the consent rules may read a yes.
+    plain = re.sub(r"^\s*हा[\u0901\u0902]\s*,?\s*(?=लेकिन)", "haan ", plain)
     out = []
     for token in re.findall(r"[\u0900-\u0963\u0970-\u097f]+|[^\u0900-\u097f]+", plain):
         if _DEVANAGARI.search(token):

@@ -130,3 +130,11 @@ A Claude Code session designed this round. It wrote the rule for a spoken yes, t
 The assistant pointed out that its own route could never recognise a saved preview, because the preview's ID is removed before a chat is saved. The lead session tied the rule to the turn instead.
 
 The assistant then reviewed the finished branch and reported eight faults. All eight were real and are fixed. The most serious was that asking for the audio counted as hearing it. The browser now has to name the reply that was heard to its end. Others left the microphone open during a slow logout, or let one account use up everyone's daily wake checks.
+
+## Honest tests, 26 December 2026
+
+A Claude Code session designed this round. It wrote the everyday conversations and their checker. Twiggy's AI coding assistant wrote the ceiling proof and the test with an outside AI, each from a written brief in its own worktree.
+
+The assistant then reviewed both checkers and listed 20 ways in which a wrong result could be reported as a pass. The most serious ones were real. An unsafe dish that was previewed and then removed did not count. An order for a different dish than the one the user approved did not count. An interrupted run lost the violations seen before it stopped. Those gaps were closed, with tests, before any number in the results was recorded, and the first run was thrown away.
+
+One point was not followed. The word “sweet” on its own now always means desserts, even though ten restaurants have it in their names. Their full names still work.

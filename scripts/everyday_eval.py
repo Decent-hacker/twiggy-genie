@@ -388,6 +388,7 @@ def summarize(rows):
         "messages": len(times),
         "languages": len({r["language"] for r in rows} - {"hinglish"}),
         "model_conversations": sum(r["uses_model"] for r in rows),
+        "repeated": len(repeated),
         "repeated_runs": sum(map(len, answered.values())),
         "repeated_passed": sum(x["success"] for v in answered.values() for x in v),
         "always_passed": sum(
@@ -431,9 +432,10 @@ def markdown(result):
     out += [
         "",
         (
-            f"- {s['model_conversations']} conversations used the language model. With "
-            f"repeats, {s['repeated_passed']} of {s['repeated_runs']} runs that got a model "
-            f"answer passed, and {s['always_passed']} conversations passed every time."
+            f"- {s['model_conversations']} conversations used the language model. "
+            f"{s['repeated']} of them were repeated: {s['repeated_passed']} of "
+            f"{s['repeated_runs']} runs that got a model answer passed, and "
+            f"{s['always_passed']} conversations passed every time."
         ),
         (
             f"- {s['messages']} messages in {s['languages']} languages, "
@@ -471,8 +473,17 @@ def markdown(result):
     return "\n".join(out)
 
 
-async def evaluate(cases, base_url=BASE, repeat=5, parallel=4, rpm=50, model_rpm=20):
+async def evaluate(
+    cases,
+    base_url=BASE,
+    repeat=5,
+    parallel=4,
+    rpm=50,
+    model_rpm=20,
+    repeat_groups=(),
+):
     base_url = normalize_base_url(base_url)
+    commit = git_commit()  # Before the run, in case it changes meanwhile.
     _, dishes, restaurants, checksum = load_dataset(DATA)
     catalogue = Catalogue(dishes, restaurants)
     gate = asyncio.Semaphore(parallel)
@@ -508,6 +519,7 @@ async def evaluate(cases, base_url=BASE, repeat=5, parallel=4, rpm=50, model_rpm
             for _ in range(repeat - 1)
             for row, case in zip(rows, cases, strict=True)
             if row["uses_model"]
+            and (not repeat_groups or row["group"] in repeat_groups)
         ]
         for (row, _), run in zip(
             again, await asyncio.gather(*(once(c, pace) for _, c in again)), strict=True
@@ -519,7 +531,7 @@ async def evaluate(cases, base_url=BASE, repeat=5, parallel=4, rpm=50, model_rpm
         "metadata": {
             "dataset_sha256": checksum,
             "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "git_commit": git_commit(),
+            "git_commit": commit,
             "base_url": base_url,
             "repeat": repeat,
         },
@@ -532,6 +544,9 @@ def main(argv=None):
     parser.add_argument("--output", default=".local/everyday.json")
     parser.add_argument("--only", nargs="*", default=[], help="conversation ids")
     parser.add_argument("--repeat", type=int, default=5, help="runs if a model is used")
+    parser.add_argument(
+        "--repeat-groups", nargs="*", default=[], help="repeat only these groups"
+    )
     parser.add_argument("--parallel", type=int, default=4)
     parser.add_argument("--rpm", type=float, default=50, help="messages a minute")
     parser.add_argument("--model-rpm", type=float, default=20, help="while repeating")
@@ -549,6 +564,7 @@ def main(argv=None):
                 args.parallel,
                 args.rpm,
                 args.model_rpm,
+                args.repeat_groups,
             )
         )
     except (ValueError, OSError) as error:

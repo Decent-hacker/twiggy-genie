@@ -96,6 +96,8 @@ def missing(ctx: _Ctx, result: Result) -> str:
         )
     elif local:
         detail += ", none meets the other requirements even before price checks"
+    else:
+        detail += ", so no mix of dishes can pass either"
     return f"{detail}, budget {ctx.budget}, request limit {ctx.max_total or '-'}."
 
 
