@@ -129,7 +129,7 @@ On 27 December 2026, with the built site and a local database, before any releas
 - The 40 intents and the 114 everyday conversations gave the same result on every row as the version before, 36 of 40 and 0 violations. Both ran without a language model, because the test key had reached its daily limit.
 - The version before (`a9dd366`) opened a cart, a chat and an open question that this version had saved, so going back needs no database change.
 
-Not checked: free wording through the real Gemini service, a real phone, and the wording of the new sentences by native speakers.
+Not checked at that point: free wording through the real Gemini service, a real phone, and the wording of the new sentences by native speakers.
 
 ## Checked on the live site
 
@@ -175,7 +175,15 @@ On 27 December 2026, on the same version (`c3215b5`):
 - In a private Chrome window, the demo login, two portions for ₹686, the preview and a “No” all worked, and no order was placed. The repository and its documents opened without a login.
 - `/mcp` listed exactly the eight tool names in the brief, each with an input and an output schema. `/api/eval/token` accepted all four diets.
 - An invented confirmation ID, a used one, a peanut dish and a cart over the budget were all refused. A simulated order was placed after its preview and then cancelled.
-- Gemini answered again after the limit of the day before. The 12 outside-AI tasks that have not run live still have not, because the test’s own key had reached its daily limit.
+- Gemini answered two messages again, although the limit of the day before had been reached. The 12 outside-AI tasks that have not run live still have not, because the test’s own key had reached its daily limit.
+
+On 27 December 2026, after the Rewind and spice release (`d4692dd`), while Gemini’s free daily limit was used up:
+
+- 36 of 40 evaluation intents passed with no observed violations. Gemini refused the 34 requests that were sent to it, so the local rules answered them.
+- The MCP check and all five Chrome checks passed, 81 steps in all.
+- Rewind put the cart back, kept a placed order and refused another user’s chat. A yes to the spice question placed no order. A client that does not ask for the question got the dish at once.
+- A chat, a cart, an order and an allergy saved before the deployment were still there after it. The new version answered 37 seconds after the deployment started, and one health check failed during the change.
+- Six answers in free wording were tried on the live site. Gemini refused all six, and Genie changed nothing and left the question open. On a local copy Gemini answered one of the six, “மிகவும் காரமாக வேண்டும்”, and it was understood as extra spicy.
 
 The first Chrome check covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
 
@@ -189,6 +197,6 @@ The run before that, on Phase 8 (`450442d`) before the second model was added, u
 
 - Voice input has not been tried with a real person's voice. Sarvam accepts the key but has no credits, so Gemini answers instead. Tamil and Urdu speech picked by hand do not work until it has credits.
 - The translated replies have not been read by native speakers.
-- The Gemini key is on the free tier, which allows 15 requests per minute and 500 per day per model for the whole site. A day of testing on 26 December used up the main model. The backup model kept answering, but at 15 a minute. Spoken replies are limited to 10 a day. Billing should be enabled before judging.
+- The Gemini key is on the free tier, which allows 15 requests per minute and 500 per day per model for the whole site. Testing on 26 December used up both models. Until the limit resets at 13:30 IST on 27 December, messages in languages other than English and Hindi mostly get “I can’t read that language right now”, and long free sentences are matched by the local rules. Spoken replies are limited to 10 a day. Billing should be enabled before judging.
 - Railway credit has to last until 31 January 2027.
 - The [signed-out checks](submission.md#7-signed-out-checks) should be repeated just before submitting.
