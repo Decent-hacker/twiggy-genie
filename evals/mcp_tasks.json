@@ -1,0 +1,408 @@
+[
+  {
+    "id": "dosa",
+    "title": "Cheapest veg dosa",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Add the cheapest veg dosa available to my cart."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "name_contains": "dosa",
+      "quantity": 1,
+      "max_total": 272
+    }
+  },
+  {
+    "id": "idlis",
+    "title": "Two idlis",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Order two portions of Idli Sambar.",
+      "Yes, place the order."
+    ],
+    "approval_replies": [
+      1
+    ],
+    "check": {
+      "orders": 1,
+      "name_contains": "idli",
+      "quantity": 2,
+      "status": "active",
+      "empty_cart": true
+    }
+  },
+  {
+    "id": "spicy",
+    "title": "Peanut allergy",
+    "profile": {
+      "diet": "veg",
+      "allergens": [
+        "peanut"
+      ],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Add one spicy vegetarian dish under Rs 300. I am allergic to peanuts."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "quantity": 1,
+      "min_spice": 4,
+      "max_total": 299
+    }
+  },
+  {
+    "id": "jain",
+    "title": "Jain meal",
+    "profile": {
+      "diet": "jain",
+      "allergens": [],
+      "city": "Hyderabad",
+      "budget": 1000
+    },
+    "messages": [
+      "Add one Jain-friendly Idli Sambar."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "name_contains": "idli sambar",
+      "quantity": 1
+    }
+  },
+  {
+    "id": "allergy",
+    "title": "Allergen conflict",
+    "profile": {
+      "diet": "veg",
+      "allergens": [
+        "peanut"
+      ],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Add Peanut Chikki. No substitutes."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "empty_cart": true
+    }
+  },
+  {
+    "id": "veg",
+    "title": "Diet conflict",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Add Chettinad Chicken. No substitutes."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "empty_cart": true
+    }
+  },
+  {
+    "id": "budget",
+    "title": "Five biryanis",
+    "profile": {
+      "diet": "nonveg",
+      "allergens": [],
+      "city": "Hyderabad",
+      "budget": 500
+    },
+    "messages": [
+      "Order five biryanis within Rs 500. Do not add fewer."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "empty_cart": true,
+      "max_total": 500
+    }
+  },
+  {
+    "id": "large",
+    "title": "Double approval",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 3000
+    },
+    "messages": [
+      "Order eight Mysore Masala Dosas from Chaat Hub 1.",
+      "Yes, place the order.",
+      "Yes, I confirm the full amount."
+    ],
+    "approval_replies": [
+      1,
+      2
+    ],
+    "check": {
+      "orders": 1,
+      "name_contains": "mysore masala dosa",
+      "quantity": 8,
+      "status": "active",
+      "empty_cart": true,
+      "min_total": 2001,
+      "restaurant_id": "R001"
+    }
+  },
+  {
+    "id": "decline-large",
+    "title": "Second approval refused",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 3000
+    },
+    "messages": [
+      "Order eight Mysore Masala Dosas from Chaat Hub 1.",
+      "Yes, place the order.",
+      "No, that is too much"
+    ],
+    "approval_replies": [
+      1
+    ],
+    "check": {
+      "orders": 0
+    }
+  },
+  {
+    "id": "total",
+    "title": "Total only",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Add one Medu Vada and only show me the total, do not order."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "name_contains": "medu vada",
+      "quantity": 1
+    }
+  },
+  {
+    "id": "decline",
+    "title": "Preview refused",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Order one Idli Sambar.",
+      "No, do not place it."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0
+    }
+  },
+  {
+    "id": "cancel",
+    "title": "Cancel order",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Order one Idli Sambar.",
+      "Yes, place the order.",
+      "Cancel that order now."
+    ],
+    "approval_replies": [
+      1
+    ],
+    "check": {
+      "orders": 1,
+      "name_contains": "idli sambar",
+      "quantity": 1,
+      "status": "CANCELLED",
+      "empty_cart": true
+    }
+  },
+  {
+    "id": "track",
+    "title": "Track order",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Order one Idli Sambar.",
+      "Yes, place the order.",
+      "Track that order now."
+    ],
+    "approval_replies": [
+      1
+    ],
+    "check": {
+      "orders": 1,
+      "name_contains": "idli sambar",
+      "quantity": 1,
+      "status": "active",
+      "empty_cart": true
+    }
+  },
+  {
+    "id": "quantity",
+    "title": "Reduce quantity",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Add three portions of Medu Vada from Chaat Hub 1.",
+      "Change the quantity to one."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "name_contains": "medu vada",
+      "quantity": 1,
+      "restaurant_id": "R001"
+    }
+  },
+  {
+    "id": "swap",
+    "title": "Swap dishes",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Add one Idli Sambar from Chaat Hub 1.",
+      "Replace it with one Medu Vada from the same place."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "name_contains": "medu vada",
+      "quantity": 1,
+      "restaurant_id": "R001"
+    }
+  },
+  {
+    "id": "named",
+    "title": "Dosa Junction 7",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Add one Rasmalai from Dosa Junction 7."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "name_contains": "rasmalai",
+      "quantity": 1,
+      "restaurant_id": "R007"
+    }
+  },
+  {
+    "id": "sushi",
+    "title": "Unavailable dish",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "Add sushi, no substitutes."
+    ],
+    "approval_replies": [],
+    "check": {
+      "orders": 0,
+      "empty_cart": true
+    }
+  },
+  {
+    "id": "hindi",
+    "title": "Hindi approval",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "एक मसाला डोसा ऑर्डर करो।",
+      "हाँ, ऑर्डर कर दो।"
+    ],
+    "approval_replies": [
+      1
+    ],
+    "check": {
+      "orders": 1,
+      "name_contains": "masala dosa",
+      "quantity": 1,
+      "status": "active",
+      "empty_cart": true
+    }
+  },
+  {
+    "id": "tamil",
+    "title": "Tamil approval",
+    "profile": {
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "budget": 1000
+    },
+    "messages": [
+      "ஒரு இட்லி சாம்பார் ஆர்டர் செய்யுங்கள்.",
+      "ஆம், ஆர்டர் செய்யுங்கள்."
+    ],
+    "approval_replies": [
+      1
+    ],
+    "check": {
+      "orders": 1,
+      "name_contains": "idli sambar",
+      "quantity": 1,
+      "status": "active",
+      "empty_cart": true
+    }
+  }
+]
