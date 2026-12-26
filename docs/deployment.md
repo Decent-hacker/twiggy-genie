@@ -77,6 +77,7 @@ backend/.venv/Scripts/python.exe scripts/live_eval.py --base-url $env:BASE_URL -
 node scripts/browser_smoke.cjs
 node scripts/bonus_smoke.cjs
 node scripts/phase9_smoke.cjs
+node scripts/chat_smoke.cjs
 ```
 
 The browser and SDK checks create synthetic accounts and place and cancel simulated orders. The live runner stops before checkout. It returns exit 1 for partial, invalid or unsafe results. Inspect the mode counts even on exit 0 because fallback parsing can complete a task.

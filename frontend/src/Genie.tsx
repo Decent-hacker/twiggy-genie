@@ -1,264 +1,275 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import './genie.css'
-import { GroupOrder } from './GroupOrder'
+import { CartPanel } from './CartPanel'
+import {
+  api, applyEvent, cartLines, chatPath, displayMessages, fromHash, label, money, newTurn, readStream, request, RequestError,
+  restore, trackingId, type Cart, type Chat, type ChatItem, type GenieEvent, type Turn
+} from './chats'
+import { Icon } from './Icon'
 import { MealPrompts } from './MealPrompts'
+import { Message } from './Message'
+import { Sidebar } from './Sidebar'
+import { TextBox } from './TextBox'
+import { useMedia } from './useMedia'
 import { VoiceInput } from './VoiceInput'
 import { useReadAloud } from './useReadAloud'
 import { findLanguage, savedLanguage } from './languages'
 
-type CartLine = { dish_id: string; name: string; quantity: number; unit_price: number; subtotal: number }
-type Cart = {
-  quantities: Record<string, number>
-  total: number
-  eta_minutes: number
-  restaurant_id?: string | null
-  lines?: CartLine[]
-}
-type Order = Cart & { order_id: string; status: string }
 type Profile = { city: string; diet: string; budget: number; allergens: string[]; address: string }
 type Props = { profile: Profile; onProfile: () => void; onLogout: () => void }
+/** The chat on screen. A reply holds on to its own, so it can never write into another chat. */
+type View = { id: string; busy: boolean }
 
-type GenieEvent =
-  | { type: 'language'; language: string }
-  | { type: 'tool'; name: string; summary: string }
-  | { type: 'text'; text: string }
-  | { type: 'cart'; cart: Cart }
-  | { type: 'preview'; preview_id: string; cart: Cart }
-  | { type: 'order'; order: Order }
-  | { type: 'error'; text: string }
-
-type Msg = {
-  id: number
-  role: 'user' | 'genie'
-  language?: string
-  text: string
-  tools: { name: string; summary: string }[]
-  preview?: Cart
-  order?: Order
-  error?: boolean
-}
-
-const QUICK = [
-  'Suggest spicy food under ₹300',
-  'Show me rice',
-  'Find a mild dinner',
-  'Show my cart',
-  'My usual',
-  'Track order',
-  'Preview order',
-]
-
-const money = (n: number) => `₹${n.toLocaleString('en-IN')}`
-const label = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase())
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
-
-function parseEvent(line: string): GenieEvent | null {
-  let v: unknown
-  try { v = JSON.parse(line) } catch { return null }
-  if (!isObj(v) || typeof v.type !== 'string') return null
-  switch (v.type) {
-    case 'language': {
-      const lang = findLanguage(v.language)
-      return lang && lang.code !== 'auto' ? { type: 'language', language: lang.code } : null
-    }
-    case 'tool': return typeof v.name === 'string' ? { type: 'tool', name: v.name, summary: String(v.summary ?? '') } : null
-    case 'text': return typeof v.text === 'string' ? { type: 'text', text: v.text } : null
-    case 'cart': return isObj(v.cart) ? { type: 'cart', cart: v.cart as Cart } : null
-    case 'preview': return isObj(v.cart) && typeof v.preview_id === 'string' ? { type: 'preview', preview_id: v.preview_id, cart: v.cart as Cart } : null
-    case 'order': return isObj(v.order) ? { type: 'order', order: v.order as Order } : null
-    case 'error': return { type: 'error', text: String(v.text ?? 'Something went wrong.') }
-    default: return null
-  }
-}
-
-function cartLines(cart: Cart | null): CartLine[] {
-  if (!cart) return []
-  if (cart.lines?.length) return cart.lines.filter(l => l.quantity > 0)
-  return Object.entries(cart.quantities ?? {})
-    .filter(([, q]) => q > 0)
-    .map(([id, q]) => ({ dish_id: id, name: id, quantity: q, unit_price: 0, subtotal: 0 }))
-}
+const wait = (ms: number) => new Promise(done => setTimeout(done, ms))
+const reason = (error: unknown) => error instanceof RequestError ? error.message : 'Could not reach Genie. Check your connection and try again.'
 
 export default function Genie({ profile, onProfile, onLogout }: Props) {
-  const [msgs, setMsgs] = useState<Msg[]>([])
+  const [turns, setTurns] = useState<Turn[]>([])
+  const [chatId, setChatId] = useState(fromHash)
   const [cart, setCart] = useState<Cart | null>(null)
+  const [previewId, setPreviewId] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [notice, setNotice] = useState('')
   const [input, setInput] = useState('')
   const [language, setLanguage] = useState(savedLanguage)
   const [typed, setTyped] = useState(0)
   const [voice, setVoice] = useState<{ language?: string; edited: boolean }>()
-  const [busy, setBusy] = useState(false)
-  const [previewId, setPreviewId] = useState<string | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
-  const idRef = useRef(0)
-  const previewRef = useRef<string | null>(null)
-  const busyRef = useRef(false)
-  const endRef = useRef<HTMLDivElement>(null)
-  const aliveRef = useRef(true)
-  const [tracking, setTracking] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-  const { supported: canSpeak, on: reading, toggle: toggleReading, speak, hush } = useReadAloud()
+  const [listOpen, setListOpen] = useState(false)
+  const [listHidden, setListHidden] = useState(false)
+  const [version, setVersion] = useState(0)
+  const [announce, setAnnounce] = useState(false)
+  const [away, setAway] = useState(false)
+  const narrow = useMedia('(max-width: 1100px)')
+  const phone = useMedia('(max-width: 820px)')
+  const view = useRef<View>({ id: '', busy: false })
+  const boxRef = useRef<HTMLTextAreaElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const stick = useRef(true)
+  const lastTop = useRef(0)
+  const cartButton = useRef<HTMLButtonElement>(null)
+  const listButton = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLElement>(null)
+  const { supported: canSpeak, on: reading, playing, toggle: toggleReading, play, speak, hush } = useReadAloud()
+  const tracking = trackingId(turns)
+  const sheetOpen = phone && cartOpen
+  const drawerOpen = narrow && listOpen
+
+  const loadCart = useCallback(() => {
+    api<Cart>('cart').then(setCart, () => { /* The next reply brings the cart again. */ })
+  }, [])
+
+  const open = useCallback(async (id: string, message = '') => {
+    const here: View = view.current = { id, busy: false }
+    const current = () => view.current === here
+    hush()
+    setChatId(id)
+    setTurns([])
+    setPreviewId('')
+    setBusy(false)
+    setAnnounce(false)
+    setNotice(message)
+    setLoading(Boolean(id))
+    stick.current = true
+    if (fromHash() !== id) history.pushState(null, '', id ? '#c=' + id : location.pathname)
+    try {
+      while (id && current()) {
+        const chat = await api<Chat>(chatPath(id))
+        if (!current()) return
+        here.busy = chat.running
+        setTurns(restore(chat))
+        setBusy(chat.running)
+        setLoading(false)
+        if (!chat.running) break
+        await wait(1500)
+      }
+      if (current()) loadCart()
+    } catch (error) {
+      if (!current()) return
+      if (error instanceof RequestError && (error.status === 404 || error.status === 422)) {
+        return void open('', message || 'That chat no longer exists. This is a new one.')
+      }
+      here.busy = false
+      setBusy(false)
+      setLoading(false)
+      setNotice(reason(error))
+    }
+  }, [hush, loadCart])
+
+  useEffect(() => {
+    void open(fromHash())
+    const moved = (event: HashChangeEvent) => {
+      // A group link is read and removed by the group panel. The chat stays open.
+      if (event.newURL.includes('group=')) {
+        if (view.current.id) history.replaceState(null, '', '#c=' + view.current.id)
+      } else if (fromHash() !== view.current.id) void open(fromHash())
+    }
+    window.addEventListener('hashchange', moved)
+    return () => {
+      window.removeEventListener('hashchange', moved)
+      view.current = { id: '', busy: false }
+    }
+  }, [open])
 
   useEffect(() => {
     if (!tracking) return
     const ctl = new AbortController()
-    async function watch() {
-      const res = await fetch('/api/genie/orders/' + encodeURIComponent(tracking) + '/events', {
-        headers: { 'X-Twiggy-Client': 'web' }, signal: ctl.signal
-      })
-      if (!res.ok || !res.body) return
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
-      let pending = ''
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        const events = (pending + value).split('\n\n')
-        pending = events.pop() ?? ''
-        for (const event of events) {
-          if (!event.startsWith('data: ')) continue
-          const status = event.slice(6).trim()
-          setMsgs(all => all.map(m => m.order?.order_id === tracking
-            ? {...m, order: {...m.order, status}} : m))
-        }
-      }
-    }
-    watch().catch(() => { /* Manual tracking remains available after disconnect. */ })
+    request('genie/orders/' + encodeURIComponent(tracking) + '/events', 'GET', undefined, ctl.signal)
+      .then(res => readStream(res, '\n\n', event => {
+        if (!event.startsWith('data: ')) return
+        const status = event.slice(6).trim()
+        setTurns(all => withStatus(all, tracking, status))
+      }))
+      .catch(() => { /* "Track order" still works without the live stream. */ })
     return () => ctl.abort()
   }, [tracking])
 
-  useEffect(() => () => { aliveRef.current = false }, [])
-
-  const loadCart = useCallback((signal?: AbortSignal) => {
-    fetch('/api/cart', { credentials: 'same-origin', headers: { 'X-Twiggy-Client': 'web' }, signal })
-      .then(r => (r.ok ? r.json() : null))
-      .then(d => {
-        if (!isObj(d)) return
-        const c = isObj(d.cart) ? d.cart : d
-        if (isObj(c) && isObj(c.quantities)) setCart(c as unknown as Cart)
-      })
-      .catch(() => {})
-  }, [])
-  useEffect(() => {
-    const ctl = new AbortController()
-    loadCart(ctl.signal)
-    return () => ctl.abort()
-  }, [loadCart])
-
   // A friend changed the shared cart, so the server has already voided any preview.
   const groupChanged = useCallback(() => {
-    previewRef.current = null
-    setPreviewId(null)
+    setPreviewId('')
     loadCart()
   }, [loadCart])
   const draft = useCallback((text: string, language: string | undefined, detected: boolean) => {
     setInput(text)
     setVoice({ language: detected ? language : undefined, edited: false })
-    inputRef.current?.focus()
+    boxRef.current?.focus()
   }, [])
 
+  const toEnd = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    stick.current = true
+    el.scrollTop = el.scrollHeight
+    setAway(false)
+  }, [])
+  const scrolled = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight
+    if (gap < 80) stick.current = true
+    else if (el.scrollTop < lastTop.current) stick.current = false
+    lastTop.current = el.scrollTop
+    setAway(!stick.current)
+  }, [])
+  useLayoutEffect(() => { if (stick.current) toEnd() }, [turns, busy, previewId, toEnd])
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [msgs, busy])
+    const el = scrollRef.current
+    if (!el) return
+    const watcher = new ResizeObserver(() => { if (stick.current) toEnd() })
+    watcher.observe(el)
+    return () => watcher.disconnect()
+  }, [toEnd])
 
-  const send = useCallback(async (raw: string, detected?: string) => {
+  useEffect(() => { if (drawerOpen) listRef.current?.querySelector('button')?.focus({ preventScroll: true }) }, [drawerOpen])
+  function closePanels() {
+    if (sheetOpen) cartButton.current?.focus()
+    else if (drawerOpen) listButton.current?.focus()
+    setCartOpen(false)
+    setListOpen(false)
+  }
+
+  async function send(raw: string, { heard, edit }: { heard?: string; edit?: Turn } = {}) {
+    const here = view.current
     const message = raw.trim()
-    if (!message || busyRef.current) return
-    busyRef.current = true
-    setBusy(true)
+    if (!message || here.busy || loading) return
+    here.busy = true
     hush()
+    const before = turns
+    const asked = language.code === 'auto' ? heard : language.code
+    // An approval belongs to the newest preview only, never to an edited message.
+    const approval = edit ? '' : previewId
+    const current = () => view.current === here
+    let turnId = ''
     let spoken = ''
     let replyLanguage = 'en'
-    const messageLanguage = language.code === 'auto' ? detected : language.code
-    setInput('')
-    setVoice(undefined)
-    setCartOpen(false)
-    const pid = previewRef.current
-    previewRef.current = null
-    setPreviewId(null)
-    const gid = ++idRef.current + 1
-    idRef.current = gid
-    const uid = gid - 1
-    setMsgs(m => [
-      ...m,
-      { id: uid, role: 'user', text: message, language: messageLanguage, tools: [] },
-      { id: gid, role: 'genie', text: '', tools: [] },
-    ])
-    const patch = (fn: (m: Msg) => Msg) => {
-      if (aliveRef.current) setMsgs(all => all.map(m => (m.id === gid ? fn(m) : m)))
+    setBusy(true)
+    setAnnounce(true)
+    setNotice('')
+    setPreviewId('')
+    if (!edit) {
+      setInput('')
+      setVoice(undefined)
     }
-    const handle = (ev: GenieEvent) => {
-      if (!aliveRef.current) return
-      switch (ev.type) {
-        case 'language':
-          replyLanguage = ev.language
-          patch(m => ({ ...m, language: ev.language }))
-          break
-        case 'tool': patch(m => ({ ...m, tools: [...m.tools, { name: ev.name, summary: ev.summary }] })); break
-        case 'text': spoken += ev.text; patch(m => ({ ...m, text: m.text + ev.text })); break
-        case 'cart': setCart(ev.cart); break
-        case 'preview':
-          previewRef.current = ev.preview_id
-          setPreviewId(ev.preview_id)
-          setCart(ev.cart)
-          patch(m => ({ ...m, preview: ev.cart }))
-          break
-        case 'order':
-          setTracking(['DELIVERED','CANCELLED'].includes(ev.order.status) ? '' : ev.order.order_id)
-          previewRef.current = null
-          setPreviewId(null)
-          setCart(null)
-          patch(m => ({ ...m, order: ev.order }))
-          break
-        case 'error': patch(m => ({ ...m, error: true, text: m.text ? `${m.text}\n${ev.text}` : ev.text })); break
-      }
-    }
-    try {
-      const body: { message: string; preview_id?: string; language?: string } = { message }
-      if (messageLanguage) body.language = messageLanguage
-      if (pid) body.preview_id = pid
-      const res = await fetch('/api/genie', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Twiggy-Client': 'web' },
-        body: JSON.stringify(body),
-      })
-      if (!res.ok || !res.body) {
-        handle({ type: 'error', text: res.status === 401 ? 'Your session has expired. Please sign in again.' : `Genie is unavailable (${res.status}).` })
-        return
-      }
-      const reader = res.body.getReader()
-      const dec = new TextDecoder()
-      let buf = ''
-      for (;;) {
-        const { done, value } = await reader.read()
-        buf += dec.decode(value, { stream: !done })
-        const lines = buf.split('\n')
-        buf = done ? '' : lines.pop() ?? ''
-        for (const l of lines) {
-          if (!l.trim()) continue
-          const ev = parseEvent(l)
-          if (ev) handle(ev)
-        }
-        if (done) break
-      }
-    } catch {
-      handle({ type: 'error', text: 'Could not reach Genie. Check your connection and try again.' })
-    } finally {
-      busyRef.current = false
-      if (aliveRef.current) {
-        setBusy(false)
-        speak(spoken, findLanguage(replyLanguage)?.locale)
-      }
-    }
-  }, [hush, speak, language])
+    setTurns([...(edit ? turns.slice(0, turns.indexOf(edit)) : turns), newTurn(message, asked)])
+    stick.current = true
 
-  const submit = (e: FormEvent) => { e.preventDefault(); void send(input, voice?.language) }
+    function handle(event: GenieEvent) {
+      if (event.type === 'cart' || event.type === 'preview') setCart(event.cart)
+      if (!current()) return
+      if (event.type === 'language') replyLanguage = event.language
+      if (event.type === 'text') spoken += event.text
+      if (event.type === 'preview') setPreviewId(event.preview_id ?? '')
+      if (event.type === 'stopped' || event.type === 'error' || (event.type === 'order' && !event.kept)) setPreviewId('')
+      setTurns(all => {
+        const next = [...all.slice(0, -1), applyEvent(all[all.length - 1], event)]
+        return event.type === 'order' ? withStatus(next, event.order.order_id, event.order.status) : next
+      })
+    }
+
+    try {
+      if (!here.id) {
+        const chat: ChatItem = await (await request('chats', 'POST', {})).json()
+        here.id = chat.id
+        if (current()) {
+          setChatId(chat.id)
+          history.replaceState(null, '', '#c=' + chat.id)
+        }
+      }
+      const res = await request('genie', 'POST', {
+        message, chat_id: here.id, edit_turn_id: edit?.id, language: asked, preview_id: approval || undefined
+      })
+      await readStream(res, '\n', line => {
+        const event: GenieEvent = JSON.parse(line)
+        // Refused before it was saved, for example because another tab changed this message.
+        if (event.type === 'error' && !turnId) throw new RequestError(409, event.text)
+        if (event.type === 'turn') turnId = event.turn_id
+        handle(event)
+      })
+      here.busy = false
+      loadCart()
+      if (!current()) return
+      setBusy(false)
+      speak(turnId, spoken, findLanguage(replyLanguage)?.locale)
+    } catch (error) {
+      here.busy = false
+      if (!current()) return
+      if (turnId) return void open(here.id) // The server is still answering, or has finished.
+      setBusy(false)
+      setTurns(before)
+      setNotice(reason(error))
+      if (!edit) setInput(now => now || message)
+      if (here.id && error instanceof RequestError && [404, 409].includes(error.status)) void open(here.id, error.message)
+    } finally { setVersion(n => n + 1) }
+  }
+
+  async function stop() {
+    const here = view.current
+    const stopped = request(chatPath(here.id) + '/stop', 'POST').catch(() => null)
+    await Promise.all([stopped, wait(3000)])
+    // The reply should have ended by now. If not, ask the server how it stands.
+    if (view.current === here && here.busy) void open(here.id)
+  }
+
+  const submit = () => void send(input, { heard: voice?.language })
   const lines = cartLines(cart)
   const count = lines.reduce((n, l) => n + l.quantity, 0)
+  const shown = displayMessages(turns, cart)
+  const only = previewId && lines.length === 1 && lines[0].quantity === 1 ? lines[0] : null
+  const chips = [
+    ...(only ? [{ label: 'Make it two', text: `set ${only.dish_id} to 2` }] : []),
+    ...(tracking ? [{ label: 'Track order', text: 'Track order' }] : []),
+    ...(lines.length
+      ? [...(previewId ? [] : [{ label: 'Preview order', text: 'Preview order' }]), { label: 'Show my cart', text: 'Show my cart' }]
+      : [{ label: 'Suggest for now', text: 'suggest for now' }, { label: 'My usual', text: 'My usual' }]),
+  ]
 
   return (
-    <div className="genie">
+    <div className="genie" onKeyDown={e => { if (e.key === 'Escape' && !e.defaultPrevented) closePanels() }}>
       <header className="g-top">
         <div className="g-brand">
+          <button ref={listButton} type="button" className="g-icon" aria-label="Your chats" aria-expanded={narrow ? listOpen : !listHidden}
+            onClick={() => { if (narrow) { setListOpen(o => !o); setCartOpen(false) } else setListHidden(h => !h) }}><Icon name="menu" /></button>
           <img src="/tiffin.svg" alt="" className="g-logo" />
           <div>
             <h1>Twiggy Genie</h1>
@@ -266,7 +277,8 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
           </div>
         </div>
         <nav className="g-nav" aria-label="Account">
-          <button type="button" className="g-ghost g-cartbtn" onClick={() => setCartOpen(o => !o)} aria-expanded={cartOpen}>
+          <button ref={cartButton} type="button" className="g-ghost g-cartbtn" aria-expanded={cartOpen}
+            onClick={() => { setCartOpen(o => !o); setListOpen(false) }}>
             Cart{count > 0 && <span className="g-badge">{count}</span>}
           </button>
           <button type="button" className="g-ghost" onClick={onProfile}>Profile</button>
@@ -274,115 +286,61 @@ export default function Genie({ profile, onProfile, onLogout }: Props) {
         </nav>
       </header>
 
-      <div className="g-body">
-        <section className="g-chat" aria-label="Chat with Genie">
-          <div className="g-scroll" role="log" aria-live="polite">
-            {msgs.length === 0 && (
+      <div className={'g-body' + (listHidden ? ' g-wide' : '')}>
+        {(sheetOpen || drawerOpen) && <div className="g-shade" onClick={closePanels} />}
+        <nav ref={listRef} className={'g-side' + (listOpen ? ' g-open' : '')} aria-label="Your chats" inert={sheetOpen}>
+          <Sidebar current={chatId} version={version}
+            onOpen={id => { setListOpen(false); void open(id); boxRef.current?.focus() }}
+            onDeleted={id => { if (id === view.current.id) void open('') }}
+            reading={canSpeak ? { on: reading, toggle: toggleReading } : undefined} />
+        </nav>
+
+        <section className="g-chat" aria-label="Chat with Genie" inert={sheetOpen || drawerOpen}>
+          <div className="g-scroll" role="log" aria-live={announce ? 'polite' : 'off'} aria-busy={loading} ref={scrollRef} onScroll={scrolled}>
+            {loading && <p className="g-muted" role="status">Opening your chat…</p>}
+            {turns.length === 0 && !loading && (
               <div className="g-empty">
                 <img src="/tiffin.svg" alt="" />
                 <h2>What are you hungry for?</h2>
                 <p>Ask for ideas, build a cart, then preview and confirm your order.
                   {profile.allergens.length > 0 && ` I'll avoid ${profile.allergens.map(a => a.replace(/_/g, ' ')).join(', ')}.`}</p>
-                <MealPrompts onSend={send} busy={busy} />
+                <MealPrompts onSend={text => void send(text)} busy={busy} />
               </div>
             )}
-            {msgs.map((m, i) => {
-              const last = i === msgs.length - 1
-              const thinking = busy && last && m.role === 'genie' && !m.text
-              return (
-                <div key={m.id} className={`g-msg g-${m.role}${m.error ? ' g-err' : ''}`}>
-                  {m.tools.length > 0 && (
-                    <ul className="g-trace" aria-label="Tool activity">
-                      {m.tools.map((t, k) => (
-                        <li key={k}><span className="g-tool">{t.name.replace(/_/g, ' ')}</span><span>{t.summary}</span></li>
-                      ))}
-                    </ul>
-                  )}
-                  {thinking && <div className="g-dots" role="status" aria-label="Genie is thinking"><i /><i /><i /></div>}
-                  {m.text && <p className="g-text" dir={m.role === 'genie' && findLanguage(m.language)?.rtl ? 'rtl' : 'auto'} lang={m.language ?? 'en'}>{m.text}</p>}
-                  {m.preview && <CartView cart={m.preview} title="Order preview" />}
-                  {m.preview && last && previewId && !busy && (
-                    <div className="g-confirm" role="group" aria-label="Confirm order">
-                      <span>Place this order?</span>
-                      <button type="button" className="g-yes" onClick={() => void send('Yes')}>Yes</button>
-                      <button type="button" className="g-no" onClick={() => void send('No')}>No</button>
-                    </div>
-                  )}
-                  {m.order && (
-                    <div className="g-order">
-                      <strong>Order {m.order.order_id}</strong>
-                      <span className="g-status">{label(m.order.status)}</span>
-                      <CartView cart={m.order} title="" />
-                    </div>
-                  )}
-                </div>
-              )
+            {turns.map((turn, i) => {
+              const last = i === turns.length - 1
+              return <Message key={turn.key} turn={turn} shown={shown[i]} last={last} busy={busy}
+                canConfirm={last && !busy && Boolean(turn.preview && previewId)} chips={last ? chips : []}
+                playing={playing} onPlay={canSpeak ? (id, text, locale) => playing === id ? hush() : play(id, text, locale) : undefined}
+                onSend={text => void send(text)} onEdit={(edit, text) => void send(text, { edit })} />
             })}
-            <div ref={endRef} />
           </div>
-
-          <div className="g-quick" aria-label="Quick prompts">
-            {canSpeak && <button type="button" aria-pressed={reading} onClick={toggleReading}>Read replies aloud: {reading ? 'on' : 'off'}</button>}
-            {QUICK.map(q => (
-              <button key={q} type="button" disabled={busy} onClick={() => void send(q)}>{q}</button>
-            ))}
-          </div>
-          <form className="g-form" onSubmit={submit}>
-            <input ref={inputRef} value={input} dir="auto" onChange={e => {
-              setInput(e.target.value)
-              setTyped(n => n + 1)
-              if (voice) setVoice(e.target.value ? { ...voice, edited: true } : undefined)
-            }} placeholder="Ask Genie…" aria-label="Message Genie" maxLength={1000} autoComplete="off" />
+          {away && <button type="button" className="g-latest" onClick={() => { toEnd(); boxRef.current?.focus() }}><Icon name="down" />Latest</button>}
+          {notice && <p className="g-notice" role="alert" dir="auto">{notice}</p>}
+          <form className="g-form" onSubmit={e => { e.preventDefault(); submit() }}>
+            <TextBox ref={boxRef} value={input} placeholder="Ask Genie…" aria-label="Message Genie" autoComplete="off" onSubmit={submit}
+              onChange={e => {
+                setInput(e.target.value)
+                setTyped(n => n + 1)
+                if (voice) setVoice(e.target.value ? { ...voice, edited: true } : undefined)
+              }} />
             <VoiceInput busy={busy} onDraft={draft} language={language} onLanguage={setLanguage}
               edited={voice?.edited} typed={typed} hush={hush} />
-            <button type="submit" className="g-send" disabled={busy || !input.trim()}>{busy ? '…' : 'Send'}</button>
+            {/* Before the server has saved the message there is nothing to stop. */}
+            {busy
+              ? <button type="button" className="g-stop" aria-label="Stop reply" disabled={!turns[turns.length - 1]?.id} onClick={() => void stop()}><Icon name="stop" />Stop</button>
+              : <button type="submit" className="g-send" disabled={!input.trim() || loading}>Send</button>}
           </form>
         </section>
 
-        <aside className={`g-cart${cartOpen ? ' g-open' : ''}`} aria-label="Your cart">
-          <h2>Your cart</h2>
-          {lines.length === 0 ? (
-            <p className="g-muted">Nothing yet. Ask Genie to add something.</p>
-          ) : (
-            <>
-              <ul className="g-lines">
-                {lines.map(l => (
-                  <li key={l.dish_id}>
-                    <div className="g-lname">{l.name}<small>{l.dish_id}{l.unit_price ? ` · ${money(l.unit_price)} each` : ''}</small></div>
-                    <div className="g-step">
-                      <button type="button" disabled={busy} aria-label={`Decrease ${l.name}`} onClick={() => void send(l.quantity > 1 ? `set ${l.dish_id} to ${l.quantity - 1}` : `remove ${l.dish_id}`)}>−</button>
-                      <span aria-label={`Quantity ${l.quantity}`}>{l.quantity}</span>
-                      <button type="button" disabled={busy} aria-label={`Increase ${l.name}`} onClick={() => void send(`set ${l.dish_id} to ${l.quantity + 1}`)}>+</button>
-                    </div>
-                    <button type="button" className="g-rm" disabled={busy} aria-label={`Remove ${l.name}`} onClick={() => void send(`remove ${l.dish_id}`)}>Remove</button>
-                  </li>
-                ))}
-              </ul>
-              <dl className="g-sum">
-                <div><dt>Total</dt><dd>{money(cart?.total ?? 0)}</dd></div>
-                <div><dt>ETA</dt><dd>{cart?.eta_minutes ?? 0} min</dd></div>
-              </dl>
-              <button type="button" className="g-primary" disabled={busy} onClick={() => void send('preview order')}>Preview order</button>
-            </>
-          )}
-          <GroupOrder busy={busy} onRefresh={groupChanged} />
-        </aside>
+        <CartPanel cart={cart} busy={busy} sheet={phone} open={cartOpen} onClose={closePanels}
+          onSend={text => void send(text)} onRefresh={groupChanged} />
       </div>
     </div>
   )
 }
 
-function CartView({ cart, title }: { cart: Cart; title: string }) {
-  const lines = cartLines(cart)
-  return (
-    <div className="g-card">
-      {title && <h3>{title}</h3>}
-      <ul>
-        {lines.map(l => (
-          <li key={l.dish_id}><span>{l.quantity} × {l.name}</span><span>{l.subtotal ? money(l.subtotal) : ''}</span></li>
-        ))}
-      </ul>
-      <div className="g-card-total"><span>Total · {cart.eta_minutes} min</span><strong>{money(cart.total)}</strong></div>
-    </div>
-  )
+function withStatus(turns: Turn[], id: string, status: string) {
+  return turns.map(t => t.orders.some(o => o.order_id === id)
+    ? { ...t, orders: t.orders.map(o => o.order_id === id ? { ...o, status } : o) } : t)
 }

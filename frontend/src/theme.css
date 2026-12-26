@@ -1,0 +1,37 @@
+/* Every colour of the app, in one place: light-dark(light, dark). */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#fffdf8, #16211b);
+  --hero: light-dark(#ffbe43, #4b3315);
+  --plum: light-dark(#572253, #8d4a86);
+  --plum-d: light-dark(#381735, #a35b9b);
+  --plum-text: light-dark(#572253, #e9b3e1);
+  --page-ink: light-dark(#381735, #f3e8d6);
+  --page-ink-2: light-dark(#645460, #c9bdb0);
+  --field-line: light-dark(#8d7a89, #7d8c80);
+  --choice: light-dark(#f4eee6, #26352c);
+  --choice-on: light-dark(#ffe3a1, #5e441a);
+  --cream: light-dark(#fbf4e4, #16211b);
+  --glow: light-dark(#fffdf6, #1c2a22);
+  --paper: light-dark(#fffaf0, #1d2b23);
+  --card: light-dark(#fff, #26372d);
+  --hover: light-dark(#f4ead2, #30443a);
+  --line: light-dark(#e6dac0, #3d5145);
+  --ink: light-dark(#1f3d2b, #f3ead7);
+  --ink-2: light-dark(#3d5c47, #bccabb);
+  --bubble: light-dark(#1f3d2b, #3a5c46);
+  --bubble-ink: #fff7e6;
+  --orange: light-dark(#e8741f, #f08d43);
+  --orange-d: light-dark(#a8430c, #ffb27a);
+  --action: #b5450b;
+  --action-d: #963508;
+  --tag: light-dark(#fdeedd, #4a2f1b);
+  --good: light-dark(#eaf3e6, #213c2c);
+  --good-line: light-dark(#b9d3b0, #46705a);
+  --bad: light-dark(#8e2418, #ffb9ac);
+  --bad-bg: light-dark(#fdeceb, #43211c);
+  --bad-line: light-dark(#c0392b, #b45a4c);
+  --shadow: light-dark(rgba(31, 61, 43, .2), rgba(0, 0, 0, .55));
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }

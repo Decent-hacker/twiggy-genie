@@ -4,16 +4,16 @@
 .genie .mp-main {
   display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%;
   min-height: 56px; padding: 12px 20px; border-radius: 28px; text-align: left;
-  background: #b5450b; border-color: #b5450b; color: #fff;
+  background: var(--action); border-color: var(--action); color: #fff;
   box-shadow: 0 6px 18px rgba(181, 69, 11, .25);
 }
-.genie .mp-main:hover:not(:disabled) { background: #963508 }
+.genie .mp-main:hover:not(:disabled) { background: var(--action-d) }
 .genie .mp-main-text { display: grid; gap: 1px; min-width: 0 }
 .genie .mp-main-title { font-family: Georgia, 'Times New Roman', serif; font-size: 1.15rem; font-weight: 700; line-height: 1.2 }
 .genie .mp-main-sub { font-size: .82rem; font-weight: 500; opacity: .92; overflow-wrap: anywhere }
 
 .genie .mp-weather { width: 100%; border-radius: 22px; background: var(--paper) }
-.genie .mp-weather:hover:not(:disabled) { background: #f4ead2 }
+.genie .mp-weather:hover:not(:disabled) { background: var(--hover) }
 .genie .mp-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
 .genie .mp-chip {
   display: grid; gap: 4px; align-content: start; justify-items: start; text-align: left;
@@ -21,9 +21,9 @@
 }
 .genie .mp-tag {
   font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-  color: #8b3509; background: #fdeedd; border-radius: 8px; padding: 1px 8px;
+  color: var(--orange-d); background: var(--tag); border-radius: 8px; padding: 1px 8px;
 }
-.genie .mp-quote { font-size: .88rem; line-height: 1.35; color: var(--green); overflow-wrap: anywhere }
+.genie .mp-quote { font-size: .88rem; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere }
 
 @media (max-width: 540px) {
   .genie .g-empty h2 { display: block; font-size: 1.45rem }

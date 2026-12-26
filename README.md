@@ -7,7 +7,9 @@ Twiggy Genie lets you find food, edit a cart and approve a simulated order in ch
 - **Live app** — https://twiggy-production-335f72fe.up.railway.app/
 - **MCP URL** — https://twiggy-production-335f72fe.up.railway.app/mcp
 
-**Test login in under a minute.** Choose **New here? Create an account**. Each account has one cart, so two judges using a shared login would edit each other's orders.
+**Quickest way in.** Choose **Try the demo**. One tap makes a fresh test account, with no email needed.
+
+**Your own test login.** Choose **New here? Create an account**. Each account has one cart, so two judges using a shared login would edit each other's orders.
 
 1. Enter a unique made-up email and a test password of 10–128 characters.
 2. Choose **Bengaluru**, **Vegetarian** and **Peanut**. Enter `1500` for the budget and `Test Street` for the address. Leave coordinates blank.
@@ -39,6 +41,8 @@ Choose **No** to stop, or approve the latest preview to watch the simulated deli
 | Voice input | 20 languages with auto-detect | Tap the mic, speak and check the draft. Needs `GEMINI_API_KEY`, and `SARVAM_API_KEY` for Tamil and Urdu |
 | Replies in 20 languages | Follows the language you use | Try `எனக்கு வேர்க்கடலை ஒவ்வாமை. தோசை காட்டுங்கள்` (needs Gemini) |
 | Read aloud | Off by default | Turn on **Read replies aloud** in a supported browser |
+| Saved chats | List, search, rename, delete | Refresh the page and the chat stays |
+| Edit a message | The cart goes back to that point | Send `add D0001`, then `make it two`, and edit the second message |
 | Group orders | Host approves | [Start a group order](docs/api.md#group-orders) with a second account |
 | Weather | Open-Meteo | Choose **Suggest for the weather outside** |
 
@@ -193,7 +197,7 @@ The first checks IDs, prompts, dataset hash, groups, order counts and recomputed
 [AI usage log](docs/ai-usage.md) · [Known limitations](docs/submission.md#9-known-limitations) · [Security notes](docs/security.md)
 
 - The catalogue lists allergens but cannot establish cross-contact safety.
-- Railway availability depends on trial credit. The recorded free tier allowed 15 Gemini requests per minute per model across all users.
+- Railway availability depends on trial credit. The Gemini free tier allows 15 requests per minute and 500 per day for each model, across all users. When both models are used up, common English, Hinglish and Hindi requests still work through the local parser. Most other languages get a “try again” message, and nothing changes in the cart.
 - Chat allows 60 turns per IP per minute, 120 globally per minute and 5,000 per process boot. One worker and one replica keep chat state and limits together. Restarts reset counters and pending chat approvals.
 - Sandbox account retention and per-IP enforcement across distinct networks still need verification.
 

@@ -1,0 +1,155 @@
+export type CartLine = { dish_id: string; name: string; quantity: number; unit_price: number; subtotal: number }
+export type Cart = {
+  quantities: Record<string, number>
+  total: number
+  eta_minutes: number
+  lines?: CartLine[]
+}
+type Order = Cart & { order_id: string; status: string }
+export type Dish = { id: string; name: string; restaurant: string; price: number; eta_minutes: number; spice_level: number; diet: string }
+type Cards = { swap: boolean; quantity: number; dishes: Dish[] }
+type Tool = { name: string; summary: string }
+
+export type GenieEvent =
+  | { type: 'turn'; turn_id: string }
+  | { type: 'language'; language: string }
+  | ({ type: 'tool' } & Tool)
+  | { type: 'text' | 'note' | 'error'; text: string }
+  | { type: 'cart'; cart: Cart }
+  | { type: 'preview'; preview_id?: string; cart: Cart }
+  | { type: 'order'; order: Order; kept?: boolean }
+  | ({ type: 'cards' } & Cards)
+  | { type: 'stopped' | 'usage' }
+
+export type Turn = {
+  /** Names the message on screen. The id from the server comes later. */
+  key: number
+  id?: string
+  message: string
+  language?: string
+  text: string
+  tools: Tool[]
+  notes: string[]
+  orders: (Order & { kept?: boolean })[]
+  cart?: Cart
+  preview?: Cart
+  cards?: Cards
+  stopped?: boolean
+  error?: boolean
+}
+export type ChatItem = { id: string; title: string; updated_at: string }
+export type Chat = {
+  id: string
+  running: boolean
+  turns: { id: string; message: string; language: string | null; status: string; events: GenieEvent[] }[]
+}
+
+export const money = (n: number) => '₹' + n.toLocaleString('en-IN')
+export const label = (s: string) => s.replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase())
+export const chatPath = (id: string) => 'chats/' + encodeURIComponent(id)
+export const fromHash = () => new URLSearchParams(location.hash.slice(1)).get('c') || ''
+
+export function cartLines(cart?: Cart | null): CartLine[] {
+  if (cart?.lines?.length) return cart.lines.filter(l => l.quantity > 0)
+  return Object.entries(cart?.quantities ?? {})
+    .filter(([, q]) => q > 0)
+    .map(([id, q]) => ({ dish_id: id, name: id, quantity: q, unit_price: 0, subtotal: 0 }))
+}
+
+let made = 0
+export function newTurn(message: string, language?: string): Turn {
+  return { key: ++made, message, language, text: '', notes: [], tools: [], orders: [] }
+}
+
+export function applyEvent(turn: Turn, event: GenieEvent): Turn {
+  switch (event.type) {
+    case 'turn': return { ...turn, id: event.turn_id }
+    case 'language': return { ...turn, language: event.language }
+    case 'tool': return { ...turn, tools: [...turn.tools, event] }
+    case 'text': return { ...turn, text: turn.text + event.text }
+    case 'note': return { ...turn, notes: [...turn.notes, event.text] }
+    case 'cart': return { ...turn, cart: event.cart }
+    case 'preview': return { ...turn, preview: event.cart }
+    case 'cards': return { ...turn, cards: event }
+    case 'order': return { ...turn, orders: [...turn.orders, { ...event.order, kept: event.kept }] }
+    case 'stopped': return { ...turn, stopped: true }
+    case 'error': return { ...turn, error: true, text: [turn.text, event.text].filter(Boolean).join('\n') }
+    default: return turn
+  }
+}
+
+export function restore(chat: Chat) {
+  return chat.turns.map(t => t.events.reduce<Turn>(applyEvent, {
+    ...newTurn(t.message, t.language ?? undefined), id: t.id, stopped: t.status === 'stopped'
+  }))
+}
+
+export function displayMessages(turns: Turn[], cart: Cart | null) {
+  const names = new Map<string, string>()
+  function remember(c?: Cart | null) {
+    for (const line of c?.lines ?? []) names.set(line.dish_id, line.name)
+  }
+  remember(cart)
+  for (const t of turns) {
+    t.cards?.dishes.forEach(d => names.set(d.id, d.name))
+    remember(t.cart)
+    remember(t.preview)
+    t.orders.forEach(remember)
+  }
+  let options: Cards | undefined
+  return turns.map(t => {
+    const option = /^option ([123])$/i.exec(t.message)
+    const dish = option && options?.dishes[Number(option[1]) - 1]
+    const action = options?.swap ? 'Swap for ' : 'Add '
+    if (t.cards) options = t.cards
+    if (dish) return action + dish.name
+    const cmd = /^(add|remove|set) (d\d+)( to \d+)?$/i.exec(t.message)
+    const name = cmd && names.get(cmd[2].toUpperCase())
+    return cmd && name ? label(cmd[1]) + ' ' + name + (cmd[3] ?? '') : t.message
+  })
+}
+
+export function trackingId(turns: Turn[]) {
+  const seen = new Set<string>()
+  for (const order of turns.flatMap(t => t.orders).reverse()) {
+    if (seen.has(order.order_id)) continue
+    seen.add(order.order_id)
+    if (!['DELIVERED', 'CANCELLED'].includes(order.status)) return order.order_id
+  }
+}
+
+export class RequestError extends Error {
+  constructor(public status: number, message: string) { super(message) }
+}
+
+export async function request(path: string, method = 'GET', body?: unknown, signal?: AbortSignal) {
+  const res = await fetch('/api/' + path, {
+    method, signal, headers: { 'Content-Type': 'application/json', 'X-Twiggy-Client': 'web' },
+    body: JSON.stringify(body)
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    const detail = data?.detail
+    const fallback = res.status === 401 ? 'Your session has expired. Please sign in again.'
+      : 'Request failed (' + res.status + '). Please try again.'
+    throw new RequestError(res.status, typeof detail === 'string' ? detail : detail?.[0]?.msg ?? data?.message ?? fallback)
+  }
+  return res
+}
+
+export async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return (await request(path, 'GET', undefined, signal)).json()
+}
+
+export async function readStream(res: Response, separator: string, handle: (line: string) => void) {
+  if (!res.body) throw new Error('Missing response')
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let pending = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    const lines = (pending + (value ?? '')).split(separator)
+    if (!done) pending = lines.pop() ?? ''
+    for (const line of lines) if (line.trim()) handle(line)
+    if (done) return
+  }
+}

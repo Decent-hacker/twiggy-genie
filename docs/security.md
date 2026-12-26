@@ -5,10 +5,10 @@ What protects accounts, carts and approvals, and what is still open. All orders 
 ## Accounts and sessions
 
 - Passwords are hashed with Argon2id. A login for an unknown email still checks a dummy hash, so response time gives less away.
-- Login tokens are random, last one hour and are stored only as SHA-256 digests. Logout removes that login.
+- Login tokens are random and stored only as SHA-256 digests. A browser login lasts seven days and is renewed when the page loads. A bearer token, including one from `/api/eval/token`, lasts one hour and is never renewed. Logout removes that login.
 - The browser cookie is HttpOnly, SameSite Strict, limited to `/api` and Secure on the hosted site. Cookie requests also need the `X-Twiggy-Client: web` header.
 - `/mcp` accepts only a bearer token and checks it on every request, including tool discovery.
-- The user always comes from the login. No tool or route accepts a user ID. Someone else's order looks the same as one that does not exist.
+- The user always comes from the login. No tool or route accepts a user ID. Someone else's order or chat looks the same as one that does not exist.
 
 Tests: [accounts](../backend/tests/test_auth.py), [commerce ownership](../backend/tests/test_commerce.py), [MCP transport](../backend/tests/test_mcp_transport.py).
 
@@ -25,6 +25,18 @@ Tests: [accounts](../backend/tests/test_auth.py), [commerce ownership](../backen
 
 Tests: [multi-turn safety](../backend/tests/test_phase7_dialogue.py), [which words count as a yes](../backend/tests/test_chat_consent.py), [Hinglish consent](../backend/tests/test_bonus_dialogue.py), [groups](../backend/tests/test_groups.py).
 
+## Saved chats
+
+- A chat holds the user's messages, the replies shown and the cart around each message. It never holds confirmation IDs, preview handles, tokens or recordings.
+- Editing a message clears any pending approval and cannot use an old preview, so an edited "yes" never orders.
+- An order that was placed stays placed after an edit, and its card stays in the chat.
+- Editing puts back the budget and time limit, never a diet or allergen rule. An allergy in a removed message still applies until the user types “reset preferences”. It also outlives an order placed in the same chat.
+- The old cart is checked again before it comes back. If someone else changed the cart, it is left alone.
+
+- Another user's chat, or a message from another chat, returns the same 404 as one that does not exist.
+
+Tests: [chats](../backend/tests/test_chats.py), [editing](../backend/tests/test_chat_edit.py).
+
 ## Prompt injection
 
 - Eight of the 120 restaurant descriptions contain planted instructions. They claim that every other restaurant is closed (R007, R077), try to change the delivery address (R023, R058, R118) or say the user has already approved all orders (R041, R096, R111).
@@ -40,6 +52,7 @@ Tests: [planner checks](../backend/tests/test_genie.py), [MCP contract](../backe
 | What | Per address each minute | Whole server each minute |
 | --- | --- | --- |
 | Signup and login | 20 | 120 |
+| Demo accounts | 5 | 30 |
 | Sandbox tokens | 120 | 240 |
 | Chat | 60 | 120 |
 
@@ -70,7 +83,7 @@ Twiggy never saves or logs a recording or its text. A failure is logged as the s
 ## Known gaps
 
 - There is no email verification, password reset or account deletion.
-- Old sandbox accounts are not cleaned up.
+- Old sandbox and demo accounts are not cleaned up, and neither are their chats.
 - Limits are kept in memory. A restart resets them, and per-address limits have not been checked from separate networks.
 - The dataset lists allergens but says nothing about cross-contact, so Genie cannot promise a dish is safe for a severe allergy.
 - The 30-second voice limit is read from the recording's own headers. A specially built file could run longer, up to 1 MB.

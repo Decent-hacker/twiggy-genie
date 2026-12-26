@@ -71,6 +71,20 @@ $preview
 
 Expect 401 for invalid sessions, 404 for inaccessible resources, 409 for cart and checkout conflicts, and 422 for invalid input. A successful cart mutation invalidates the previous preview.
 
+## Saved chats
+
+The website uses these routes. They need the normal login. Another user's chat returns 404.
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/api/chats?q=` | Newest first, up to 100. `q` searches titles and your own messages |
+| POST | `/api/chats` | Create an empty chat |
+| GET, PATCH, DELETE | `/api/chats/{id}` | Read with all messages, rename with `{"title":"..."}`, delete. Orders and the cart are not touched |
+| POST | `/api/chats/{id}/stop` | Stop the reply that is running |
+| POST | `/api/auth/demo` | Fresh test account with a browser cookie. Needs `X-Twiggy-Client: web`. 5 a minute per address |
+
+`POST /api/genie` accepts `chat_id` to save the turn, and `edit_turn_id` to replace that message and everything after it. It answers 409 while a reply in the chat is running. With `chat_id` the stream also sends `turn`, `note`, `cards` and `stopped`. Without it nothing changes.
+
 ## Group orders
 
 Add a dish, choose **Start group order** and share the link with a signed-in friend in the same city. They add dishes from the same restaurant to your cart. Both people's diet and allergens and your budget apply. Each addition cancels a pending approval. Only the host can preview or place the order. The link lasts one hour and ends on checkout, revocation, a host profile change, an emptied cart or a change of restaurant.

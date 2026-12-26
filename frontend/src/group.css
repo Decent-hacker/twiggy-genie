@@ -1,22 +1,22 @@
 /* Group order panel (inside the cart aside) and guest dialog. Class-based only: no inline styles (CSP). */
-.genie .grp { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; min-width: 0 }
-.genie .grp-guest { background: #eaf3e6; border-color: #b9d3b0 }
+.genie .grp { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); min-width: 0 }
+.genie .grp-guest { background: var(--good); border-color: var(--good-line) }
 .genie .grp-h { font-size: 1rem }
 .genie .grp-title { font-size: 1.3rem; line-height: 1.15 }
-.genie .grp-muted, .genie .grp-note { font-size: .84rem; color: var(--green-2); overflow-wrap: anywhere }
+.genie .grp-muted, .genie .grp-note { font-size: .84rem; color: var(--ink-2); overflow-wrap: anywhere }
 .genie .grp-note:empty { display: none }
-.genie .grp-err { font-size: .86rem; font-weight: 600; color: #8e2418; background: #fdeceb; border: 1px solid #c0392b; border-radius: 10px; padding: 6px 10px; overflow-wrap: anywhere }
+.genie .grp-err { font-size: .86rem; font-weight: 600; color: var(--bad); background: var(--bad-bg); border: 1px solid var(--bad-line); border-radius: 10px; padding: 6px 10px; overflow-wrap: anywhere }
 
 .genie .grp-link { width: 100%; min-width: 0; font-size: .8rem; padding: 8px 10px; border-radius: 10px; text-overflow: ellipsis }
 .genie .grp-actions { display: flex; flex-wrap: wrap; gap: 8px }
-.genie .grp-btn { font-size: .88rem; padding: 8px 12px; border-radius: 10px; min-height: 40px; background: #fff }
-.genie .grp-btn.grp-main { background: #b5450b; border-color: #b5450b; color: #fff }
-.genie .grp-btn.grp-main:hover:not(:disabled) { background: #963508 }
+.genie .grp-btn { font-size: .88rem; padding: 8px 12px; border-radius: 10px; min-height: 40px; background: var(--card) }
+.genie .grp-btn.grp-main { background: var(--action); border-color: var(--action); color: #fff }
+.genie .grp-btn.grp-main:hover:not(:disabled) { background: var(--action-d) }
 .genie .grp-btn:disabled { opacity: .5; cursor: not-allowed }
 
 /* Dialog: top layer escapes the cart drawer, but inherits its hidden visibility on mobile. */
 .genie .grp-dialog {
-  visibility: visible; padding: 0; border: 1px solid var(--line); border-radius: 18px; color: var(--green);
+  visibility: visible; padding: 0; border: 1px solid var(--line); border-radius: 18px; color: var(--ink);
   background: var(--paper); width: min(560px, calc(100vw - 24px)); max-height: min(88dvh, 720px); overflow: hidden;
   font: 16px/1.5 'Segoe UI', system-ui, sans-serif;
 }
@@ -37,7 +37,7 @@
 .genie .grp-menu li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 10px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
 .genie .grp-dish { min-width: 0 }
 .genie .grp-dname { display: block; font-weight: 600; overflow-wrap: anywhere }
-.genie .grp-dish small { display: block; color: var(--green-2); font-size: .78rem }
+.genie .grp-dish small { display: block; color: var(--ink-2); font-size: .78rem }
 .genie .grp-step { display: flex; align-items: center; gap: 4px }
 .genie .grp-step .grp-btn { width: 36px; min-height: 36px; padding: 0; border-radius: 50% }
 .genie .grp-step span { min-width: 20px; text-align: center; font-weight: 700 }

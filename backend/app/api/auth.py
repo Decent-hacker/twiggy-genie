@@ -23,6 +23,8 @@ hasher = PasswordHasher()
 dummy = hasher.hash(token_urlsafe(32))
 COOKIE = "twiggy_session"
 TTL = 3600
+DAY = 24 * 3600
+WEEK = 7 * DAY  # Browser logins, renewed while they are used.
 
 
 class Credentials(BaseModel):
@@ -84,23 +86,31 @@ def database(request: Request):
 Database = Annotated[Session, Depends(database, scope="function")]
 
 
+def set_cookie(request: Request, response: Response, token: str):
+    response.set_cookie(
+        COOKIE,
+        token,
+        max_age=WEEK,
+        path="/api",
+        httponly=True,
+        samesite="strict",
+        secure=request.url.scheme == "https"
+        or os.getenv("TWIGGY_SECURE_COOKIE") == "1",
+    )
+
+
 def issue(db: Session, user: User, request: Request, response: Response, browser=True):
     db.flush()
     token = token_urlsafe(32)
-    db.add(Login(digest=digest(token), user_id=user.id, expires_at=time() + TTL))
+    browser = browser and request.headers.get("x-twiggy-client") == "web"
+    until = time() + (WEEK if browser else TTL)
+    db.add(
+        Login(digest=digest(token), user_id=user.id, expires_at=until, browser=browser)
+    )
     db.flush()
     response.headers["Cache-Control"] = "no-store"
-    if browser and request.headers.get("x-twiggy-client") == "web":
-        response.set_cookie(
-            COOKIE,
-            token,
-            max_age=TTL,
-            path="/api",
-            httponly=True,
-            samesite="strict",
-            secure=request.url.scheme == "https"
-            or os.getenv("TWIGGY_SECURE_COOKIE") == "1",
-        )
+    if browser:
+        set_cookie(request, response, token)
         return {"profile": user.profile()}
     return {"token": token}
 
@@ -151,6 +161,7 @@ class Throttle:
 
 limit = Throttle(20, global_attempts=120)
 eval_limit = Throttle(120, global_attempts=240)
+demo_limit = Throttle(5, global_attempts=30)
 
 
 @router.post("/auth/signup", status_code=201, dependencies=[Depends(limit)])
@@ -192,6 +203,27 @@ def login(
     return issue(db, user, request, response)
 
 
+@router.post("/auth/demo", status_code=201)
+def demo(request: Request, response: Response, db: Database):
+    """A fresh account in one tap. Nobody knows its password, so it cannot be shared."""
+    if request.headers.get("x-twiggy-client") != "web":
+        raise HTTPException(400, "Open the website to try the demo")
+    demo_limit(request)
+    user = create_user(
+        db,
+        SavedProfile(
+            city="Bengaluru",
+            diet="nonveg",
+            allergens=[],
+            budget=800,
+            address="Demo address, MG Road",
+        ),
+        email=f"demo-{token_urlsafe(16).casefold()}@demo.invalid",
+        password_hash=hasher.hash(token_urlsafe(32)),
+    )
+    return issue(db, user, request, response)
+
+
 @router.post("/auth/logout", status_code=204)
 def logout(
     request: Request,
@@ -222,7 +254,17 @@ def get_profile(
     db: Database,
 ) -> Profile:
     response.headers["Cache-Control"] = "no-store"
-    return identity(db, credential(request)).profile()
+    key = credential(request)
+    user = identity(db, key)
+    login = db.get_one(Login, key)
+    if (
+        login.browser
+        and not request.headers.get("authorization")
+        and login.expires_at <= time() + WEEK - DAY
+    ):
+        login.expires_at = time() + WEEK
+        set_cookie(request, response, request.cookies[COOKIE])
+    return user.profile()
 
 
 @router.put("/profile")

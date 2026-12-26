@@ -128,4 +128,8 @@ REPLIES = {
     "error_too_late": "Für eine Stornierung ist es zu spät",
     "error_request": "Ich konnte Ihre Anfrage nicht abschließen. Bitte prüfen Sie Ihren Warenkorb.",
     "error_unfinished": "Ich konnte den Vorgang nicht abschließen. Prüfen Sie vor einem neuen Versuch Ihren Warenkorb und Ihre Bestellungen.",
+    "edit_order_kept": "Ihre Bestellung über ₹{total} bleibt bestehen. Eine geänderte Nachricht macht sie nicht rückgängig.",
+    "edit_cart_kept": "Ihr Warenkorb wurde außerhalb dieses Chats geändert, deshalb habe ich ihn so gelassen.",
+    "edit_cart_blocked": "Der alte Warenkorb passt nicht mehr zu Ihrem Profil oder Ihren Limits und konnte nicht wiederhergestellt werden. Ihr Warenkorb ist unverändert.",
+    "edit_rules_kept": "Ihre Angaben zu Ernährung und Allergien gelten weiterhin. Um sie zu löschen, geben Sie “reset preferences” ein.",
 }  # fmt: skip
