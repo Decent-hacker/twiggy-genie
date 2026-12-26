@@ -140,7 +140,7 @@ On 27 December 2026, with the built site and a local database, before any releas
 - All 1,863 backend tests passed, including 45 for the taste questions.
 - All six Chrome checks passed, 88 steps in all. The new one signs up with answers, orders without being asked, changes one dish and then the profile.
 - The 40 intents and the 114 everyday conversations gave the same result on every row as the version before, 36 of 40 and 0 violations. Both ran without a language model, because the test key had reached its daily limit.
-- The commit to go back to (`d972217`) opened a profile, a chat and a cart that this version had saved, and placed the order. The answers were still there afterwards.
+- The commit to go back to (`28601fb`) opened a profile, a chat and a cart that this version had saved, and placed the order. The answers were still there afterwards.
 - The form and the chat were looked at on a phone-sized screen in the light and the dark theme.
 
 Not checked: a real phone, a change in free wording through the real Gemini service, and the live site.
