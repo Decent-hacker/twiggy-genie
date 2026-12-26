@@ -157,6 +157,13 @@ On 26 December 2026, after the allergy fix (`c3215b5`), while Gemini’s free li
 - The MCP check and all five Chrome checks passed again, 77 steps in all.
 - The same login, profile, cart, chat and order were still there after the deployment.
 
+On 27 December 2026, on the same version (`c3215b5`):
+
+- In a private Chrome window, the demo login, two portions for ₹686, the preview and a “No” all worked, and no order was placed. The repository and its documents opened without a login.
+- `/mcp` listed exactly the eight tool names in the brief, each with an input and an output schema. `/api/eval/token` accepted all four diets.
+- An invented confirmation ID, a used one, a peanut dish and a cart over the budget were all refused. A simulated order was placed after its preview and then cancelled.
+- Gemini answered again after the limit of the day before. The 12 outside-AI tasks that have not run live still have not, because the test’s own key had reached its daily limit.
+
 The first Chrome check covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
 
 ## Evaluation history
