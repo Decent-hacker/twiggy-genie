@@ -172,6 +172,40 @@ def test_genie_does_not_guess_when_the_planner_is_down(shop, code, mode):
     assert chat.tools == ["view_cart"] and not chat.saved
 
 
+@pytest.mark.parametrize("code", OTHERS)
+def test_an_allergy_is_kept_when_the_planner_is_down(shop, code):
+    words = WORDS[code]
+    if code == "hi":  # The local rules read Hindi, so this is a normal turn.
+        chat = shop(mode="fallback", action="clarify")
+        chat.say("मुझे मूंगफली से एलर्जी है")
+        assert "peanut" in chat.saved[0].allergens
+        return
+    allergy = words["allergy"][0]
+    chat = shop(mode="fallback", action="clarify")
+    reply = chat.say(f"{words['peanut'][0].strip()} {allergy}", hint=code)
+    assert "peanut" in chat.saved[0].allergens
+    assert REPLIES[code]["try_again"] in reply
+    assert REPLIES[code]["edit_rules_kept"] in reply
+    assert chat.tools == ["view_cart"]
+    chat = shop(mode="fallback", action="clarify")
+    assert chat.say(allergy, hint=code) == REPLIES[code]["which_allergen"]
+
+
+def test_a_cart_that_breaks_a_new_allergy_is_named_when_the_planner_is_down(shop):
+    chat = shop(mode="fallback", action="clarify")
+    peanut = next(
+        key
+        for key, d in dishes.items()
+        if restaurants[d["restaurant_id"]]["is_open"]
+        and restaurants[d["restaurant_id"]]["city"] == PROFILE.city
+        and allowed(PROFILE, d)
+        and "peanut" in d["allergens"]
+        and d["price"] < 400
+    )
+    chat.cart = Session(PROFILE).cart({peanut: 1}).model_dump()
+    assert dishes[peanut]["name"] in chat.say("Tengo alergia al maní")
+
+
 def test_a_translated_cancel_is_never_enough(shop):
     chat = shop(action="cancel", english="cancel my order")
     chat.state.order_id = "o1"

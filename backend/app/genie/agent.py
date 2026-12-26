@@ -298,6 +298,22 @@ class Agent:
             return say("voice_tap", total=f"{cart['total']:,}")
         return question
 
+    async def unread(self, intent: Intent, cart: dict) -> str:
+        """No model answered, and the local rules only read English and Hindi.
+
+        An allergy or diet named in the user's own words is still saved, so the next
+        message cannot add that food.
+        """
+        if intent.question == WHICH_ALLERGEN:
+            self.state.waiting = True
+            return say("which_allergen")
+        if not intent.allergens and not intent.diet:
+            return say("try_again")
+        rules = Intent(action="clarify", allergens=intent.allergens, diet=intent.diet)
+        _, profile, self.saved_budget = await self.save(rules, "")
+        kept = f"{say('try_again')} {say('edit_rules_kept')}"
+        return f"{kept} {clash(cart, profile)}".strip()
+
     async def respond(
         self, text: str, outdoors: bool = False, written: str = "en", raw: str = ""
     ) -> str:
@@ -361,7 +377,7 @@ class Agent:
             )
         if foreign:
             if intent.mode != "gemini":
-                return say("try_again")  # Local rules only read English and Hindi.
+                return await self.unread(intent, cart)
             # The translation may steer a search or an edit. It never confirms one.
             text = intent.english.casefold().rstrip("!.? ") or text
         limits, profile, self.saved_budget = await self.save(intent, text)

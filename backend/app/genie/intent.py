@@ -157,7 +157,7 @@ def control(text: str) -> Intent | None:
         text,
     ):
         return Intent(action="swap", target=m[1] if m[1] != "it" else "")
-    if m := re.fullmatch(r"(?:add|order|get) (?:(\d+) )?(d\d{4})", text):
+    if m := re.fullmatch(r"(?:add|order|get) (?:(\d+) )?(?:dish )?(d\d{4})", text):
         return Intent(action="add", query=m[2].upper(), quantity=int(m[1] or 1))
     return None
 

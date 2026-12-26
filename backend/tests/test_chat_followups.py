@@ -244,3 +244,10 @@ def test_offline_parser_reads_one_more(monkeypatch):
 
     got = asyncio.run(parse("add one more", "{}"))
     assert (got.action, got.quantity, got.more) == ("set", 1, True)
+
+
+def test_a_spoken_dish_number_never_waits_for_the_model():
+    for text, quantity in [("add dish d0001", 1), ("order 2 dish d0001", 2)]:
+        intent = control(text)
+        assert (intent.action, intent.query) == ("add", "D0001")
+        assert intent.quantity == quantity

@@ -35,4 +35,6 @@ Run on 26 December 2026 against a local server with `gemini-3.5-flash-lite`. [Ho
 
 ## On the live site
 
-The same day, five of the tasks ran once against Railway (`39bbcd0`): two idlis, an order above ₹2,000, a cancelled order, tracking, and the Hindi request. All five passed, with 0 violations. The other tasks ran only locally.
+The same day, five of the tasks ran once against Railway (`39bbcd0`): two idlis, an order above ₹2,000, a cancelled order, tracking, and the Hindi request. All five passed, with 0 violations. Later the dosa and spicy food tasks passed too. Then the free limit of 500 requests a day ran out, so the other 12 tasks ran only locally.
+
+Claude Code 2.1.352, a client this project did not write, also connected to the live `/mcp` address. It listed all eight tools, found a dosa, added it and showed the cart, and it did not order.
