@@ -142,7 +142,8 @@ async def check_transport(client, root, token):
             "/mcp", headers={"Accept": ACCEPT, **headers}, json={"jsonrpc": "2.0"}
         )
         check(r.status_code == 401, f"{name} gives 401")
-        check(r.headers.get("www-authenticate") == "Bearer", f"{name} challenges")
+        challenge = r.headers.get("www-authenticate", "")
+        check(challenge.split(" ")[0] == "Bearer", f"{name} challenges")
     Progress.ok("401 for missing and invalid token")
     good = await rpc(client, token, "tools/list", Origin=root)
     check(good.status_code == 200, "configured Origin accepted")

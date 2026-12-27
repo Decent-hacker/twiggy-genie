@@ -30,7 +30,7 @@ Choose **No** to stop, or approve the latest preview to watch the simulated deli
 | --- | --- | --- |
 | M1 Accounts and profile | Available | Sign out and back in to see saved preferences |
 | M2 Commerce API | Available | [Routes and examples](docs/api.md#commerce-api) |
-| M3 MCP server | Eight tools | [Connect a client](#connect-claude-and-cursor) |
+| M3 MCP server | Eight tools | [Connect ChatGPT, Claude or another app](#connect-chatgpt-claude-and-cursor) |
 | M4 Genie agent | Available | Try the four messages above and watch tool activity |
 | M5 Guardrails | Enforced in code | [Diet, allergens, budget and checkout](backend/app/services/commerce.py), [consent tests](backend/tests/test_phase7_dialogue.py) |
 | M6 Evals | Three tests, 0 violations in the recorded runs | [Results](#evaluation-results) |
@@ -72,19 +72,36 @@ curl -fsS https://twiggy-production-335f72fe.up.railway.app/api/eval/token \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":1500}'
 ```
 
-## Connect Claude and Cursor
+## Connect ChatGPT, Claude and Cursor
+
+Give the app this address: `https://twiggy-production-335f72fe.up.railway.app/mcp`. It opens Twiggy, you sign in and choose **Allow**, and the app can then search, change your cart, and place, track and cancel simulated orders in your own account. Your diet, allergens and budget still apply. The access ends after seven days, or sooner with **Disconnect all apps** in your profile.
+
+The sign-in was tried on a local server with Claude Code and the official MCP client library. ChatGPT, the Claude app and the Gemini app have not been tried yet. Their steps below come from their own guides.
+
+### ChatGPT
+
+On the web, open [chatgpt.com/plugins](https://chatgpt.com/plugins), press the plus button and choose **Add custom MCP server**. Enter a name and the address, choose **OAuth**, confirm the warning and choose **Create as a plugin**. Then install it and sign in. ChatGPT asks before it changes anything. The [guide](https://developers.openai.com/api/docs/guides/developer-mode) does not say which plans include this.
+
+### Claude app
+
+Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors), choose **Add**, then **Add custom connector**. Enter the address, keep the suggested sign-in, choose **Add** and then **Connect**. On Team and Enterprise plans an owner adds it first. See the [guide](https://claude.com/docs/connectors/custom/add-unlisted).
+
+### Gemini app
+
+Only for adults in the US with a personal account, says [Google's page](https://support.google.com/gemini/answer/17209137). On the web, open **Settings**, **Connected Apps**, **Add a custom app** and enter the address.
 
 ### Claude Code
 
-Tested on the live server for search, adding a dish and viewing the cart. Replace `YOUR_TOKEN` with the token value.
+```sh
+claude mcp add --transport http twiggy https://twiggy-production-335f72fe.up.railway.app/mcp
+claude mcp login twiggy
+```
+
+A token works too, for example a sandbox token from the request above. This way was tested on the live server for search, adding a dish and viewing the cart. Replace `YOUR_TOKEN` with the token value.
 
 ```sh
 claude mcp add --transport http twiggy https://twiggy-production-335f72fe.up.railway.app/mcp --header "Authorization: Bearer YOUR_TOKEN"
 ```
-
-### Claude app
-
-Follows [Anthropic's guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) and is untested here. On claude.ai or Claude Desktop, open the **Connectors** page, choose **Add custom connector**, paste the MCP URL above and continue. Set the sign-in method to **API key**, paste the token and choose `Authorization: Bearer` under **Send as**. On Team and Enterprise plans an owner has to add it.
 
 ### Cursor
 

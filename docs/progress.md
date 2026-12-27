@@ -87,11 +87,14 @@ node scripts/chat_smoke.cjs
 node scripts/hands_free_smoke.cjs
 node scripts/taste_smoke.cjs
 node scripts/comfort_smoke.cjs
+node scripts/connect_smoke.cjs
 ```
 
 The hands-free check makes its spoken clips with the voice built into Windows. `npm --prefix frontend test` checks the wake phrase rules and the contrast of the colours.
 
 The comfort check cuts the connection on purpose. It looks that an unsent message, the place in a chat and the cart survive, that nothing is sent twice, and that cancelling an order asks first.
+
+The connect check plays an outside app that waits on this computer. It covers signing in, Allow, Cancel, an order through the tools and disconnecting.
 
 The Phase 9 check uses two synthetic accounts and a simulated microphone. The chat check uses a demo account and also tests a 360 px wide phone screen, the keyboard and the dark theme.
 
@@ -158,6 +161,19 @@ On 27 December 2026, with the built site and a local database, before the releas
 - The Tab key reached 24 controls in the chat, each with a name and a visible ring.
 
 Not checked: a real phone, a real screen reader, and free wording through the real Gemini service with this look.
+
+## Checked locally for connecting an app
+
+On 27 December 2026, with the built site and a local database, before any release:
+
+- All 1,899 backend tests passed, including 36 for connecting an app.
+- All eight Chrome checks passed, 110 steps in all. The new one signs in, allows, cancels, orders through the tools and disconnects.
+- Claude Code signed in by itself with `claude mcp login` and showed “Connected”. The official MCP client library did the same, found the eight tools and filled the cart.
+- The window that ChatGPT would open was tried on a phone-sized screen in the dark theme. The script played ChatGPT, and nothing was sent there.
+- 14 false addresses, such as `https://chatgpt.com@evil.example`, were all refused. An ID made of 30,000 brackets first gave an error 500. It is refused now, and a test covers it.
+- The version before (`88f99b7`) opened the same account and cart from the same database.
+
+Not checked: ChatGPT, the Claude app and the Gemini app themselves, a real phone, and the live site.
 
 ## Checked on the live site
 

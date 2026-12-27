@@ -115,3 +115,10 @@
   .door form { gap: var(--s3) }
 }
 @media (max-height: 480px) { .door-foot { position: static } }
+
+/* Another app asks to use the account. */
+.door form > .door-ask { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-radius: var(--r-s); background: var(--soft); color: var(--soft-ink); font-weight: 500 }
+.door .can { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none }
+.door .can li { display: flex; align-items: center; gap: var(--s2) }
+.splash h1 { margin: 0; font-size: 1.5rem; font-weight: 400 }
+.splash { text-align: center; padding: var(--s4) }

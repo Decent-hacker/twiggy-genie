@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './theme.css'
 import './style.css'
+import { Connect, type Asking } from './Connect'
 import Genie from './Genie'
 import { Icon } from './Icon'
 import { forget } from './place'
@@ -22,6 +23,9 @@ type Profile = {
   longitude?: number | null
   preferences?: Likes
 }
+
+/** Set while ChatGPT, Claude or another app waits for an answer on this page. */
+const question = location.pathname === '/connect' ? location.hash.slice(1) : ''
 
 const OFFLINE = 'Could not reach Twiggy. Check your connection and try again.'
 
@@ -81,12 +85,14 @@ function Password({ login }: { login: boolean }) {
 }
 
 function App() {
-  const [mode, setMode] = useState<'loading'|'login'|'signup'|'profile'|'chat'>('loading')
+  const [mode, setMode] = useState<'loading'|'login'|'signup'|'profile'|'chat'|'lost'>('loading')
   const [profile, setProfile] = useState<Profile>()
   const [message, setMessage] = useState('')
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState<'' | 'demo' | 'form' | 'logout'>('')
   const [toTaste, setToTaste] = useState(false)
+  const [asking, setAsking] = useState<Asking>()
+  const [ended, setEnded] = useState('')
   const editing = mode === 'profile'
   const login = mode === 'login'
   const title = useRef<HTMLHeadingElement>(null)
@@ -107,11 +113,18 @@ function App() {
     setProfile(undefined)
   }
   useEffect(() => {
-    request('profile').then(data => {
+    async function start() {
+      if (location.pathname === '/connect') {
+        const app = question ? await request('connect/' + encodeURIComponent(question)).catch(() => null) : null
+        if (!app) return setMode('lost')
+        setAsking(app)
+      }
+      const data = await request('profile')
       if (!data) return signedOut()
       setProfile(data)
       setMode('chat')
-    }).catch(error => { signedOut(); fail(error) })
+    }
+    start().catch(error => { signedOut(); fail(error) })
   }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -163,14 +176,40 @@ function App() {
     setBusy('logout')
     try {
       await request('auth/logout', 'POST')
-      history.replaceState(null, '', location.pathname) // The open chat belongs to this account.
+      if (!asking) history.replaceState(null, '', location.pathname) // The open chat belongs to this account.
       signedOut()
       setMessage('')
     } catch (error) { fail(error) }
     finally { setBusy('') }
   }
 
-  if (mode === 'chat' && profile) return <Genie profile={profile} saved={saved}
+  async function answer(allow: boolean) {
+    setBusy('form')
+    setMessage('')
+    try {
+      const data = await request('connect/' + encodeURIComponent(question), 'POST', { allow })
+      if (data) return location.replace(data.redirect) // The page is leaving. Back must not return to a used question.
+      signedOut()
+      setMessage('Your session expired. Please sign in again.')
+    } catch (error) { fail(error) }
+    setBusy('')
+  }
+
+  async function disconnect() {
+    setEnded('')
+    try {
+      await request('connect', 'DELETE')
+      setEnded('No app can use your account now.')
+    } catch (error) { setEnded(error instanceof Error ? error.message : 'Please try again.') }
+  }
+
+  if (mode === 'lost') return <main className="splash">
+    <img alt="" src="/tiffin.svg" width="112" height="98" />
+    <h1>This request has expired</h1>
+    <p>Go back to your app and connect Twiggy again.</p>
+    <a href="/">Open Twiggy Genie</a>
+  </main>
+  if (mode === 'chat' && profile && !asking) return <Genie profile={profile} saved={saved}
     onProfile={taste => { setMessage(''); setToTaste(Boolean(taste)); setMode('profile') }} onLogout={logout}/>
   if (mode === 'loading') return <main className="splash">
     <img alt="" src="/tiffin.svg" width="112" height="98" />
@@ -188,7 +227,10 @@ function App() {
       </ul>
     </aside>}
     <article>
+        {mode === 'chat' && asking && profile ? <Connect asking={asking} busy={Boolean(busy)} message={message} onSwitch={logout} onAnswer={answer}
+          account={`${profile.city}, ${diets[profile.diet]}, up to ₹${profile.budget}`} /> :
         <form key={mode} onSubmit={submit}>
+          {asking && <p className="door-ask"><Icon name="shield" />Sign in to connect {asking.app} to Twiggy.</p>}
           {editing && <button type="button" className="link back" onClick={() => { setSaved(''); setMode('chat') }}><Icon name="back" />Back to Genie</button>}
           <h1 ref={title} tabIndex={-1}>{editing ? 'Your food profile' : login ? 'Welcome back' : 'Create your account'}</h1>
           {!editing && <>
@@ -202,6 +244,12 @@ function App() {
             {!login && <p className="hint" id="password-hint">At least 10 characters.</p>}
           </>}
           {!login && <Preferences profile={profile} toTaste={editing && toTaste} />}
+          {editing && <section aria-labelledby="apps-title">
+            <h2 id="apps-title">Connected apps</h2>
+            <p>ChatGPT, Claude or another app that you allowed can use your cart and orders for 7 days.</p>
+            <button type="button" className="big" onClick={disconnect}>Disconnect all apps</button>
+            <p className="hint" role="status">{ended}</p>
+          </section>}
           <div className="door-foot">
             {message && <div className="door-msg" role="alert"><Icon name="alert" />{message}</div>}
             {editing && <p className="hint">A change above “Your taste” clears the cart. Any change cancels a pending checkout confirmation.</p>}
@@ -212,7 +260,7 @@ function App() {
           <button disabled={Boolean(busy)} type="button" className="link" onClick={editing ? logout : () => { setMessage(''); setMode(login ? 'signup' : 'login') }}>
             {editing ? 'Sign out' : login ? 'New here? Create an account' : 'Already registered? Sign in'}
           </button>
-        </form>
+        </form>}
     </article>
   </main>
 }

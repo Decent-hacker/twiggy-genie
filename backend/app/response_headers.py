@@ -28,6 +28,10 @@ SECURITY_HEADERS = {
     "cross-origin-opener-policy": "same-origin",
 }
 
+# An app may open its sign-in in a new window and wait there for the answer. The
+# strict policy above would cut that window off from the app.
+SIGN_IN_PATHS = ("/authorize", "/connect")
+
 # Swagger UI / ReDoc load CDN scripts and run inline code, so the strict app
 # CSP would break them. They get every other header, just no CSP.
 DOCS_PATHS = ("/docs", "/docs/oauth2-redirect", "/redoc")
@@ -91,6 +95,9 @@ class ResponseHeaders:
             headers.append((name.encode(), value.encode()))
             present.add(name.encode())
 
+        if path in SIGN_IN_PATHS:
+            add("cross-origin-opener-policy", "unsafe-none")
+            present.add(b"cross-origin-opener-policy")
         for name, value in SECURITY_HEADERS.items():
             add(name, value)
         if not self.is_docs(path):
