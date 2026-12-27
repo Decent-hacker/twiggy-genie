@@ -239,7 +239,9 @@ The first checks IDs, prompts, dataset hash, groups, order counts and recomputed
 
 ## AI usage and limits
 
-[AI usage log](docs/ai-usage.md) · [Known limitations](docs/submission.md#9-known-limitations) · [Security notes](docs/security.md)
+AI assistants wrote most of the code, in small jobs with written briefs. A second assistant, tests and the raw dataset checked them, and no release went out without the developer’s yes. In the app, a model may suggest what the user means, but code decides on consent, diet, allergens and price. [How I used AI](docs/ai-usage.md) has a real brief, ten mistakes and what found each one.
+
+[AI usage log](docs/ai-usage.md#full-log) · [Known limitations](docs/submission.md#9-known-limitations) · [Security notes](docs/security.md)
 
 - The catalogue lists allergens but cannot establish cross-contact safety.
 - Railway availability depends on trial credit. The Gemini free tier allows 15 requests per minute and 500 per day for each model, across all users. When both models are used up, common English, Hinglish and Hindi requests still work through the local parser. Most other languages get a “try again” message, and nothing changes in the cart. Spoken replies in hands-free mode are limited to 10 a day on the free tier. After that the browser’s own voice reads them.

@@ -1,16 +1,106 @@
-# AI usage log
+# How I used AI
 
-AI assistants wrote most of the code in this repository. This page says who did what, what was checked and what went wrong.
+AI assistants wrote most of the code in this repository. I decided what to build, set the rules they worked under, tried the result on the live site, and said yes or no to every release. This page shows how that worked, how their output was checked, and where AI was not allowed to decide.
 
-## What the developer decided
+| Question | Short answer |
+| --- | --- |
+| Where did AI help? | Code, tests, reviews, translations, and as a test customer |
+| How was it checked? | Tests, a second assistant as reviewer, three evaluations against the raw dataset, eight Chrome checks and GitHub's checks |
+| Where does it not decide? | [Consent, diet, allergens, budget and price](#where-ai-does-not-decide) in the app. The dataset, the scoring and every release in the project |
+| What did it get wrong? | [Ten examples, and what found each one](#what-the-checks-caught) |
 
-- **How to work.** One phase at a time, each in its own pull request. One assistant leads and others get bounded jobs, whose results the lead has to check. No assistant pushes or deploys without the developer's yes.
-- **The dataset and the scoring stay as they are.** The developer asked for 40 of 40 without touching either. An [audit](../scripts/eval_ceiling.py) showed that no dish can pass the last four rows, so the score is reported as 36.
-- **Testing everything again before Phase 9 was pushed.** The developer asked for the finished phases to be run again first. That check found "show me dosa" returning Gulab Jamun, which the 40 intents had missed. It was fixed before the push.
-- **Microphone on the server.** The developer tapped the mic and got "speech service is unreachable". Speech now goes through our own server. The developer chose Sarvam first for Indian languages, with Gemini for the rest and as the backup.
-- **Features outside the brief.** Editing an earlier message, 20 languages with auto-detect and a wake phrase of your choice were the developer's ideas. So were **Rewind to here** and asking how spicy or sweet a dish should be before it goes in the cart, and the taste questions in the profile.
+## How the work was run
 
-## Phase 0
+I ran AI as a small team with roles instead of one long chat.
+
+1. **A plan in phases.** Each phase had its own pull request and its own checks. An assistant drafted the plan. I decided when each phase started and what was added to it.
+2. **One lead, small jobs.** A lead assistant split the work and wrote a brief for each job. [Switchboard](https://github.com/boss6825/switchboard) passed the jobs between tools. It recorded 59 for this project: 48 that wrote code or text, and 11 that could only read. The writers worked in separate copies of the repository and were told not to commit or push.
+3. **A failing test before a fix.** A test is never weakened to make it pass. If a check itself has to change, the log says which one and why.
+4. **Someone else tries to break it.** For the riskier rounds, an assistant that had not led the work reviewed the finished branch. The lead checked each finding before changing any code.
+5. **A person releases.** Pushing, merging, deploying, changing server settings and spending money waited for my yes. I entered the API keys myself. Since Phase 7, every pull request also passed the checks on GitHub.
+
+### A real brief, shortened
+
+I had asked for 40 of 40 without touching the dataset or the scoring. The lead assistant turned that into this job for a second one:
+
+> **Goal:** write `scripts/eval_ceiling.py`, a proof that some of the 40 evaluation rows cannot pass because the catalogue has no dish for them.
+>
+> **What it does:** for each chosen row, build every single-dish outcome for all dishes in the catalogue […] Pass each to the unchanged `score()`. […] Exit 1 if a failing row has a possible outcome (then the failure is ours), or if a control row has none.
+>
+> **Rules:** do NOT edit `scripts/eval_score.py`, `evaluate.py`, the dataset or anything else in the repo except the new script and one new test file. […] No hardcoded row answers.
+>
+> **Done when:** rows 15, 20, 29 and 34 give 0 passing outcomes, the controls give more than 0, and the script exits 0. If a failing row does have a passing outcome, do not hide it: report it first.
+
+The brief names the files, protects the scoring, has control rows that could prove us wrong, and says what to do with bad news. The [result](evaluation.md#why-36-is-the-ceiling) is why the score is reported as 36 of 40.
+
+## What I decided
+
+- **The score stays honest.** The dataset and the scoring are as we got them, so four rows count as failures.
+- **Check before moving on.** I had all finished phases run again before Phase 9 was pushed. That check found "show me dosa" returning Gulab Jamun, which the 40 intents had missed.
+- **Speech goes through our own server.** I tapped the mic and got "speech service is unreachable", so the browser's service had to go. I chose Sarvam first for Indian languages, with Gemini for the rest and as the backup.
+- **Features outside the brief.** Editing an earlier message, 20 languages with auto-detect, a wake phrase of your choice, **Rewind to here**, the question about spice and sweetness, and the taste questions in the profile were my ideas.
+- **A sign-in for ChatGPT.** The brief starts with people who order from Claude, ChatGPT or Gemini. I asked if that was really true for our app. For ChatGPT it was not, so [OAuth](api.md#sign-in-from-another-app) was added.
+- **The look.** I had several designs built on the same page and picked one.
+
+## Which AI did what
+
+| AI | Role | Limit |
+| --- | --- | --- |
+| Twiggy's AI coding assistant | Led Phases 0 to 8. Later took single jobs and reviews | No push or deploy without my yes |
+| Claude Code | Took single jobs in Phases 0 to 9. Then led, and wrote the consent words and the allergy safety net | The same |
+| Antigravity | Reviewed the saved chats | Could not change files |
+| Gemini, in the app | Reads free wording, writes speech down and speaks replies | Can only propose a search or an edit |
+| Sarvam, in the app | Writes down speech in Indian languages | Its account has no credits, so Gemini answers on the live site |
+| Gemini, as a test customer | Ordered over `/mcp` and knew only our tool descriptions | Simulated orders only |
+
+## Where AI does not decide
+
+A language model can misread a sentence. So it may suggest what the user means, and code decides what happens.
+
+| Decision | Who decides |
+| --- | --- |
+| Is this message a yes? | A short list of [exact words](../backend/app/genie/words.py) for each language, compared with what the user wrote and never with a translation |
+| May this dish go in the cart? | [Code](../backend/app/services/catalogue.py) that compares diet and allergens with the dataset |
+| Can a rule be relaxed? | Inside a chat, diet and allergens only get stricter |
+| What does it cost? | [Code](../backend/app/services/commerce.py), from menu prices. It is checked again when the order is placed |
+| Can an order be placed? | Only with a live, single-use confirmation ID. Above ₹2,000 a second yes is needed |
+| Did a test pass? | [Scoring code](../scripts/eval_score.py) that reads the cart and the raw dataset. No model grades another one |
+
+## What the checks caught
+
+| What AI got wrong | What found it | What changed |
+| --- | --- | --- |
+| "Show me dosa" could return Gulab Jamun | An audit against the brief. All 40 intents had missed it | Dish names win over restaurant names |
+| An outside AI ordered in the same turn as the preview | Letting a model that knows nothing about us use `/mcp` | [Clearer tool texts](walkthrough.md#a-second-failure-another-ai-ordered-without-asking), twice |
+| Arabic "أجّل" (postpone) counted as a yes | A review by the other assistant | The word is off the list, so Genie shows the preview again |
+| Our own test programs could report a wrong result as a pass | The same kind of review, which listed 20 ways | The serious gaps were closed and the first run was thrown away |
+| An allergy in Odia, French or Japanese was lost when Gemini's limit ran out | Everyday conversations on the live site | Genie saves the allergy first, then asks the user to try again |
+| A new reply left out the user's egg allergy | The 40 intents, which fell from 36 to 35 | The reply names it again |
+| Keywords for hot weather matched none of the 3,000 dishes | Comparing them with the real data | They come from the catalogue now, with a test |
+| The page moved up and lost its header on a phone | Looking at screenshots. Every check had passed | A Chrome check covers it |
+| The page that connects ChatGPT hid what the app may do on a phone | Looking at a screenshot | A Chrome check looks for that list |
+| An invented app ID caused a server error | Trying to fool the new sign-in | It is refused, and a test covers it |
+
+The lesson from these: passing tests were not enough. Several of the faults had passed every automated check we had at that moment. A second reader, real data and a look at the screen found them.
+
+## Advice that was not followed
+
+- **A separate cart for each login.** The brief says that a cart belongs to a user, so there is one for each account.
+- **Two of six findings in one review.** They described behaviour that was intended, such as a sent message still going to its own chat after the user switches away.
+- **"Sweet" as part of a restaurant's name.** The word alone always means desserts now. The full names still work.
+
+## What is still open
+
+- No native speaker has read the translations.
+- Outside apps are told to wait for a yes, but our server cannot see whether they did.
+- ChatGPT, the Claude app and the Gemini app have not been connected yet. Claude Code has.
+- Most evaluation tasks ran once. One pass does not prove that a model always behaves this way.
+
+## Full log
+
+The assistants kept this log during the work. "The developer" is me.
+
+### Phase 0
 
 Twiggy's AI coding assistant wrote the local catalogue importer, checkout simulation, MCP adapter, status page and verification scripts. Checks include service tests, real HTTP requests with the Python MCP client, and a separate local Inspector menu request.
 
@@ -20,27 +110,27 @@ The first checkout smoke test failed because the client expected a top-level con
 
 Claude flagged a possible second-start failure. Running the HTTP test twice in one Python process reproduced the SDK's one-use session manager error. The app factory now creates a separate MCP server and session store for each app instance.
 
-## Phase 1
+### Phase 1
 
 Twiggy's AI coding assistant implemented PostgreSQL persistence, account routes, the profile editor and tests. Claude Code reviewed isolation cases through Switchboard. Its suggestion to separate carts by login conflicted with per-user ownership. Tests instead verify one cart per account, preview isolation by login and order isolation by owner. The HTTP expiration test now exercises a database-expired confirmation. The test client uses a loopback hostname after the MCP host validator correctly rejected its default hostname.
 
-## Phase 2
+### Phase 2
 
 Twiggy's AI coding assistant added the shared commerce service, REST endpoints, simulator and regression tests. Claude Code reviewed edge cases through Switchboard and flagged the default spice filter. A count of the original JSON found 430 dishes at level zero. A search for Rasmalai at R007 failed before the fix. Both transports now support levels 0–5, and the regression test compares their results. This is a catalogue failure, separate from the agent evaluation in Phase 5.
 
-## Phase 3
+### Phase 3
 
 Claude Code worked in parallel through Switchboard. Job `cl-1223-246261` wrote MCP contract tests. Job `cl-1223-d7e2fd` extended the Python client for HTTPS and private CAs. Twiggy's AI coding assistant integrated both, corrected the test budget for quantity edits and added stricter argument, transport, checkout and isolation tests. The SDK accepted extra fields and coerced some quantities. Strict fields and explicit argument checks now reject those calls before mutation. Verification included the official Inspector CLI and a separate HTTPS client container.
 
-## Phase 4
+### Phase 4
 
 Claude Code implemented the React chat and cart in Switchboard job `cl-1224-f8ad08` and the Gemini intent planner in `cl-1224-ed299e`. Twiggy's AI coding assistant integrated both, implemented the MCP client, conversation flow, cart limits, approvals, order memory and status stream, and added integration tests. The initial model returned HTTP 404 for generation despite a successful metadata request. A synthetic function call succeeded on `gemini-3.1-flash-lite`. Chrome checks covered desktop and mobile checkout and a live status change.
 
-## Phase 5
+### Phase 5
 
 Claude Code implemented the HTTP runner (`cl-1224-5015d5`), catalogue scorer (`cl-1224-f12c8a`), reports (`cl-1224-444c5b`) and associated tests in parallel Switchboard worktrees. Twiggy's AI coding assistant integrated the modules, added option and cost telemetry, tightened checks for stale previews, unsolicited purchases, ETA and quantities, and verified the reports against raw catalogue data. The offline run exposed a missing named-restaurant clarification. The fallback parser now checks the venue before asking for a different one.
 
-## Phase 6
+### Phase 6
 
 Claude Code worked through Switchboard on isolated tasks.
 
@@ -59,19 +149,19 @@ Claude Code worked through Switchboard on isolated tasks.
 
 The coordinating assistant integrated the changes, corrected the signup flow, tightened report redaction and consistency checks, configured Railway and ran verification. The live report predates the stricter stream checks. The revised runner rechecked the stored summary and repeated intents 4 and 1 against the deployed application.
 
-## Phase 7
+### Phase 7
 
 Claude Code used six isolated Switchboard jobs. Jobs `cl-1224-9a64fb` and `cl-1224-411d4d` implemented the catalogue audit and offline evidence checker. Job `cl-1224-5cda29` added multi-turn regressions. Jobs `cl-1224-62d579`, `cl-1224-44a8b7` and `cl-1224-afacb7` drafted response middleware, continuous integration and submission guidance.
 
 The coordinating assistant implemented bounded auth request queues, integrated the middleware, corrected CI configuration and checked the submission mapping against the brief. Tests reproduced misleading replies for unavailable multi-portion requests and ambiguous cancellation. The agent now suggests fewer portions only if a smaller order fits. A bare cancel after placement explains how to request cancellation. The strict score still counts catalogue misses as failures.
 
-## Phase 8
+### Phase 8
 
 Claude Code worked on Hinglish parsing (`cl-1224-163829`), reply templates (`cl-1224-70fd1e`), time-based ranking (`cl-1224-6a7538`), chat prompts (`cl-1224-3a6040`), dialogue regressions (`cl-1224-562058`) and browser checks (`cl-1224-60d80c`) through Switchboard.
 
 The coordinating assistant integrated the features, re-ran tests with the real application dependencies and PostgreSQL, and corrected a dish lookup that mutated the cart. Explicit approval is evaluated before normalization. A mixed-language command cannot become a purchase approval through translation. Phase 7 was separately deployed and evaluated on Railway. The Phase 8 checks use a local server.
 
-## Phase 9
+### Phase 9
 
 Twiggy's AI coding assistant planned the group contract and wrote the invite routes and migration. Claude Code jobs wrote the voice input (`cl-1224-f12cc4`), group cart rules (`cl-1224-aa7298`), weather ranking (`cl-1224-9ba2e7`), group interface (`cl-1224-3ea927`) and browser test (`cl-1224-e61685`). The group interface and group test (`cl-1224-b6230c`) jobs stopped on a network certificate error. A Claude Code session then took over, reviewed and connected the parts, and wrote the missing group tests.
 
@@ -83,13 +173,13 @@ A final audit against the brief found two faults that the earlier tests and the 
 
 The first CI run failed because a fast single-process test run hit the login rate limit. Tests now clear the counters between cases. Phase 9 was then deployed to Railway (`597de09`) and evaluated again, with 36 of 40 successes, no observed violations and no fallback rows.
 
-## Chat, search and document fixes, 25 December 2026
+### Chat, search and document fixes, 25 December 2026
 
 Two Claude Code sessions led this round. One wrote the follow-up, budget and allergen answers. The other gave three bounded jobs to Twiggy's AI coding assistant in separate worktrees: search wording, the document cleanup, and the no-match replies with the English translation field. Each brief asked for failing tests first.
 
 The lead session checked every result against the raw dataset and a running server, and found faults that the unit tests had missed. "No veg" returned veg noodles because "no" also starts "noodles". "Doosra" alone did not pick the second option. "Add masala dosa and sushi" added only the dosa. The new no-match reply for egg fried rice left out the user's egg allergy, which the 40-intent run caught as a drop from 36 to 35. All four are fixed and have tests. The local run is back to 36 of 40 with no observed violations.
 
-## Voice and languages, 26 December 2026
+### Voice and languages, 26 December 2026
 
 A Claude Code session designed this round and wrote the language detection, consent words and allergy safety net, because they decide what gets ordered. Twiggy's AI coding assistant wrote the speech route, the microphone and the 19 translations in separate worktrees. No native speaker has read the translations.
 
@@ -97,7 +187,7 @@ Tests written before the merge found that "कुछ" (something) made a Hindi m
 
 The coding assistant then reviewed the finished branch and reproduced 13 faults. The worst was Arabic "أجّل" (postpone), which counted as "yes" once its vowel marks were removed. Others lost the second of two allergies, let a late transcript replace a typed "no", and let long recordings through. All are fixed, with tests for the server faults and a browser check for the typed "no". A live run also showed that Gemini can return an allergen in the user's language, such as "arachides", which the code now understands.
 
-## Saved chats and editing, 26 December 2026
+### Saved chats and editing, 26 December 2026
 
 A Claude Code session designed this round and split it into a server job and a screen job for Twiggy's AI coding assistant. Both jobs stopped after two minutes at the assistant's usage limit. They left a few login tests and one helper file. The Claude Code session wrote the rest: the saved chats, the edit rules, the four edit messages in 20 languages, the screen and the browser check. No native speaker has read the new messages.
 
@@ -107,7 +197,7 @@ Antigravity then reviewed the branch without changing files and reported six fau
 
 Phone screenshots showed one more fault that every automated check had passed. Typing right after closing the cart left the page shifted up, with the header gone. The browser check now covers it.
 
-## Hands-free ordering, 26 December 2026
+### Hands-free ordering, 26 December 2026
 
 A Claude Code session designed this round. It wrote the rule for a spoken yes, the wake phrase matching, the listening code, the screen and the Chrome check. Twiggy's AI coding assistant wrote the speech reply route, the two speech services behind it and the wake limits.
 
@@ -115,7 +205,7 @@ The assistant pointed out that its own route could never recognise a saved previ
 
 The assistant then reviewed the finished branch and reported eight faults. All eight were real and are fixed. The most serious was that asking for the audio counted as hearing it. The browser now has to name the reply that was heard to its end. Others left the microphone open during a slow logout, or let one account use up everyone's daily wake checks.
 
-## Honest tests, 26 December 2026
+### Honest tests, 26 December 2026
 
 A Claude Code session designed this round. It wrote the everyday conversations and their checker. Twiggy's AI coding assistant wrote the ceiling proof and the test with an outside AI, each from a written brief in its own worktree.
 
@@ -127,7 +217,7 @@ Running the rest of the everyday conversations on the live site found one more f
 
 One point was not followed. The word “sweet” on its own now always means desserts, even though ten restaurants have it in their names. Their full names still work.
 
-## Rewind, spice and sweetness, 27 December 2026
+### Rewind, spice and sweetness, 27 December 2026
 
 The developer asked for both features and for Rewind first. A Claude Code session wrote the tests, then the code. Three of its own mistakes were found on the way:
 
@@ -137,7 +227,7 @@ The developer asked for both features and for Rewind first. A Claude Code sessio
 
 The older evaluations ran on the old and the new code side by side. No row changed.
 
-## Taste questions in the profile, 27 December 2026
+### Taste questions in the profile, 27 December 2026
 
 The developer asked for more questions at signup, so that Genie learns a person's taste. A Claude Code session chose the five questions, wrote the tests and then the code. What went wrong on the way:
 
@@ -147,43 +237,24 @@ The developer asked for more questions at signup, so that Genie learns a person'
 
 It left out a free text box on purpose. The reason is in [decisions](decisions.md).
 
-## A calmer page, 27 December 2026
+### A calmer page, 27 December 2026
 
-The developer asked for a more polished page without losing any feature, and wrote the list of what to improve. Twiggy's AI coding assistant first photographed 17 screens and measured them, then changed only the frontend.
+The developer asked for a more polished page without losing any feature, and wrote the list of what to improve. An assistant first photographed 17 screens and measured them, then changed only the frontend.
 
 - The measurements found small print with too little contrast, buttons under 44 pixels on a phone, and a start screen whose top was cut off on a laptop.
-- An older check failed after the change, because it counts the spice dots in a dish card and the new design had drawn bars instead. The dots came back in a darker colour. The check was not changed.
+- An older check failed, because it counts the spice dots in a dish card and the new design had drawn bars instead. The dots came back in a darker colour. The check was not changed.
 - Looking at the pictures found what no check did: a style for the message box had hidden two sentences in the hands-free dialog.
-- A new check, `scripts/comfort_smoke.cjs`, covers what was added: retry after an error, the place in each chat, an unsent message, and asking before an order is cancelled.
+- When a reply was lost on the way, the page offered the same message again although Genie had it. Now it looks at the saved chat first, so nothing is sent twice. `scripts/comfort_smoke.cjs` covers this.
+- The developer's design guide suggested the heading "What are you craving?". The older checks look for "What are you hungry for?", so the heading stayed.
 
-The developer then gave the assistant a design guide with exact colours, sizes and rules for each screen. Dish results became a menu list, the cart became a receipt, and the serif stayed only in the welcome heading.
+The developer then compared three more sets of colours and fonts on the same page and chose the last one, inspired by the Google Gemini app. Only styles, the font file and the colours of the tiffin differ between them.
 
-- The guide suggested the heading “What are you craving?”. The older checks look for “What are you hungry for?”, so the heading stayed.
-- A new check failed on the page as it was: when a reply was lost on the way, the page offered the same message again although Genie had it. Now it looks at the saved chat first.
-- Another one showed that pressing + or − in the cart lost the keyboard focus, and then Escape did not close the cart. Both work now.
-- Replies arrive word by word, and a screen reader could have read every piece. It now gets the whole reply once. This was checked in the page, not with a real screen reader.
+- The colours follow values that the public Gemini website sends to every browser. Its logo, icons, pictures and texts were not used, and Twiggy Genie has no connection to Google.
+- An earlier set followed the public website of Julienne, a recipe site. No picture, text, logo or code was copied from there either.
+- Some borrowed colours were too light for text, so Twiggy uses darker shades. `frontend/src/theme.test.ts` measures text and control edges in both themes, and fails if a colour is written outside `theme.css`.
+- The font is Google Sans Flex, from Google's public font repository. The assistant kept only the letters and weights that we use, which cut it from 3.9 MB to 45 kB.
 
-The developer then asked for better colours and pointed to a Figma community repository for inspiration. It holds lists of tools and no designs, so the assistant took ideas from the tools it lists: shared colour names, contrast checks and colour-blind views. The colours themselves come from Twiggy's own tiffin drawing.
-
-- Only styles changed in this round, so the page's code is the same as before it.
-- `frontend/src/theme.test.ts` measures text and control edges in both themes, and fails if a colour is written outside `theme.css`. Putting white text on saffron made it fail, as it should.
-- The pictures showed two filled buttons while an order waits for a yes. On a wide screen the one in the cart is now quiet. On a phone it stays filled, because the cart covers the chat there.
-
-After that, the developer named Julienne, a recipe website, as the inspiration for colours and fonts. The link was to a design gallery that asks for an account, so the assistant measured the public website in both themes instead. The white page, maroon, coral, cream and the EB Garamond titles come from there. No picture, text, logo or code was copied, and the font file comes from its open-licence package.
-
-- Some of its colours could not be used as they were. Its grey for small print is too light on cream, and its maroon button is hard to see on a dark page.
-- The contrast test failed on the first try: the ring for keyboard users could not be seen on the maroon sign-in panel. It is white there now, and the test checks it.
-- The tiffin kept its shape and got the new colours.
-
-Last, the developer chose the Google Gemini app as the inspiration for colours and font, and this look replaced the one before. The link to the design gallery asked for an account again. So the assistant read the colour values that the public Gemini website sends to every browser, in both themes, and looked at the public App Store pictures.
-
-- Only styles, the font file and the colours of the tiffin changed in this round. The page's code is the same as before it.
-- The blue, the greys and the round buttons follow Gemini. Its logo, icons, pictures and texts were not used, and Twiggy Genie has no connection to Google.
-- Gemini's three-colour line is too light for words on a pale page, so Twiggy uses darker shades of it. The contrast test now measures those too.
-- The font is Google Sans Flex, from Google's public font repository. The full file has 3.9 MB. The assistant kept the Latin letters, the ₹ sign and the weights that we use, which is 45 kB.
-- The pictures showed wide gaps between words beside a price: this font also widens spaces when numbers get equal widths. Now only the amounts have equal widths.
-
-## Signing in from ChatGPT and Claude, 27 December 2026
+### Signing in from ChatGPT and Claude, 27 December 2026
 
 The developer asked whether people can really order from Claude, ChatGPT or Gemini. The honest answer was no for ChatGPT: it accepts only OAuth or no sign-in, and Twiggy had only tokens to copy. The developer chose to add the sign-in the same evening. The AI coding assistant wrote the tests first, then the server and the page.
 
