@@ -23,7 +23,7 @@ The recorded Railway run used `39bbcd0`. The live version is `88f99b7`, deployed
 | --- | --- |
 | M1 · Auth and profiles | [Account and session tests](../backend/tests/test_auth.py) cover persistence and isolation. |
 | M2 · Commerce API | [Commerce tests](../backend/tests/test_commerce.py) exercise filters, ETA and order lifecycle. |
-| M3 · Remote MCP | [Contract](../backend/tests/test_mcp_contract.py), [transport](../backend/tests/test_mcp_transport.py) and [HTTPS client](../scripts/remote_mcp.py) cover schemas, bearer auth and preview IDs. |
+| M3 · Remote MCP | [Contract](../backend/tests/test_mcp_contract.py), [transport](../backend/tests/test_mcp_transport.py) and [HTTPS client](../scripts/remote_mcp.py) cover schemas, bearer auth and preview IDs. [Connecting an app](../backend/tests/test_connect.py) covers the sign-in for ChatGPT and Claude. |
 | M4 · Genie | [Agent tests](../backend/tests/test_genie.py) and [Chrome test](../scripts/browser_smoke.cjs) exercise edits, consent and status updates. |
 | M5 · Guardrails | [Remote checks](../scripts/remote_mcp.py) cover allergens, diet, budget, injection and high-value approvals. |
 | M6 · Evals | [How the three tests work](evaluation.md), [40 intents live](live-evaluation.md), [everyday conversations](everyday-results.md), [an outside AI over MCP](mcp-agent-results.md) and [AI usage](ai-usage.md). |

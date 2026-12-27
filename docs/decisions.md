@@ -38,7 +38,11 @@ The main choices, why they were made and what each one costs. [ARCHITECTURE.md](
 | Dishes are a list, like a menu | Names line up under names and prices under prices, so three dishes are quick to compare. It is the same on a phone and a laptop. | It takes more height than cards side by side. |
 | After a lost connection the page reads the chat before it gives the message back | The message may have arrived. Sending it twice could add a dish twice. | One more request, and a short wait. |
 | An unsent message is kept only while the page is open | It survives a lost connection and a visit to the profile, and signing out clears it. | A reload loses it. |
-| One server process | Approval handles, running replies and rate counters can stay in memory. | Adding a second one needs shared storage first. |
+| An app signs in with OAuth, and tokens still work | ChatGPT takes only OAuth or no sign-in at all. With it, an app uses the person's own account and nobody copies a token. | More code at a sensitive place, so the MCP library does the protocol and we only decide who may ask. |
+| Only known apps may ask | A code opens an account, so it must not go to an unknown address. | Another web app cannot connect until we add its address. A token still works there. |
+| An app's ID is its own address | Nothing is stored and a restart loses nothing, so the database did not change. | Two apps at one address look the same to us. |
+| An app's access ends after a week | A forgotten app does not keep its access. | The user has to sign in again. |
+| One server process | Approval handles, open sign-in questions, running replies and rate counters can stay in memory. | Adding a second one needs shared storage first. |
 
 ## Left out on purpose
 

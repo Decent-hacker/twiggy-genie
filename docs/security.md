@@ -5,12 +5,27 @@ What protects accounts, carts and approvals, and what is still open. All orders 
 ## Accounts and sessions
 
 - Passwords are hashed with Argon2id. A login for an unknown email still checks a dummy hash, so response time gives less away.
-- Login tokens are random and stored only as SHA-256 digests. A browser login lasts seven days and is renewed when the page loads. A bearer token, including one from `/api/eval/token`, lasts one hour and is never renewed. Logout removes that login.
+- Login tokens are random and stored only as SHA-256 digests. A browser login lasts seven days and is renewed when the page loads. A bearer token, including one from `/api/eval/token`, lasts one hour and is never renewed. The token of a [connected app](#connected-apps) lasts seven days. Logout removes that login.
 - The browser cookie is HttpOnly, SameSite Strict, limited to `/api` and Secure on the hosted site. Cookie requests also need the `X-Twiggy-Client: web` header.
 - `/mcp` accepts only a bearer token and checks it on every request, including tool discovery.
 - The user always comes from the login. No tool or route accepts a user ID. Someone else's order or chat looks the same as one that does not exist.
 
 Tests: [accounts](../backend/tests/test_auth.py), [commerce ownership](../backend/tests/test_commerce.py), [MCP transport](../backend/tests/test_mcp_transport.py).
+
+## Connected apps
+
+ChatGPT, Claude and other apps can ask for access to `/mcp` with OAuth 2.1. The MCP library checks the protocol, and [connect.py](../backend/app/api/connect.py) decides who may ask and what a yes opens.
+
+- Only a signed-in person on the website can allow an app. A bearer token cannot, so a token cannot make more tokens.
+- A code goes only to ChatGPT, Claude, Gemini or this computer. The page takes the app's name from that address, because an app can register under any name.
+- An app on this computer can be any program. The page says to allow it only if you started it yourself.
+- The code works once, for one minute, and only for the app that asked (PKCE with S256). The question is open for ten minutes.
+- The app's token opens `/mcp` and nothing else, so it cannot read or change the profile. It is stored as a digest and is never renewed.
+- **Disconnect all apps** in the profile ends every login of that account that is not a browser's. There is no list of single apps yet.
+- An allowed app can place a simulated order with a fresh confirmation ID. The tools tell it to show the total and wait for a yes, but Twiggy cannot see whether it did. The page says so before you choose.
+- The sign-in window keeps its link to the app that opened it, which ChatGPT may need. Every other page still cuts that link.
+
+Tests: [connecting an app](../backend/tests/test_connect.py), [the same in Chrome](../scripts/connect_smoke.cjs).
 
 ## Purchases
 
@@ -60,6 +75,7 @@ Tests: [planner checks](../backend/tests/test_genie.py), [MCP contract](../backe
 | Signup and login | 20 | 120 |
 | Demo accounts | 5 | 30 |
 | Sandbox tokens | 120 | 240 |
+| Connecting an app, all steps together | 60 | 240 |
 | Chat | 60 | 120 |
 
 Voice is limited per account instead: 10 clips a minute, 60 a minute for the whole site, 30 seconds and 1 MB each. Test accounts from `/api/eval/token` cannot use it, because they are free to create.

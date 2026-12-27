@@ -39,6 +39,22 @@ Hands-free mode adds `&purpose=wake`. It takes clips of 0.4 to 3.5 seconds and h
 
 To send a message that was spoken without a tap, add `"input": "voice"` to `/api/genie`. A spoken yes then needs a preview that this route has just read out, and a total of ₹2,000 or less. Send that reply's turn as `"read_turn_id"`, and only if it was heard to its end.
 
+## Sign in from another app
+
+`/mcp` follows the MCP authorization rules, so an app needs only its address. A request without a token gets a 401 that names the first of these pages.
+
+| Route | What it does |
+| --- | --- |
+| `GET /.well-known/oauth-protected-resource/mcp` | Says which server signs people in |
+| `GET /.well-known/oauth-authorization-server` | Lists the addresses below |
+| `POST /register` | Gives the app an ID. Only ChatGPT, Claude, Gemini and localhost addresses are accepted |
+| `GET /authorize` | Checks the request and opens `/connect`, where the user signs in and answers |
+| `POST /token` | Swaps the code for a token that lasts seven days. There is no refresh token |
+| `GET` and `POST /api/connect/{key}` | For the page only: who asks, and the answer `{"allow":true}` |
+| `DELETE /api/connect` | For the profile page only: ends every app's access |
+
+PKCE with S256 is required and there is no client secret. The token opens `/mcp` only. Every other route that needs a login answers 401.
+
 ## Local MCP check
 
 ```powershell

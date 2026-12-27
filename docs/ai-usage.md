@@ -182,3 +182,13 @@ Last, the developer chose the Google Gemini app as the inspiration for colours a
 - Gemini's three-colour line is too light for words on a pale page, so Twiggy uses darker shades of it. The contrast test now measures those too.
 - The font is Google Sans Flex, from Google's public font repository. The full file has 3.9 MB. The assistant kept the Latin letters, the ₹ sign and the weights that we use, which is 45 kB.
 - The pictures showed wide gaps between words beside a price: this font also widens spaces when numbers get equal widths. Now only the amounts have equal widths.
+
+## Signing in from ChatGPT and Claude, 27 December 2026
+
+The developer asked whether people can really order from Claude, ChatGPT or Gemini. The honest answer was no for ChatGPT: it accepts only OAuth or no sign-in, and Twiggy had only tokens to copy. The developer chose to add the sign-in the same evening. The AI coding assistant wrote the tests first, then the server and the page.
+
+- The MCP library already checks redirect addresses, PKCE and codes, so that part was not written again.
+- Two of the first 30 tests failed because of mistakes in the tests: two portions were over the test budget, and a helper took one argument twice.
+- Two older checks compared the 401 header with the single word `Bearer`. The header must now also say where to sign in, so `test_https_transport` expects the full new text and `remote_mcp.py` looks at its first word. Nothing else in them changed.
+- A picture of the phone screen showed that an older style hid the list of what the app may do. The Chrome check now looks for that list on a phone.
+- Trying to break the sign-in with false addresses and IDs found one error 500. A test failed first, then it was fixed.
