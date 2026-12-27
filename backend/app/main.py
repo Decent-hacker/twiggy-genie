@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
-from app.api import cart, chats, genie, group, orders, voice
+from app.api import cart, chats, connect, genie, group, orders, voice
 from app.api import restaurants as restaurant_api
 from app.api.auth import router
 from app.config import make_engine
@@ -45,10 +45,12 @@ def create_app(engine: Engine | None = None, frontend: Path | None = None) -> Fa
     app.state.engine = database
     app.state.conversations = {}
     app.state.replies = {}
+    app.state.apps = connect.Apps(database)
     app.include_router(genie.router)
     app.include_router(chats.router)
     app.include_router(voice.router)
     app.include_router(router)
+    app.include_router(connect.router)
     app.include_router(restaurant_api.router)
     app.include_router(cart.router)
     app.include_router(group.router)
@@ -91,6 +93,7 @@ def create_app(engine: Engine | None = None, frontend: Path | None = None) -> Fa
 
     app.add_middleware(ResponseHeaders)
     mount_frontend(app, frontend)
+    app.router.routes.extend(connect.oauth_routes(app.state.apps))
     app.mount("/", BearerTransport(server.streamable_http_app(), database))
     return app
 

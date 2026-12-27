@@ -25,6 +25,7 @@ COOKIE = "twiggy_session"
 TTL = 3600
 DAY = 24 * 3600
 WEEK = 7 * DAY  # Browser logins, renewed while they are used.
+APP_TOKEN = "mcp."  # Starts the token of an app that its user allowed. For /mcp only.
 
 
 class Credentials(BaseModel):
@@ -58,6 +59,8 @@ def credential(request: Request, browser=True) -> str:
     if header is not None:
         scheme, _, token = header.partition(" ")
         if scheme.lower() != "bearer" or not token:
+            raise unauthorized()
+        if browser and token.startswith(APP_TOKEN):
             raise unauthorized()
     elif browser and request.headers.get("x-twiggy-client") == "web":
         token = request.cookies.get(COOKIE, "")

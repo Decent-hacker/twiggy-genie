@@ -14,6 +14,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from app.api.auth import credential, identity
 from app.database.tools import access
 
+RESOURCE = "/.well-known/oauth-protected-resource"
+
 
 def transport_settings() -> TransportSecuritySettings | None:
     """Keep SDK loopback defaults unless an exact HTTPS origin is configured."""
@@ -37,6 +39,11 @@ def transport_settings() -> TransportSecuritySettings | None:
         allowed_hosts=[parsed.netloc],
         allowed_origins=[f"https://{parsed.netloc}"],
     )
+
+
+def origin(request: Request) -> str:
+    """This server's own address. In public it never comes from the request."""
+    return (os.getenv("TWIGGY_PUBLIC_ORIGIN") or str(request.base_url)).rstrip("/")
 
 
 class BearerTransport:
@@ -64,10 +71,15 @@ class BearerTransport:
             key = credential(request, browser=False)
             await run_in_threadpool(self.check, key)
         except HTTPException:
+            # Tells an app without a token where its user can sign in.
+            place = f"{origin(request)}{RESOURCE}/mcp"
             await JSONResponse(
                 {"detail": "Bearer token required"},
                 401,
-                headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
+                headers={
+                    "WWW-Authenticate": f'Bearer resource_metadata="{place}"',
+                    "Cache-Control": "no-store",
+                },
             )(scope, receive, send)
             return
         marker = access.set((self.engine, key))

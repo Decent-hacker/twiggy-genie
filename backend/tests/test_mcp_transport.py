@@ -4,7 +4,7 @@ from test_auth import PROFILE, auth
 from test_mcp_contract import raw
 
 from app.main import create_app
-from app.mcp.auth import transport_settings
+from app.mcp.auth import RESOURCE, transport_settings
 from app.services.commerce import Commerce
 
 ORIGIN = "https://mcp.twiggy.test:8443"
@@ -35,7 +35,8 @@ def test_https_transport(monkeypatch, engine):
             response = client.request(method, "/mcp")
             assert (
                 response.status_code == 401
-                and response.headers["www-authenticate"] == "Bearer"
+                and response.headers["www-authenticate"]
+                == f'Bearer resource_metadata="{ORIGIN}{RESOURCE}/mcp"'
             )
         duplicate = list(auth(token).items()) * 2
         assert client.post("/mcp", headers=duplicate).status_code == 401

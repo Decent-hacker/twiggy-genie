@@ -23,6 +23,7 @@ def mount_frontend(app: FastAPI, root: Path | None = None) -> bool:
     icon = dist / "tiffin.svg"
 
     @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    @app.api_route("/connect", methods=["GET", "HEAD"], include_in_schema=False)
     def home():
         return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
