@@ -244,6 +244,14 @@ On 27 December 2026, after the release of the new look (`88f99b7`):
 - A chat, a cart, an order and an allergy saved before the deployment were still there after it. The new page came 23 seconds after the deployment started, and two looks at the site failed during the change.
 - The 40 evaluation intents were not run again, because the backend did not change.
 
+On 27 December 2026, after the release of the sign-in for other apps (`d222d9e`):
+
+- Claude Code signed in on the live page with `claude mcp login` and showed “Connected”. The official MCP client library signed in too, found the eight tools and filled the cart.
+- The MCP check and all eight Chrome checks passed on the first run, 110 steps in all. The new one also placed and cancelled a simulated order through the tools.
+- The window that ChatGPT would open was tried again with a script in the place of ChatGPT. ChatGPT, the Claude app and the Gemini app themselves have not been tried.
+- An account, a chat, a cart and an order saved before the deployment were still there after it. The new page came 25 seconds after the deployment started, and three looks at the site failed during the change.
+- The 40 evaluation intents were not run again, because the code of the chat and of the cart did not change.
+
 The first Chrome check covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
 
 ## Commit IDs

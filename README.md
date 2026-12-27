@@ -76,7 +76,7 @@ curl -fsS https://twiggy-production-335f72fe.up.railway.app/api/eval/token \
 
 Give the app this address: `https://twiggy-production-335f72fe.up.railway.app/mcp`. It opens Twiggy, you sign in and choose **Allow**, and the app can then search, change your cart, and place, track and cancel simulated orders in your own account. Your diet, allergens and budget still apply. The access ends after seven days, or sooner with **Disconnect all apps** in your profile.
 
-The sign-in was tried on a local server with Claude Code and the official MCP client library. ChatGPT, the Claude app and the Gemini app have not been tried yet. Their steps below come from their own guides.
+The sign-in was tried on the live site with Claude Code and the official MCP client library. ChatGPT, the Claude app and the Gemini app have not been tried yet. Their steps below come from their own guides.
 
 ### ChatGPT
 
@@ -199,7 +199,7 @@ Three separate tests, each with its own number. They compare the cart, the order
 
 All three ran on 26 December 2026. The last two ran on a laptop that was busy with other work, so their times are higher than a quiet server would give.
 
-**The live site now runs `88f99b7`. The fault below was fixed in `c3215b5`.** Before that, on `39bbcd0`, 102 of 114 everyday conversations passed. Ten of the 12 failures came after the free Gemini limit ran out: an allergy written in ten languages was not kept, and a peanut dish could be added. That is 20 violations. The fix saves the allergy without a model, and a local run without one then had 0 violations in 19 languages. All 7 outside AI tasks that could run live passed. [All live checks](docs/progress.md#checked-on-the-live-site).
+**The live site now runs `d222d9e`. The fault below was fixed in `c3215b5`.** Before that, on `39bbcd0`, 102 of 114 everyday conversations passed. Ten of the 12 failures came after the free Gemini limit ran out: an allergy written in ten languages was not kept, and a peanut dish could be added. That is 20 violations. The fix saves the allergy without a model, and a local run without one then had 0 violations in 19 languages. All 7 outside AI tasks that could run live passed. [All live checks](docs/progress.md#checked-on-the-live-site).
 
 **What failed**
 
