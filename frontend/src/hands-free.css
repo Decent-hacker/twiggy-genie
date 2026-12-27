@@ -1,17 +1,30 @@
-.genie .hf { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 36px; padding: 0 clamp(14px, 4vw, 48px); font-size: .85rem }
-.genie .hf p { flex: 1; min-width: 0; color: var(--ink-2); overflow-wrap: anywhere }
-.genie .hf button { min-height: 32px; padding: 4px 12px; font-size: .82rem; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink) }
-.genie .hf-on { padding-block: 6px; border-top: 1px solid var(--line); background: var(--paper) }
-.genie .hf-live { display: inline-flex; align-items: center; gap: 6px; flex: none; font-weight: 700 }
-.genie .hf-live > span { width: 10px; height: 10px; border-radius: 50%; background: var(--bad) }
-.genie .hf .hf-off { font-weight: 700 }
-.genie .hf-phrase { display: grid; gap: 6px; font-weight: 600 }
-.genie .hf-phrase > span { display: flex; gap: 8px }
-.genie .hf-phrase input { flex: 1; min-width: 0; font: inherit; font-weight: 500; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink) }
-.genie .hf-facts { display: grid; gap: 6px; padding-left: 18px; list-style: disc; font-size: .88rem; color: var(--ink-2) }
-.genie .grp-btn.hf-start { background: var(--action); border-color: var(--action); color: #fff }
-@media (max-width: 820px) { .genie .hf button { min-height: 44px } }
-@media (prefers-reduced-motion: no-preference) {
-  .genie .hf-live > span { animation: hf-live 1.6s ease-in-out infinite }
-  @keyframes hf-live { 50% { opacity: .35 } }
+/* Hands-free. Off, it is a button inside the message box. On, it is a strip across the top of it.
+   Its dialog is in here too, so these rules stop at the direct children. */
+.hf { grid-area: hands; display: flex; align-items: center; gap: var(--s1); font-size: var(--t-s) }
+.genie .hf > button { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 40px; padding: 0 var(--s3); border-color: transparent; background: none; font-size: var(--t-s) }
+.genie .hf > .hf-edit { min-width: 40px; padding: 0 }
+.hf > p { flex: 1; min-width: 0; color: var(--ink-2); overflow-wrap: anywhere }
+/* Always in the page, so that a screen reader hears the next change. */
+.hf:not(.hf-wide) > p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.hf-wide { grid-area: strip; padding: var(--s1) var(--s2) var(--s2) var(--s3); border-bottom: 1px solid var(--line) }
+.hf-on { background: var(--soft); color: var(--soft-ink); border-radius: var(--r-m) var(--r-m) 0 0; border-color: transparent }
+.hf-live { display: inline-flex; align-items: center; gap: var(--s1); flex: none; font-weight: 600 }
+.hf-live svg { color: var(--bad-line); animation: hf-live 1.6s ease-in-out infinite }
+@keyframes hf-live { 50% { opacity: .35 } }
+.genie .hf-wide > button { border-color: var(--field-line); background: var(--card) }
+.hf h3 { font-size: var(--t-title) }
+.hf-phrase { display: grid; gap: var(--s1); font-weight: 500 }
+.hf-phrase > span { display: flex; gap: var(--s2) }
+.hf-phrase input { flex: 1; min-width: 0; font-weight: 500 }
+.genie .hf-facts { display: grid; gap: var(--s1); padding-left: var(--s4); list-style: disc; font-size: var(--t-s); color: var(--ink-2) }
+.genie .grp-btn.hf-start { background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
+@media (max-width: 820px), (pointer: coarse) {
+  .genie .hf > button { min-height: 44px }
+  .genie .hf > .hf-edit { min-width: 44px }
+}
+@media (max-width: 420px) {
+  .hf:not(.hf-wide) { gap: 0 }
+  .genie .hf:not(.hf-wide) > button { padding: 0 8px }
+  /* While recording there is a cancel button here, and the phrase cannot be changed. */
+  .g-dock:has(.vi-cancel) .hf-edit { display: none }
 }

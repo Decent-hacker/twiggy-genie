@@ -86,9 +86,12 @@ node scripts/phase9_smoke.cjs
 node scripts/chat_smoke.cjs
 node scripts/hands_free_smoke.cjs
 node scripts/taste_smoke.cjs
+node scripts/comfort_smoke.cjs
 ```
 
-The hands-free check makes its spoken clips with the voice built into Windows. `npm --prefix frontend test` checks the wake phrase rules.
+The hands-free check makes its spoken clips with the voice built into Windows. `npm --prefix frontend test` checks the wake phrase rules and the contrast of the colours.
+
+The comfort check cuts the connection on purpose. It looks that an unsent message, the place in a chat and the cart survive, that nothing is sent twice, and that cancelling an order asks first.
 
 The Phase 9 check uses two synthetic accounts and a simulated microphone. The chat check uses a demo account and also tests a 360 px wide phone screen, the keyboard and the dark theme.
 
@@ -144,6 +147,17 @@ On 27 December 2026, with the built site and a local database, before any releas
 - The form and the chat were looked at on a phone-sized screen in the light and the dark theme.
 
 Not checked: a real phone, a change in free wording through the real Gemini service, and the live site.
+
+## Checked locally for the new look
+
+On 27 December 2026, with the built site and a local database, before the release:
+
+- All 1,863 backend tests passed. The backend is the same as before.
+- All seven Chrome checks passed, 102 steps in all. Three of them needed a second run, because the computer was busy with other work: hands-free stopped at one step, and two others passed every step but closed too late.
+- 17 screens were looked at in six sizes from 360 to 1920 pixels, in both themes. Nothing was cut off, every button on a phone is at least 44 pixels tall, and all text has enough contrast.
+- The Tab key reached 24 controls in the chat, each with a name and a visible ring.
+
+Not checked: a real phone, a real screen reader, and free wording through the real Gemini service with this look.
 
 ## Checked on the live site
 

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Icon } from './Icon'
 import { languages, rememberLanguage, type Language } from './languages'
 import { record, type Listening } from './recorder'
-import { FALLBACK, LONG, micError, QUIET, RETRY, transcribe } from './speech'
+import { FALLBACK, LONG, micError, NO_RETRY, QUIET, RETRY, transcribe } from './speech'
 import './voice.css'
 
 export interface VoiceInputProps {
@@ -214,28 +215,31 @@ export function VoiceInput({ busy, language, onLanguage, onDraft, edited, typed,
         aria-expanded={!!menu} aria-label={'Voice language: ' + language.name}
         title={language.name} aria-disabled={active || busy}
         onClick={() => { if (!active && !busy) setMenu(menu ? null : 'choose') }}>
-        {language.code === 'auto' ? 'Auto' : language.code.toUpperCase()} ▾
+        {language.code === 'auto' ? 'Auto' : language.code.toUpperCase()}<Icon name="chevron" size={14} />
       </button>
       {menu && <LanguageMenu language={language} choose={choose} close={closeMenu} />}
       {!active && (
         <button type="button" className="vi-mic" disabled={busy} aria-label="Speak a message"
           title="Speak a message" onClick={() => void start(language)}>
-          <MicIcon />
+          <Icon name="mic" size={20} />
         </button>
       )}
       {(phase === 'listening' || phase === 'recognizing') && (
         <button type="button" className="vi-mic vi-on" aria-label="Stop and keep draft"
           title="Stop and keep draft" onClick={() => current.current?.stop?.()}>
-          <StopIcon />
+          <Icon name="stop" size={20} />
         </button>
       )}
       {active && (
         <button type="button" className="vi-cancel" aria-label="Cancel voice input" title="Cancel" onClick={cancel}>
-          <span aria-hidden="true">✕</span>
+          <Icon name="close" />
         </button>
       )}
       <div className={`vi-msg${message && message !== READY ? ' vi-err' : ''}`} role="status" aria-live="polite">
+        {phase === 'listening' || phase === 'recognizing' ? <Icon name="mic" size={16} /> : null}
         {(active || message) && <span>{phases[phase] || message}</span>}
+        {!active && !busy && message && message !== READY && window.isSecureContext && !NO_RETRY.includes(message) &&
+          <button type="button" onClick={() => void start(language)}>Speak again</button>}
         {phase === 'listening' && <meter aria-hidden="true" ref={meter} />}
         {heard && <div>Heard: <bdi lang={heard.code}>{heard.native}</bdi>{' '}
           <button type="button" onClick={() => setMenu('change')}>Change</button>
@@ -296,22 +300,5 @@ function LanguageMenu({ language, choose, close }: MenuProps) {
       </ul>
       {!matches.length && <p role="status">Try another language name.</p>}
     </div>
-  )
-}
-
-function MicIcon() {
-  return (
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-    </svg>
-  )
-}
-
-function StopIcon() {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-      <rect x="6" y="6" width="12" height="12" rx="2.5" />
-    </svg>
   )
 }

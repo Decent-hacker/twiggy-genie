@@ -1,6 +1,6 @@
 # Railway deployment runbook
 
-Operator steps for running Twiggy Genie (API, MCP at `/mcp`, built frontend) on Railway from the repo `Dockerfile`. The live version is `b709345` since 27 December 2026. The [live report](live-evaluation.md) is from an earlier version, `39bbcd0`. Some IDs in these documents are [older ones](progress.md#commit-ids).
+Operator steps for running Twiggy Genie (API, MCP at `/mcp`, built frontend) on Railway from the repo `Dockerfile`. The live version is the merge of [#25](https://github.com/Decent-hacker/twiggy-genie/pull/25) since 27 December 2026. The [live report](live-evaluation.md) is from an earlier version, `39bbcd0`. Some IDs in these documents are [older ones](progress.md#commit-ids).
 
 ## 1. Topology and hard constraints
 
@@ -64,6 +64,7 @@ The frontend is built inside the Docker build (`npm ci && npm run build` in the 
 - **Before deploying a revision with schema changes, take a Railway Postgres backup/snapshot** (or a `pg_dump` over the public proxy from a trusted machine).
 - Rolling back application code: redeploy the previous commit from Railway's deployment list. If the newer release changed the schema, step the database back first. The old code runs `alembic upgrade head` on boot, does not know the newer revision and refuses to start (“Can't locate revision”). For saved chats, run `alembic downgrade b86d93f213e1` with the newer code, then deploy the older one. This deletes saved chats, but not accounts, carts or orders. It was rehearsed on a local database, not on Railway.
 - **For saved taste (`d5e8f3b02c71`) no database step is needed.** Commit `28601fb` has the new column and nothing else, so it behaves like the version before. To go back, redeploy that commit. The answers stay in the database. Do not redeploy an older one, which does not know the new revision.
+- **For the new look (#25) no database step is needed.** It changes only the page. To go back, redeploy `b709345`.
 - Rolling back schema: only if the migration has a tested downgrade. Run it as a deliberate one-off against the database (`alembic downgrade <revision>` with the correct `DATABASE_URL`), or restore the snapshot taken before the deploy. Restoring discards data written since the snapshot.
 - If a migration fails at start, the deploy crash-loops. Read the deploy logs, fix forward or redeploy the previous commit, and check `alembic current` before retrying.
 
@@ -82,6 +83,7 @@ node scripts/phase9_smoke.cjs
 node scripts/chat_smoke.cjs
 node scripts/hands_free_smoke.cjs
 node scripts/taste_smoke.cjs
+node scripts/comfort_smoke.cjs
 ```
 
 The browser and SDK checks create synthetic accounts and place and cancel simulated orders. The live runner stops before checkout. It returns exit 1 for partial, invalid or unsafe results. Inspect the mode counts even on exit 0 because fallback parsing can complete a task.

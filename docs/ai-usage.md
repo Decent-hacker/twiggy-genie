@@ -146,3 +146,39 @@ The developer asked for more questions at signup, so that Genie learns a person'
 - “Más picante” after a dish was added was not understood, because Genie only looked for it while a question was open. A test in Spanish and Portuguese found that.
 
 It left out a free text box on purpose. The reason is in [decisions](decisions.md).
+
+## A calmer page, 27 December 2026
+
+The developer asked for a more polished page without losing any feature, and wrote the list of what to improve. Twiggy's AI coding assistant first photographed 17 screens and measured them, then changed only the frontend.
+
+- The measurements found small print with too little contrast, buttons under 44 pixels on a phone, and a start screen whose top was cut off on a laptop.
+- An older check failed after the change, because it counts the spice dots in a dish card and the new design had drawn bars instead. The dots came back in a darker colour. The check was not changed.
+- Looking at the pictures found what no check did: a style for the message box had hidden two sentences in the hands-free dialog.
+- A new check, `scripts/comfort_smoke.cjs`, covers what was added: retry after an error, the place in each chat, an unsent message, and asking before an order is cancelled.
+
+The developer then gave the assistant a design guide with exact colours, sizes and rules for each screen. Dish results became a menu list, the cart became a receipt, and the serif stayed only in the welcome heading.
+
+- The guide suggested the heading “What are you craving?”. The older checks look for “What are you hungry for?”, so the heading stayed.
+- A new check failed on the page as it was: when a reply was lost on the way, the page offered the same message again although Genie had it. Now it looks at the saved chat first.
+- Another one showed that pressing + or − in the cart lost the keyboard focus, and then Escape did not close the cart. Both work now.
+- Replies arrive word by word, and a screen reader could have read every piece. It now gets the whole reply once. This was checked in the page, not with a real screen reader.
+
+The developer then asked for better colours and pointed to a Figma community repository for inspiration. It holds lists of tools and no designs, so the assistant took ideas from the tools it lists: shared colour names, contrast checks and colour-blind views. The colours themselves come from Twiggy's own tiffin drawing.
+
+- Only styles changed in this round, so the page's code is the same as before it.
+- `frontend/src/theme.test.ts` measures text and control edges in both themes, and fails if a colour is written outside `theme.css`. Putting white text on saffron made it fail, as it should.
+- The pictures showed two filled buttons while an order waits for a yes. On a wide screen the one in the cart is now quiet. On a phone it stays filled, because the cart covers the chat there.
+
+After that, the developer named Julienne, a recipe website, as the inspiration for colours and fonts. The link was to a design gallery that asks for an account, so the assistant measured the public website in both themes instead. The white page, maroon, coral, cream and the EB Garamond titles come from there. No picture, text, logo or code was copied, and the font file comes from its open-licence package.
+
+- Some of its colours could not be used as they were. Its grey for small print is too light on cream, and its maroon button is hard to see on a dark page.
+- The contrast test failed on the first try: the ring for keyboard users could not be seen on the maroon sign-in panel. It is white there now, and the test checks it.
+- The tiffin kept its shape and got the new colours.
+
+Last, the developer chose the Google Gemini app as the inspiration for colours and font, and this look replaced the one before. The link to the design gallery asked for an account again. So the assistant read the colour values that the public Gemini website sends to every browser, in both themes, and looked at the public App Store pictures.
+
+- Only styles, the font file and the colours of the tiffin changed in this round. The page's code is the same as before it.
+- The blue, the greys and the round buttons follow Gemini. Its logo, icons, pictures and texts were not used, and Twiggy Genie has no connection to Google.
+- Gemini's three-colour line is too light for words on a pale page, so Twiggy uses darker shades of it. The contrast test now measures those too.
+- The font is Google Sans Flex, from Google's public font repository. The full file has 3.9 MB. The assistant kept the Latin letters, the ₹ sign and the weights that we use, which is 45 kB.
+- The pictures showed wide gaps between words beside a price: this font also widens spaces when numbers get equal widths. Now only the amounts have equal widths.

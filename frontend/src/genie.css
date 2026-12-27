@@ -1,215 +1,320 @@
-/* Scoped under .genie; neutralises global element rules from style.css. */
+/* The chat screen. Everything is scoped under .genie. Colours, sizes and spaces come from theme.css. */
 .genie {
+  --column: 720px;
   display: flex; flex-direction: column; height: 100dvh; background: var(--cream); color: var(--ink);
-  font: 16px/1.5 'Segoe UI', system-ui, sans-serif; overflow: hidden;
+  overflow: hidden;
   overflow: clip; /* The closed cart waits below the screen. Focus must not scroll to it. */
 }
-.genie, .genie * { box-sizing: border-box }
-.genie h1, .genie h2, .genie h3, .genie p, .genie ul, .genie dl, .genie dd, .genie dt { margin: 0; padding: 0; max-width: none; letter-spacing: normal }
-.genie ul { list-style: none }
-.genie aside, .genie section, .genie header, .genie nav { position: static; display: block; height: auto; padding: 0; background: none; text-align: left; align-items: stretch }
-/* The sign-in page hides its aside text on phones. The cart and group panel need theirs. */
-.genie aside h2, .genie aside p { display: block }
-.genie strong { position: static; font: inherit; font-weight: 700; letter-spacing: normal }
-.genie img { width: auto; max-height: none }
-.genie form { width: auto; display: flex; gap: 8px }
-.genie button, .genie input, .genie textarea {
-  font: inherit; color: inherit; margin: 0; width: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--card); padding: 10px 14px;
-}
-.genie button { cursor: pointer; font-weight: 600; transition: background .15s, transform .1s }
-.genie button:hover { background: var(--hover) }
-.genie button:active { transform: translateY(1px) }
+:where(.genie) :where(h1, h2, h3, p, ul, ol, dl, dd, dt) { margin: 0; padding: 0 }
+.genie :is(h1, h2, h3) { line-height: 1.25; letter-spacing: -.01em }
+:where(.genie) :where(ul, ol) { list-style: none }
+.genie svg { flex: none }
+.genie :is(button, input, textarea) { margin: 0; border: 1px solid var(--field-line); border-radius: var(--r-s); background: var(--card); padding: var(--s2) var(--s4) }
+.genie button { border-radius: var(--r-full) }
+.genie :is(input, textarea) { font-size: 1rem }
+.genie :is(input, textarea)::placeholder { color: var(--ink-2); opacity: 1 }
+.genie button { cursor: pointer; font-weight: 500; transition: background var(--quick), border-color var(--quick), color var(--quick), transform var(--quick) }
+.genie button:hover:not(:disabled) { background: var(--hover) }
+.genie button:active:not(:disabled) { transform: scale(.97) }
 .genie button:disabled { opacity: .5; cursor: not-allowed }
-.genie button:focus-visible, .genie input:focus-visible, .genie textarea:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px }
-.genie h1, .genie h2, .genie h3 { font-family: Georgia, 'Times New Roman', serif; line-height: 1.15 }
+.genie .g-primary { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
+.genie .g-primary:hover:not(:disabled) { background: var(--action-d) }
+.genie .g-danger { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad) }
+.genie .g-icon { display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); min-width: 36px; min-height: 36px; padding: 0 var(--s2); border: 0; background: none; color: var(--ink-2); font-size: var(--t-s); font-weight: 500 }
+.genie .g-icon:hover:not(:disabled) { color: var(--ink) }
+.g-muted { color: var(--ink-2); font-size: var(--t-m) }
+/* Money lines up under money. Only numbers: this font also widens the spaces between words. */
+:is(.g-price, .g-lsum, .g-sum div:first-child dd, .g-card li > :last-child, .g-card-total strong, .g-step span, .grp-total strong) { font-variant-numeric: tabular-nums }
 
-.g-top { display: flex !important; align-items: center; justify-content: space-between; gap: 12px; padding: 12px clamp(14px, 3vw, 32px); border-bottom: 1px solid var(--line); background: var(--paper) }
-.g-brand { display: flex; align-items: center; gap: 12px; min-width: 0 }
-.g-logo { height: 44px !important; width: 52px !important; object-fit: contain }
-.g-brand h1 { font-size: 1.35rem }
-.g-brand p { font-size: .82rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.g-nav { display: flex !important; gap: 8px }
-.genie .g-ghost { background: transparent; border-color: transparent; color: var(--ink) }
-.genie .g-ghost:hover { background: var(--hover) }
-.g-badge { display: inline-block; margin-left: 6px; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--action); color: #fff; font-size: .75rem; line-height: 20px; text-align: center }
-.g-cartbtn { display: none !important }
+/* Top bar */
+.g-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 64px; padding: var(--s2) var(--s4); background: var(--bar); color: var(--bar-ink) }
+.g-top :is(button, .g-icon) { color: inherit }
+.genie .g-top :is(.g-icon, .g-ghost):hover:not(:disabled) { background: var(--bar-hover); color: inherit }
+.g-brand { display: flex; align-items: center; gap: var(--s2); min-width: 0 }
+.g-brand > div { min-width: 0 }
+.g-logo { width: 42px; height: 42px; padding: 5px; border-radius: 50%; background: var(--hero-disc); object-fit: contain }
+.genie .g-brand h1 { font-size: 1.25rem; line-height: 1.2; white-space: nowrap }
+.g-brand p { font-size: var(--t-s); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.g-nav { display: flex; gap: var(--s1); flex: none }
+.genie .g-ghost { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s3); border-color: transparent; background: transparent; font-size: var(--t-m) }
+.g-badge { min-width: 20px; padding: 0 6px; border-radius: var(--r-full); background: var(--badge); color: var(--badge-ink); font-size: var(--t-xs); font-weight: 600; line-height: 20px; text-align: center; animation: g-pop .18s ease-out }
+.genie .g-cartbtn { display: none }
+@keyframes g-pop { from { transform: scale(.5) } 70% { transform: scale(1.15) } }
 
-.g-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 264px minmax(0, 1fr) 340px }
-.g-body.g-wide { grid-template-columns: minmax(0, 1fr) 340px }
-.genie .g-wide .g-side { display: none }
-.g-chat { position: relative !important; display: flex !important; flex-direction: column; min-height: 0; min-width: 0 }
-.g-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 20px clamp(14px, 4vw, 48px); display: flex; flex-direction: column; gap: 14px }
-
-.g-empty { margin: auto; text-align: center; display: grid; justify-items: center; gap: 10px; max-width: 420px; padding: 20px 0 }
-.g-empty img { width: 200px !important; max-width: 60%; }
-.g-empty h2 { font-size: 1.8rem }
-.g-empty p { color: var(--ink-2) }
-
-.g-msg { max-width: min(640px, 92%); display: grid; gap: 8px }
-.g-user { align-self: flex-end }
-.g-user .g-text { background: var(--bubble); color: var(--bubble-ink); border-radius: 18px 18px 4px 18px }
-.g-genie .g-text { background: var(--paper); border: 1px solid var(--line); border-radius: 18px 18px 18px 4px }
-.g-text { padding: 10px 15px; white-space: pre-wrap; overflow-wrap: anywhere }
-.g-err .g-text { border-color: var(--bad-line); color: var(--bad); background: var(--bad-bg) }
-
-.g-trace { display: grid; gap: 4px; font-size: .8rem }
-.g-trace li { display: flex; gap: 8px; align-items: baseline; color: var(--ink-2); padding-left: 10px; border-left: 3px solid var(--orange) }
-.g-tool { font-weight: 700; text-transform: capitalize; color: var(--ink); flex: none }
-.g-dots { display: flex; gap: 5px; padding: 10px 4px }
-.g-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); animation: g-bounce 1s infinite ease-in-out }
-.g-dots i:nth-child(2) { animation-delay: .15s } .g-dots i:nth-child(3) { animation-delay: .3s }
-@keyframes g-bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .4 } 40% { transform: translateY(-5px); opacity: 1 } }
-
-.g-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px }
-.g-card h3 { font-size: 1.05rem }
-.g-card li, .g-card-total { display: flex; justify-content: space-between; gap: 12px; font-size: .92rem }
-.g-card-total { border-top: 1px dashed var(--line); padding-top: 8px }
-.g-card-total strong { color: var(--orange-d) }
-.genie .g-taste { display: block; color: var(--orange-d); font-size: .8rem; font-weight: 600 }
-.genie .g-tastes > span { flex-basis: 100%; font-size: .85rem }
-.genie .g-tell { background: none; border: 1px dashed var(--orange); border-radius: 20px; color: var(--orange-d); font-size: .9rem; padding: 6px 16px; min-height: 44px }
-.genie .g-tell:hover { background: var(--hover) }
-.genie .g-fav { align-self: flex-start; background: var(--tag); color: var(--orange-d); font-size: .75rem; font-weight: 600; padding: 2px 9px; border-radius: 10px }
-.genie .g-tastes button { border-color: var(--orange); font-weight: 600 }
-.g-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600 }
-.genie .g-yes, .genie .g-primary, .genie .g-send { background: var(--action); border-color: var(--action); color: #fff }
-.genie .g-yes:hover, .genie .g-primary:hover, .genie .g-send:hover { background: var(--action-d) }
-.genie .g-no { background: var(--card) }
-.g-order { background: var(--good); border: 1px solid var(--good-line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px }
-.g-status { justify-self: start; background: var(--bubble); color: var(--bubble-ink); font-size: .75rem; font-weight: 700; padding: 2px 10px; border-radius: 10px }
-
-.g-quick { display: flex; flex-wrap: wrap; gap: 8px }
-.genie .g-quick button { flex: none; border-radius: 20px; font-size: .85rem; font-weight: 500; background: var(--paper); padding: 6px 14px; min-height: 40px }
-.genie .g-form { padding: 10px clamp(14px, 4vw, 48px) 16px }
-.genie .g-form { align-items: flex-end }
-.genie .g-form textarea { flex: 1; min-width: 0; min-height: 48px; max-height: 164px; resize: none; padding: 11px 16px; border-radius: 24px; background: var(--card) }
-.genie .g-send, .genie .g-stop { border-radius: 24px; padding: 0 22px; min-height: 48px }
-.genie .g-stop { display: flex; align-items: center; gap: 4px; padding: 0 16px 0 12px; background: var(--bubble); border-color: var(--bubble); color: var(--bubble-ink) }
-.genie .g-stop:hover { background: var(--bubble) }
-
-.g-cart { border-left: 1px solid var(--line); background: var(--paper); padding: 20px !important; overflow-y: auto; display: flex; flex-direction: column; gap: 14px }
-.g-cart h2 { font-size: 1.4rem }
-.g-muted { color: var(--ink-2); font-size: .92rem }
-.g-lines { display: grid; gap: 10px }
-.g-lines li { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); align-items: center }
-.g-lname { font-weight: 600; overflow-wrap: anywhere }
-.g-lname small { display: block; font-weight: 400; color: var(--ink-2); font-size: .78rem }
-.g-step { display: flex; align-items: center; gap: 6px }
-.genie .g-step button { width: 36px; height: 36px; padding: 0; border-radius: 50% }
-.g-step span { min-width: 18px; text-align: center; font-weight: 700 }
-.genie .g-rm { grid-column: 1 / -1; justify-self: start; border: 0; background: none; padding: 0; font-size: .8rem; color: var(--bad); text-decoration: underline; font-weight: 500 }
-.genie .g-rm:hover { background: none }
-.g-sum { display: grid; gap: 4px }
-.g-sum div { display: flex; justify-content: space-between }
-.g-sum dd { font-weight: 700 }
-.g-sum div:first-child dd { color: var(--orange-d); font-size: 1.15rem }
-
-@media (max-width: 820px) {
-  .g-cartbtn { display: inline-block !important }
-  .g-brand p { display: none }
-  .g-brand h1 { font-size: 1.15rem }
-}
-@media (prefers-reduced-motion: reduce) {
-  .genie * { animation: none !important; transition: none !important; scroll-behavior: auto !important }
-}
-
-.genie .g-top { padding: 14px clamp(16px, 3vw, 36px); background: var(--paper) }
-.genie .g-text { padding: 11px 16px }
-.genie .g-cart { display: flex; justify-content: flex-start; background: var(--paper); padding: 26px !important }
-.genie .g-cart .g-lines { margin-top: 10px }
-.genie .g-scroll { padding-block: 28px }
-.genie .g-order { overflow-wrap: anywhere }
-.genie .g-empty h2 { font-size: clamp(1.8rem, 3vw, 2.6rem); letter-spacing: -.035em }
-.genie .g-empty { max-width: 520px }
-.genie .g-empty p { max-width: 370px }
-.genie .g-chat { background: radial-gradient(ellipse at 50% 40%, var(--glow) 0%, transparent 74%) }
-@media (max-width: 540px) {
-  .genie .g-top { padding: 12px; gap: 4px }
-  .genie .g-brand { gap: 6px }
-  .genie .g-logo { width: 32px !important; height: 32px !important }
-  .genie .g-nav { gap: 2px; flex-shrink: 0 }
-  .genie .g-ghost { white-space: nowrap; padding: 8px 6px; font-size: .86rem }
-  .genie .g-brand h1 { font-size: 1.05rem }
-}
-@media (max-width: 370px) { .genie .g-logo { display: none } }
+.g-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 272px minmax(0, 1fr) 348px }
+.g-body.g-wide { grid-template-columns: minmax(0, 1fr) 348px }
+.g-wide .g-side { display: none }
 
 /* Saved chats */
-.genie .g-icon { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; min-height: 36px; padding: 0 8px; border: 0; background: none; color: var(--ink-2); font-size: .82rem; font-weight: 500 }
-.genie .g-icon:hover:not(:disabled) { background: var(--hover); color: var(--ink) }
-.genie .g-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 16px 12px; background: var(--paper); border-right: 1px solid var(--line) }
-.genie .g-new { display: flex; align-items: center; justify-content: center; gap: 6px }
-.genie .g-chats { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 2px }
-.genie .g-chats li { display: flex; align-items: center; border-radius: 12px; min-width: 0 }
-.genie .g-chats li:hover, .genie .g-chats .g-here { background: var(--hover) }
-.genie .g-open-chat { flex: 1; min-width: 0; min-height: 40px; text-align: left; border: 0; background: none; padding: 8px 10px; font-weight: 500; font-size: .92rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.genie .g-here .g-open-chat { font-weight: 700 }
-.genie .g-chats .g-icon { min-width: 30px; padding: 0 4px }
-.genie .g-sure { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; font-size: .85rem }
-.genie .g-sure p { width: 100% }
-.genie .g-danger { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad) }
-.genie .g-settings { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line) }
-.genie .g-settings button { text-align: left; font-size: .86rem; font-weight: 500; min-height: 40px; padding: 6px 12px; background: none }
-.genie .g-settings button:first-letter { text-transform: uppercase }
-.genie .g-settings button[aria-pressed='true'] { background: var(--bubble); border-color: var(--bubble); color: var(--bubble-ink) }
+.g-side { display: flex; flex-direction: column; gap: var(--s3); min-height: 0; padding: var(--s2) var(--s3) var(--s4); background: var(--cream) }
+.genie .g-new { display: flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; border-color: transparent }
+.genie .g-new:hover:not(:disabled) { background: var(--soft); color: var(--soft-ink) }
+.g-search { position: relative; color: var(--ink-2) }
+.g-search svg { position: absolute; left: var(--s4); top: 50%; margin-top: -8px; pointer-events: none }
+.genie .g-search input { width: 100%; min-height: 44px; border-color: var(--quiet-line); border-radius: var(--r-full); background: none; padding-left: 40px; font-size: var(--t-m) }
+.g-chats { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 2px; margin-inline: calc(-1 * var(--s1)); padding-inline: var(--s1) }
+.g-chats h2 { padding: var(--s2) var(--s4) 0; font-size: var(--t-s); font-weight: 500; color: var(--ink-2); letter-spacing: 0 }
+.g-chats ul { display: grid; gap: 2px }
+.g-chats .skel { height: 36px; margin-bottom: var(--s2) }
+.g-chats .g-muted { padding: var(--s2) var(--s3) }
+.g-chats li { position: relative; display: flex; align-items: center; min-width: 0; border-radius: 22px }
+.g-chats li:hover { background: var(--hover) }
+.g-chats .g-here { background: var(--soft); color: var(--soft-ink) }
+.genie .g-here .g-icon:not(:hover) { color: inherit }
+.g-chats li > input { flex: 1; min-width: 0 }
+.genie .g-open-chat { flex: 1; min-width: 0; min-height: 40px; padding: var(--s2) 0 var(--s2) var(--s4); border: 0; background: none; text-align: left; font-size: var(--t-m); font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.genie .g-open-chat:active:not(:disabled) { transform: none }
+.genie .g-here .g-open-chat { font-weight: 500 }
+.genie .g-chats .g-icon { min-width: 32px; padding: 0 var(--s1) }
+.g-sure { display: flex; flex-wrap: wrap; gap: var(--s2); padding: var(--s3); font-size: var(--t-s) }
+.g-sure p { width: 100% }
+.g-side-error { font-size: var(--t-s); color: var(--bad) }
+.genie .g-side-error button { margin-top: var(--s2); color: var(--ink) }
+.g-settings { display: grid; gap: 2px; padding-top: var(--s2); border-top: 1px solid var(--line) }
+.genie .g-settings button { display: flex; align-items: center; gap: var(--s3); min-height: 40px; padding: var(--s1) var(--s3); border: 0; background: none; text-align: left; font-size: var(--t-s); font-weight: 400 }
+.genie .g-settings button[aria-pressed='true'] { background: var(--soft); color: var(--soft-ink); font-weight: 500 }
 
-/* Messages */
-.genie .g-tools { display: flex; flex-wrap: wrap; gap: 2px; min-height: 36px }
-.genie .g-user .g-tools { justify-content: flex-end }
-@media (hover: hover) {
-  .genie .g-tools .g-icon, .genie .g-chats .g-icon { opacity: 0 }
-  .genie .g-user:hover .g-icon, .genie .g-genie:hover .g-icon, .genie .g-genie:last-child .g-icon,
-  .genie .g-icon:focus-visible, .genie .g-icon[aria-pressed='true'], .genie .g-chats li:hover .g-icon, .genie .g-chats li:focus-within .g-icon { opacity: 1 }
+/* Messages, in one column like a page of text */
+.g-chat { position: relative; display: flex; flex-direction: column; min-height: 0; min-width: 0; margin-bottom: var(--s3); border-radius: var(--r-l); background: var(--paper) }
+.g-wide .g-chat { margin-left: var(--s3) }
+/* A new chat has a soft light at its foot, behind the message box. */
+.g-chat:has(.g-empty) { background: radial-gradient(62% 46% at 74% 104%, var(--glow), transparent), radial-gradient(70% 34% at 14% 104%, var(--glow-2), transparent), var(--paper) }
+.g-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--s4); padding: var(--s5) max(var(--s4), (100% - var(--column)) / 2) }
+.g-loading { display: grid; gap: var(--s3); animation: g-late .18s .12s both }
+.g-loading .skel { height: 20px; width: 75% }
+.g-loading .skel:nth-of-type(2) { height: 44px; width: 40%; justify-self: end; border-radius: var(--r-m) }
+.g-loading .skel:nth-of-type(4) { height: 120px; width: 100% }
+@keyframes g-late { from { opacity: 0 } }
+
+.g-msg { min-width: 0; animation: g-late .18s ease-out }
+.g-text { white-space: pre-wrap; overflow-wrap: anywhere }
+.g-text:is(:lang(ur), :lang(ar)) { line-height: 1.9 }
+.g-text:is(:lang(hi), :lang(mr), :lang(ne), :lang(bn), :lang(as), :lang(ta), :lang(te), :lang(kn), :lang(ml), :lang(gu), :lang(pa), :lang(or)) { line-height: 1.7 }
+.g-user { display: flex; flex-flow: row-reverse wrap; align-items: center; gap: var(--s1); margin-top: var(--s2) }
+.g-user .g-text { max-width: min(540px, 100% - 84px); padding: var(--s2) var(--s4); border-radius: 22px var(--s1) 22px 22px; background: var(--bubble); color: var(--bubble-ink) }
+.g-genie { position: relative; display: grid; gap: var(--s3); padding-left: 52px }
+.g-genie::before { content: ''; position: absolute; left: 0; top: -6px; width: 38px; height: 38px; border-radius: 50%; background: url(/tiffin.svg) center / 28px auto no-repeat var(--disc) }
+.g-err .g-text { justify-self: start; padding: var(--s2) var(--s4); border: 1px solid var(--bad-line); border-radius: var(--r-m); color: var(--bad); background: var(--bad-bg) }
+.g-note { font-size: var(--t-s); color: var(--ink-2) }
+
+/* What Genie did, in one quiet line */
+.g-trace { display: flex; flex-wrap: wrap; gap: 0 var(--s4); font-size: var(--t-s); color: var(--ink-2) }
+.g-trace li { display: flex; align-items: center; gap: var(--s1); min-height: 24px }
+.g-trace svg { color: var(--good-ink) }
+.g-tool { font-weight: 500; color: var(--ink) }
+.g-tool:first-letter { text-transform: uppercase }
+.g-dots { display: flex; gap: var(--s1); padding: var(--s2) 0 }
+.g-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--g1); animation: g-bounce 1s infinite ease-in-out }
+.g-dots i:nth-child(2) { background: var(--g2); animation-delay: .15s }
+.g-dots i:nth-child(3) { background: var(--g3); animation-delay: .3s }
+@keyframes g-bounce { 0%, 80%, 100% { transform: none; opacity: .4 } 40% { transform: translateY(-5px); opacity: 1 } }
+
+/* Always in view, so that nothing depends on a mouse. */
+.g-tools { display: flex; flex-wrap: wrap; min-height: 36px }
+.g-genie > .g-tools { margin: calc(-1 * var(--s1)) 0 calc(-1 * var(--s1)) calc(-1 * var(--s2)) }
+.g-edit { flex: 0 1 540px; display: grid; gap: var(--s2); padding: var(--s4); border: 1px solid var(--field-line); border-radius: var(--r-m); background: var(--card) }
+.g-edit textarea { width: 100%; max-height: 240px; resize: none }
+.g-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2) }
+
+/* Dishes, compared like lines on a menu: names in one column, prices in another. */
+.g-dishes { container-type: inline-size; display: grid; gap: var(--s2) }
+.g-dish {
+  position: relative; display: grid; align-items: center; padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  grid-template: 'name price add' 'about price add' / minmax(0, 1fr) auto auto;
+  border: 1px solid transparent; border-radius: var(--r-m); background: var(--cream); overflow-wrap: anywhere; font-size: var(--t-s); color: var(--ink-2); transition: border-color var(--quick);
 }
-.genie .g-edit { display: grid; gap: 8px; width: min(560px, 84vw); padding: 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--paper) }
-.genie .g-edit textarea { width: 100%; max-height: 240px; resize: none; background: var(--card) }
-.genie .g-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px }
-.genie .g-order .g-row { justify-content: flex-start }
-.genie .g-note { font-size: .86rem; color: var(--ink-2) }
-.genie .g-genie > .g-note { padding-left: 10px; border-left: 3px solid var(--good-line) }
-.genie .g-kept { font-size: .85rem; font-weight: 600 }
-.genie .g-notice { margin: 0 clamp(14px, 4vw, 48px); padding: 8px 14px; border: 1px solid var(--bad-line); border-radius: 12px; background: var(--bad-bg); color: var(--bad); font-size: .9rem }
-.genie .g-info { border-color: var(--good-line); background: var(--good); color: inherit }
-.genie .g-latest { align-self: center; display: flex; align-items: center; gap: 6px; margin-top: -52px; margin-bottom: 8px; min-height: 44px; border-radius: 24px; background: var(--card); box-shadow: 0 4px 16px var(--shadow); z-index: 1 }
+@media (hover: hover) { .g-dish:hover { border-color: var(--action-line) } }
+.g-name { grid-area: name; line-height: 1.5 }
+.g-name strong { font-size: var(--t-l); font-weight: 500; color: var(--ink) }
+.g-number { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: var(--s2); border-radius: var(--r-full); background: var(--soft); color: var(--soft-ink); font-size: var(--t-xs); font-weight: 600; font-variant-numeric: tabular-nums }
+/* The printed food mark: a dot in a square, with the word beside it. */
+.g-diet { display: inline-flex; align-items: center; gap: var(--s1); margin-inline: var(--s1); white-space: nowrap; font-weight: 500; color: var(--veg) }
+.g-diet::before { content: ''; width: 14px; height: 14px; border: 1.5px solid; border-radius: 4px; background: radial-gradient(circle, currentColor 3.2px, transparent 3.8px) }
+.g-egg { color: var(--egg) }
+.g-nonveg { color: var(--nonveg) }
+.g-fav { display: inline-flex; align-items: center; gap: var(--s1); color: var(--link); font-weight: 500 }
+/* Restaurant · minutes · spice. A dot that would start a line falls in the part that is cut off. */
+.g-about { grid-area: about; display: flex; flex-wrap: wrap; margin-left: calc(-1 * var(--s4)); clip-path: inset(0 0 0 var(--s4)) }
+.g-about > span { position: relative; padding-left: var(--s4) }
+.g-about > .g-from { order: -1 }
+.g-about i { position: absolute; left: 0; width: var(--s4); font-style: normal; text-align: center }
+.g-heat { white-space: nowrap; letter-spacing: 1px; color: var(--chilli) }
+.g-price { grid-area: price; padding-left: var(--s3); text-align: right; font-size: var(--t-l); font-weight: 600; color: var(--ink) }
+.genie .g-dish button { grid-area: add; min-width: 88px; min-height: 44px; margin-left: var(--s3); padding-inline: var(--s3); border-color: transparent; background: var(--soft); color: var(--soft-ink); font-size: var(--t-m) }
+.genie .g-dish button:hover:not(:disabled) { background: var(--action); color: var(--action-ink) }
+@container (min-width: 520px) { .g-price { min-width: 72px } }
+@container (max-width: 340px) {
+  .g-price { padding-left: var(--s2) }
+  .genie .g-dish button { min-width: 76px; margin-left: var(--s2); padding-inline: var(--s2) }
+}
+@container (max-width: 300px) {
+  .g-dish { grid-template: 'name name' 'about about' 'price add' / 1fr auto }
+  .g-price { margin-top: var(--s2); padding: 0; text-align: left }
+  .genie .g-dish button { margin-top: var(--s2) }
+}
 
-/* Dishes */
-.genie .g-dishes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px }
-.genie .g-dish { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); min-width: 0; overflow-wrap: anywhere }
-.genie .g-dish strong { line-height: 1.25 }
-.genie .g-dish button { margin-top: auto; min-height: 44px }
-.genie .g-facts { font-weight: 600 }
-.genie .g-spice { font-size: .82rem; color: var(--ink-2); margin-bottom: 6px }
-.genie .g-spice span { margin-left: 6px; color: var(--orange); letter-spacing: 1px }
-.genie .g-diet { align-self: flex-start; font-size: .72rem; font-weight: 700; padding: 1px 8px; border-radius: 8px; border: 1px solid var(--good-line); background: var(--good) }
-.genie .g-diet.g-nonveg { border-color: var(--bad-line); background: var(--bad-bg); color: var(--bad) }
-.genie .g-diet.g-egg { border-color: var(--orange); background: var(--tag) }
+/* A cart in the chat: the preview and a placed order */
+.g-card { display: grid; gap: var(--s2); padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r-m); background: var(--card) }
+.g-card h3 { font-size: var(--t-title) }
+.g-card ul { display: grid; gap: var(--s2) }
+.g-card li { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) auto; gap: var(--s2); overflow-wrap: anywhere }
+.g-card-total { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line) }
+.g-card-total strong { font-size: var(--t-xl) }
+.g-taste { display: block; color: var(--link); font-size: var(--t-s); font-weight: 500 }
+.g-card:has(+ .g-confirm) { border: 1.5px solid var(--action-line); border-bottom: 0; border-radius: var(--r-m) var(--r-m) 0 0 }
+.g-card:has(+ .g-confirm) h3 { margin: calc(-1 * var(--s4)) calc(-1 * var(--s4)) var(--s1); padding: var(--s3) var(--s4); border-radius: calc(var(--r-m) - 1.5px) calc(var(--r-m) - 1.5px) 0 0; background: var(--soft); color: var(--soft-ink) }
+.g-confirm { display: flex; flex-wrap: wrap; gap: var(--s2); padding: 0 var(--s4) var(--s4) }
+.g-card + .g-confirm { margin-top: calc(-1 * var(--s3)); border: 1.5px solid var(--action-line); border-top: 0; border-radius: 0 0 var(--r-m) var(--r-m); background: var(--card) }
+.g-where { flex-basis: 100%; display: flex; align-items: center; gap: var(--s2); padding-bottom: var(--s1); font-size: var(--t-s); color: var(--ink-2); overflow-wrap: anywhere }
+.genie .g-confirm button { flex: 1 1 170px; min-height: 48px }
+.genie .g-yes { background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
+.genie .g-yes:hover:not(:disabled) { background: var(--action-d) }
 
-.genie .g-cart-head { display: flex; align-items: center; justify-content: space-between }
-.genie .g-sheet-only { display: none }
-.genie .g-shade { position: absolute; inset: 0; z-index: 4; background: rgba(12, 22, 16, .5) }
+.g-order { display: grid; gap: var(--s3); padding: var(--s4); border: 1px solid var(--good-line); border-radius: var(--r-m); background: var(--good); overflow-wrap: anywhere }
+.g-order .g-card { padding: var(--s3) 0; border: solid var(--good-line); border-width: 1px 0; border-radius: 0; background: none }
+.g-off { border-color: var(--line); background: var(--cream) }
+.g-off .g-card { border-color: var(--line) }
+.g-off .g-status { background: var(--ink-2) }
+.g-order-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3) }
+.g-status { padding: 2px var(--s3); border-radius: var(--r-full); background: var(--good-ink); color: var(--card); font-size: var(--t-s); font-weight: 600 }
+.g-kept { font-size: var(--t-s); font-weight: 600 }
+.g-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); font-size: var(--t-xs); color: var(--ink-2); text-align: center }
+.g-steps li { position: relative; padding-top: 24px }
+.g-steps li::before { content: ''; position: absolute; top: 9px; left: -50%; width: 100%; height: 3px; background: var(--good-line) }
+.g-steps li:first-child::before { display: none }
+.g-steps li::after { content: ''; position: absolute; z-index: 1; top: 3px; left: 50%; width: 15px; height: 15px; margin-left: -7.5px; border: 3px solid var(--good-line); border-radius: 50%; background: var(--card) }
+.g-steps :is(.g-done, .g-now) { color: var(--good-ink); font-weight: 600 }
+.g-steps :is(.g-done, .g-now)::before { background: var(--good-ink) }
+.g-steps :is(.g-done, .g-now)::after { border-color: var(--good-ink); background: var(--good-ink) }
+.g-steps .g-now::after { box-shadow: 0 0 0 4px var(--good-line) }
+.g-order-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 40px }
+.g-order-foot button { flex: none }
+.g-order-foot small { flex: 1; color: var(--ink-2); font-size: var(--t-s) }
+
+/* Suggested answers */
+.g-quick { display: flex; flex-wrap: wrap; gap: var(--s2) }
+.genie .g-quick button { min-height: 40px; font-size: var(--t-m) }
+.g-tastes > span { flex-basis: 100%; font-size: var(--t-s) }
+.genie .g-tastes button { background: var(--soft); border-color: transparent; color: var(--soft-ink) }
+.genie .g-tastes button:hover:not(:disabled) { background: var(--action); color: var(--action-ink) }
+
+/* A new chat */
+.g-empty { margin: auto; display: grid; justify-items: center; gap: var(--s3); width: 100%; max-width: 600px; text-align: center }
+.g-empty img { width: 116px; height: 116px; padding: 17px; border-radius: 50%; background: var(--disc); object-fit: contain }
+.genie .g-empty h2 { font-size: var(--t-hero); font-weight: 400; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance }
+.g-empty > p { max-width: 46ch; color: var(--ink-2); text-wrap: balance }
+.genie .g-tell { display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; border: 0; background: none; color: var(--link); font-size: var(--t-m) }
+
+/* The message box, with its tools inside */
+.g-foot { display: grid; gap: var(--s2); padding: var(--s1) max(var(--s4), (100% - var(--column)) / 2) max(var(--s4), env(safe-area-inset-bottom)) }
+.g-dock {
+  position: relative; display: grid; align-items: center; gap: 0 var(--s1); padding: var(--s2);
+  grid-template: 'strip strip strip strip' 'text text text text' 'voice hands . send' / auto auto minmax(0, 1fr) auto;
+  --edge: linear-gradient(var(--quiet-line), var(--quiet-line));
+  border: 1px solid transparent; border-radius: var(--r-l); background: linear-gradient(var(--card), var(--card)) padding-box, var(--edge) border-box; box-shadow: 0 2px 14px var(--shadow);
+}
+/* With the cursor in it, its edge has Genie's three colours. */
+.g-dock:has(textarea:focus-visible) { --edge: var(--spectrum); margin: -2px; border-width: 3px }
+.g-form { display: contents }
+.genie .g-form textarea { grid-area: text; width: 100%; min-height: 44px; max-height: 172px; padding: var(--s2) var(--s3); resize: none; border: 0; background: none; outline: none }
+.genie :is(.g-send, .g-stop) { grid-area: send; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50% }
+.genie .g-send { background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
+.genie .g-send:hover:not(:disabled) { background: var(--action-d) }
+.genie .g-send:disabled { background: var(--hover); border-color: var(--hover); color: var(--ink-2); opacity: 1 }
+.genie .g-stop, .genie .g-stop:hover:not(:disabled) { background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
+.genie .g-latest { justify-self: center; display: flex; align-items: center; gap: var(--s2); min-height: 44px; margin-top: -56px; box-shadow: var(--lift); z-index: 1 }
+.g-notice { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) var(--s1) var(--s1) var(--s3); border: 1px solid var(--bad-line); border-radius: var(--r-s); background: var(--bad-bg); color: var(--bad); font-size: var(--t-m) }
+.g-notice p { flex: 1; min-width: 0; padding-block: var(--s2); overflow-wrap: anywhere }
+.genie .g-notice .g-icon { min-width: 40px; min-height: 40px; color: inherit }
+.g-info { border-color: var(--good-line); background: var(--good); color: var(--good-ink) }
+.genie .g-cartbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 48px; border-color: transparent; background: var(--soft); color: var(--soft-ink); font-size: var(--t-m) }
+.genie .g-cartbar > span { display: inline-flex; align-items: center; gap: var(--s2) }
+
+/* Cart */
+.g-cart { position: relative; display: flex; flex-direction: column; gap: var(--s4); padding: var(--s2) var(--s4) var(--s4); overflow-y: auto; background: var(--cream) }
+.g-cart > * { flex: none }
+.g-cart-head { display: flex; align-items: baseline; gap: var(--s2) }
+.g-cart-head h2 { font-size: var(--t-title) }
+.g-count { font-size: var(--t-s); color: var(--ink-2) }
+.genie .g-sheet-only { display: none; margin-left: auto }
+.g-cart[aria-busy='true']::after { content: ''; position: absolute; top: 0; left: 0; width: 40%; height: 3px; background: var(--spectrum); animation: g-work 1s linear .25s infinite both }
+@keyframes g-work { from { transform: translateX(-100%) } to { transform: translateX(250%) } }
+.g-nocart > svg { width: 60px; height: 60px; padding: 15px; border-radius: 50%; background: var(--soft); color: var(--soft-ink) }
+.g-nocart { display: grid; justify-items: center; gap: var(--s2); padding: var(--s6) var(--s3); color: var(--ink-2); text-align: center }
+.g-cart-wait { display: grid; gap: var(--s3) }
+.g-cart-wait .skel { height: 56px }
+.g-slip { display: grid; padding: var(--s4) var(--s4) var(--s1); border-radius: var(--r-m); background: var(--card) }
+.g-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1) var(--s3); align-items: center; padding-block: var(--s3); border-bottom: 1px solid var(--line) }
+.g-lines li:first-child { padding-top: 0 }
+.g-lines li:last-child { border: 0 }
+.g-lname { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere }
+.g-lname small { display: block; margin-top: 2px; font-size: var(--t-s); font-weight: 400; color: var(--ink-2) }
+.g-lname .g-taste { color: var(--link); font-weight: 500 }
+.g-lsum { align-self: start; justify-self: end; font-weight: 500 }
+.g-step { justify-self: start; display: flex; align-items: center; border: 1px solid var(--field-line); border-radius: var(--r-full) }
+.genie .g-step button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: var(--link) }
+.g-step span { min-width: 2ch; text-align: center; font-weight: 600 }
+.genie .g-rm { min-height: 36px; margin-right: calc(-1 * var(--s2)); padding: 0 var(--s2); border: 0; background: none; font-size: var(--t-s); font-weight: 500; color: var(--bad) }
+.g-slip > .g-taste { padding-bottom: var(--s3) }
+.g-checkout { position: sticky; bottom: calc(-1 * var(--s4)); z-index: 1; display: grid; gap: var(--s3); padding-block: var(--s3); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-m) var(--r-m); background: var(--card) }
+.g-sum { display: grid; gap: var(--s1) }
+.g-sum div { display: flex; align-items: baseline; justify-content: space-between }
+.g-sum dd { font-weight: 500 }
+.g-sum div:first-child :is(dt, dd) { font-size: var(--t-xl); font-weight: 600 }
+.g-checkout .g-primary { min-height: 48px }
+/* While the chat beside it waits for a yes, that is the next step, and this button is the quiet kind. */
+@media (min-width: 821px) { .g-body:has(.g-confirm) .g-checkout .g-primary:not(:hover) { border-color: transparent; background: var(--soft); color: var(--soft-ink) } }
+.g-checkout p { font-size: var(--t-s); color: var(--ink-2); text-align: center }
+.g-shade { position: absolute; inset: 0; z-index: 4; background: var(--shade); animation: g-late .18s }
 
 @media (max-width: 1100px) {
-  .g-body, .g-body.g-wide { position: relative; grid-template-columns: minmax(0, 1fr) 320px }
-  .genie .g-side, .genie .g-wide .g-side { display: flex; position: absolute; inset: 0 auto 0 0; z-index: 5; width: min(300px, 86vw); box-shadow: 8px 0 30px var(--shadow); transform: translateX(-105%); visibility: hidden; transition: transform .2s, visibility .2s }
+  .g-body, .g-body.g-wide { grid-template-columns: minmax(0, 1fr) 320px }
+  .g-side, .g-wide .g-side { display: flex; position: absolute; inset: 0 auto 0 0; z-index: 5; width: min(320px, 86vw); box-shadow: var(--lift); transform: translateX(-105%); visibility: hidden; transition: transform var(--slide), visibility var(--slide) }
+  .g-chat { margin-left: var(--s3) }
+  .g-side { padding-top: var(--s4); border-radius: 0 var(--r-l) var(--r-l) 0 }
   /* Visible at once, so that focus can move in. */
-  .genie .g-side.g-open { transform: none; visibility: visible; transition: transform .2s }
+  .g-side.g-open { transform: none; visibility: visible; transition: transform var(--slide) }
+}
+/* A finger needs more room than a mouse. */
+@media (max-width: 820px), (pointer: coarse) {
+  .genie :is(button, .g-open-chat, .g-icon, .g-rm, .g-quick button, .g-settings button, .g-notice .g-icon) { min-height: 44px }
+  .genie :is(.g-icon, .g-chats .g-icon, .g-notice .g-icon) { min-width: 44px }
+  .genie .g-step button { width: 44px; height: 44px }
 }
 @media (max-width: 820px) {
+  .genie .g-cartbtn { display: inline-flex }
+  .genie, .g-top { background: var(--paper) }
+  .g-chat, .g-wide .g-chat { margin: 0; border-radius: 0 }
   .g-body, .g-body.g-wide { grid-template-columns: minmax(0, 1fr) }
-  .genie .g-cart { position: absolute; inset: auto 0 0; z-index: 5; max-height: 88%; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)) !important; border: 1px solid var(--line); border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px var(--shadow); transform: translateY(105%); visibility: hidden; transition: transform .22s, visibility .22s }
-  .genie .g-cart::before { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: var(--line) }
-  .genie .g-cart.g-open { transform: none; visibility: visible; transition: transform .22s }
+  .g-cart { position: absolute; inset: auto 0 0; z-index: 5; max-height: 88%; padding: var(--s5) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: var(--lift); transform: translateY(105%); visibility: hidden; transition: transform var(--slide), visibility var(--slide) }
+  .g-cart::before { content: ''; position: absolute; top: var(--s2); left: 50%; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--field-line); opacity: .5 }
+  .g-cart.g-open { transform: none; visibility: visible; transition: transform var(--slide) }
+  .g-cart-head { align-items: center }
+  .g-checkout { bottom: calc(-1 * var(--s4) - env(safe-area-inset-bottom)) }
   .genie .g-sheet-only { display: inline-flex }
-  /* A finger needs more room than a mouse. */
-  .genie button, .genie input, .genie .g-icon, .genie .g-quick button, .genie .g-open-chat, .genie .g-settings button, .genie .grp-btn { min-height: 44px }
-  .genie .g-icon, .genie .g-chats .g-icon, .genie .g-ghost { min-width: 44px }
-  .genie .g-step button { width: 44px; height: 44px }
-  .genie .g-rm { min-height: 44px; padding-right: 12px }
-  .genie .g-dishes { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) }
 }
-@media (max-width: 540px) {
-  .genie .g-form { padding: 8px 10px calc(10px + env(safe-area-inset-bottom)) }
-  .genie .g-form textarea { padding-inline: 12px }
-  .genie .g-msg { max-width: 96% }
-  .genie .g-stop svg { display: none }
-  .genie .g-stop { padding-inline: 12px }
+@media (max-width: 640px) {
+  .g-top { min-height: 56px; padding: var(--s1) var(--s2); gap: var(--s1) }
+  .g-brand { gap: var(--s1) }
+  .genie .g-brand h1 { font-size: 1.1875rem }
+  .g-logo { width: 36px; height: 36px; padding: 4px }
+  .g-nav { gap: 0 }
+  .genie .g-ghost { min-width: 44px; padding: 0 var(--s2) }
+  .g-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .g-badge { position: absolute; top: 2px; right: 0 }
+  .g-scroll { padding: var(--s4) }
+  .g-foot { padding-inline: var(--s3); padding-bottom: max(var(--s3), env(safe-area-inset-bottom)) }
+  .g-user .g-text { max-width: calc(100% - 96px) }
+  .g-genie { padding-left: 0 }
+  .g-genie::before { display: none }
+  .g-empty img { width: 96px; height: 96px; padding: 14px }
+}
+@media (max-width: 400px) { .g-logo, .g-brand p span { display: none } }
+/* A phone on its side, with the keyboard open, or a page made twice as large. */
+@media (max-height: 480px) {
+  .g-empty img { display: none }
+  .g-top { min-height: 48px; padding-block: 2px }
+  .g-brand > div { display: flex; align-items: baseline; gap: var(--s2) }
+  .g-scroll { padding-block: var(--s3) }
+  .genie .g-form textarea { max-height: 92px }
 }

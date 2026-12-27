@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Icon } from './Icon'
 import './meal-prompts.css'
 
 export interface MealPromptsProps {
@@ -52,10 +53,7 @@ export function MealPrompts({ onSend, busy }: MealPromptsProps) {
         disabled={busy}
         onClick={() => onSend('suggest for now')}
       >
-        <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 6.5V12l3.5 2" />
-        </svg>
+        <Icon name="clock" size={26} />
         <span className="mp-main-text">
           <span className="mp-main-title">Suggest for now</span>
           <span className="mp-main-sub">{part} · {label} IST</span>
@@ -63,7 +61,7 @@ export function MealPrompts({ onSend, busy }: MealPromptsProps) {
       </button>
 
       <button type="button" className="mp-weather" disabled={busy} onClick={() => onSend('suggest for the weather')}>
-        Suggest for the weather outside
+        <Icon name="cloud" size={20} />Suggest for the weather outside
       </button>
 
       <div className="mp-row">

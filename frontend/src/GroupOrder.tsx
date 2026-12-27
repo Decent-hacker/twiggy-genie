@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Icon } from './Icon'
 import './group.css'
 
 export interface GroupOrderProps {
@@ -216,6 +217,7 @@ export function GroupOrder({ busy, onRefresh }: GroupOrderProps) {
       void load(false)
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) { setHostState('out'); return }
+      await load(false) // The link may exist all the same.
       setHostErr(fail(e))
     } finally { setPending(false) }
   }
@@ -310,9 +312,10 @@ export function GroupOrder({ busy, onRefresh }: GroupOrderProps) {
       setShared(s => s && { ...s, cart: data })
       setGuestMsg(`Added ${quantity} × ${dish.name} to the shared cart.`)
     } catch (e) {
-      setGuestErr(fail(e))
+      // It may have reached the host's cart all the same, so show how that stands before the next try.
       // Only a failed read of the invite ends the session; a dish can be unavailable on its own.
-      if (e instanceof ApiError && ENDED.has(e.status)) void loadShared(new AbortController().signal, false)
+      await loadShared(new AbortController().signal, false)
+      setGuestErr(now => now || fail(e))
     } finally { setAdding(false) }
   }
 
@@ -331,7 +334,7 @@ export function GroupOrder({ busy, onRefresh }: GroupOrderProps) {
   return <>
     {hostState !== 'out' && (
       <section className="grp" aria-labelledby={uid + '-host'}>
-        <h3 id={uid + '-host'} className="grp-h">Group order</h3>
+        <h3 id={uid + '-host'} className="grp-h"><Icon name="group" />Group order</h3>
         {hostState === 'loading' ? <p className="grp-muted">Checking group order…</p> : <>
           {!active && <p className="grp-muted">Let someone in your city add dishes to your cart. Only you can check out.</p>}
           {active && invite && <>
@@ -340,14 +343,15 @@ export function GroupOrder({ busy, onRefresh }: GroupOrderProps) {
           </>}
           {active && !invite && <p className="grp-muted">A group link is active. For safety it can’t be shown again; revoke it to make a new one.</p>}
           <div className="grp-actions">
-            {!active && <button type="button" className="grp-btn grp-main" disabled={busy || pending || !hasItems} onClick={() => void create()}>Start group order</button>}
-            {active && invite && <button type="button" className="grp-btn grp-main" disabled={pending} onClick={() => void copy()}>Copy link</button>}
+            {!active && <button type="button" className="grp-btn grp-main" disabled={busy || pending || !hasItems} onClick={() => void create()}>{pending && <span className="spin" />}Start group order</button>}
+            {active && invite && <button type="button" className="grp-btn grp-main" disabled={pending} onClick={() => void copy()}><Icon name="copy" />Copy link</button>}
             {active && <button type="button" className="grp-btn" disabled={pending} onClick={() => void revoke()}>Revoke link</button>}
           </div>
           {!active && !hasItems && <p className="grp-muted">Add something to your cart to start a group order.</p>}
         </>}
         <p className="grp-note" aria-live="polite">{hostMsg}</p>
         {(hostErr || hostState === 'error') && <p className="grp-err" role="alert">{hostErr || 'Group ordering is unavailable right now.'}</p>}
+        {hostState === 'error' && <div className="grp-actions"><button type="button" className="grp-btn" onClick={() => void load(false)}>Reload group order</button></div>}
       </section>
     )}
 
@@ -367,7 +371,7 @@ export function GroupOrder({ busy, onRefresh }: GroupOrderProps) {
       <Modal titleId={titleId} onClose={() => setOpen(false)}>
         <header className="grp-mhead">
           <h2 id={titleId} className="grp-title">Group order</h2>
-          <button type="button" className="grp-btn grp-x" aria-label="Close group order" onClick={() => setOpen(false)}>✕</button>
+          <button type="button" className="grp-btn grp-x" aria-label="Close group order" title="Close" onClick={() => setOpen(false)}><Icon name="close" /></button>
         </header>
         <p className="grp-note">You’re adding to the host’s cart, not your own. You can add items but not remove them. Invite links expire after 1 hour.</p>
         {guestState === 'loading' && <p className="grp-muted">Loading the group order…</p>}
@@ -387,9 +391,9 @@ export function GroupOrder({ busy, onRefresh }: GroupOrderProps) {
                       <small>{[d.id, d.veg_type && label(d.veg_type), typeof d.spice_level === 'number' ? `spice ${d.spice_level}` : '', money(d.price)].filter(Boolean).join(' · ')}</small>
                     </div>
                     <div className="grp-step" role="group" aria-label={`Quantity for ${d.name}`}>
-                      <button type="button" className="grp-btn" disabled={q <= 1} aria-label={`Decrease quantity of ${d.name}`} onClick={() => step(d.id, -1)}>−</button>
+                      <button type="button" className="grp-btn" disabled={q <= 1} aria-label={`Decrease quantity of ${d.name}`} onClick={() => step(d.id, -1)}><Icon name="minus" size={16} /></button>
                       <span aria-live="polite">{q}</span>
-                      <button type="button" className="grp-btn" disabled={q >= MAX_QTY} aria-label={`Increase quantity of ${d.name}`} onClick={() => step(d.id, 1)}>+</button>
+                      <button type="button" className="grp-btn" disabled={q >= MAX_QTY} aria-label={`Increase quantity of ${d.name}`} onClick={() => step(d.id, 1)}><Icon name="plus" size={16} /></button>
                     </div>
                     <button type="button" className="grp-btn grp-main grp-add" disabled={adding} aria-label={`Add ${q} ${d.name} to group cart`} onClick={() => void add(d)}>{adding ? '…' : 'Add'}</button>
                   </li>

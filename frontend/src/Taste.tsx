@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { Icon } from './Icon'
 
 type Level = 'ask' | 'less' | 'menu' | 'extra'
 /** What the user likes. It changes the order of suggestions and what the kitchen is asked for. */
@@ -25,7 +26,7 @@ function Question({ title, name, choices, chosen, children }: QuestionProps) {
   return <fieldset><legend>{title}</legend>
     {Object.entries(choices).map(([id, text]) => <label className="choice" key={id}>
       <input type={Array.isArray(chosen) ? 'checkbox' : 'radio'} name={name} value={id}
-        defaultChecked={Array.isArray(chosen) ? chosen.includes(id) : chosen === id} />{text}
+        defaultChecked={Array.isArray(chosen) ? chosen.includes(id) : chosen === id} /><Icon name="check" size={16} />{text}
     </label>)}
     {children}
   </fieldset>
@@ -39,7 +40,7 @@ export function TasteQuestions({ likes, focus }: { likes?: Likes; focus: boolean
     top.current?.querySelector('input')?.focus({ preventScroll: true })
   }, [focus])
 
-  return <section className="taste" ref={top} aria-labelledby="taste-title">
+  return <section ref={top} aria-labelledby="taste-title">
     <h2 id="taste-title">Your taste</h2>
     <p>All optional. Genie uses this to suggest food and to tell the kitchen.</p>
     <Question title="How spicy do you like your food?" name="spice" choices={levels('spicy')} chosen={likes?.spice ?? 'ask'} />

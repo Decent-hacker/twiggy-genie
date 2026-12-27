@@ -32,6 +32,12 @@ The main choices, why they were made and what each one costs. [ARCHITECTURE.md](
 | Taste answers are separate from diet and allergens | One is a wish and the other is a safety rule. Code that checks a dish never sees the wishes. | Two places in the form that look alike, so the form says which one is for allergies. |
 | No free text for the kitchen | Someone could write “no peanuts” there and believe that we check it. | Only five requests to choose from. |
 | A new taste answer keeps the cart | It cannot make a dish unsafe or too expensive. | The user has to approve the order again. |
+| One filled button for the next step | Try the demo, Preview order and Yes stand out, and everything else is quiet. Colours, sizes and spaces are in one file, `theme.css`. | A new screen has to follow the rule. |
+| Quiet blue-grey page, one blue | Blue can be pressed, pale blue is chosen, green is good news, and red is trouble. The three-colour line is only for the two welcome headings, the message box and the waiting dots. | The brand is less warm than food apps often are. The tiffin and the food marks bring the warmth. A test measures the contrast in both themes. |
+| One font file of our own | Google Sans Flex is made for screens and has the ₹ sign. It has an open licence, and we serve it ourselves, so no other company sees who opens the page. | 45 kB more on the first visit. Indian scripts still use the font of the device. |
+| Dishes are a list, like a menu | Names line up under names and prices under prices, so three dishes are quick to compare. It is the same on a phone and a laptop. | It takes more height than cards side by side. |
+| After a lost connection the page reads the chat before it gives the message back | The message may have arrived. Sending it twice could add a dish twice. | One more request, and a short wait. |
+| An unsent message is kept only while the page is open | It survives a lost connection and a visit to the profile, and signing out clears it. | A reload loses it. |
 | One server process | Approval handles, running replies and rate counters can stay in memory. | Adding a second one needs shared storage first. |
 
 ## Left out on purpose

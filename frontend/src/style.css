@@ -1,50 +1,117 @@
-* { box-sizing: border-box }
-body { margin: 0; color: var(--page-ink); background: var(--page); font: 16px/1.45 'Segoe UI', sans-serif }
-main { display: grid; grid-template-columns: 44% 1fr; min-height: 100dvh }
-aside { position: sticky; top: 0; height: 100dvh; background: var(--hero); padding: 5vw; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center }
-strong { position: absolute; top: 5vh; font: bold 1.9rem Georgia, serif; letter-spacing: -.065em }
-img { width: min(100%, 410px); max-height: 46vh }
-h1,h2 { line-height: 1.1; font: bold clamp(2rem, 3.3vw, 3rem)/1.1 Georgia, serif; letter-spacing: -.055em; margin: 0 0 25px }
-h2 { margin: 12px 0 }
-p { margin: 0; max-width: 38ch }
-article { display: grid; place-items: center; padding: 44px 6% }
-form { width: min(100%, 440px); display: grid; gap: 16px }
-label,legend { font-size: .94rem; font-weight: 600 }
-input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--field-line); border-radius: 10px; padding: 12px; margin-top: 5px; width: 100%; font-weight: 400 }
-input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
-fieldset { padding: 0; margin: 0; border: 0; min-width: 0 }
-legend { margin-bottom: 4px }
-.choice { display: inline-flex; gap: 6px; align-items: center; margin: 4px 6px 1px 0; padding: 7px 10px; border-radius: 18px; background: var(--choice); font-weight: 500; cursor: pointer }
-.choice:has(:checked) { background: var(--choice-on) }
-.choice input { width: 16px; height: 16px; margin: 0; accent-color: var(--plum) }
-.taste { display: grid; gap: 16px; padding-top: 18px; border-top: 1px solid var(--field-line) }
-.taste h2 { display: block; font-size: 1.5rem; margin: 0 0 -8px }
-.taste p { max-width: none }
-.taste fieldset p { margin-top: 6px }
-button { color: white; font-weight: 650; background: var(--plum); border: none; cursor: pointer; padding: 14px }
-button:hover { background: var(--plum-d) }
-button:disabled { opacity: .6 }
-.link { background: transparent; color: var(--plum-text); padding: 4px; font-size: .95rem }
-.link:hover { background: transparent; text-decoration: underline }
-summary { cursor: pointer; font-weight: 600 }
-article p,details { font-size: .88rem; color: var(--page-ink-2) }
-details p { margin: 8px 0 }
-[role=status] { color: var(--bad); font-weight: 600 }
-[role=status]:empty { display: none }
-@media (max-width: 740px) {
-  main { display: block }
-  aside { position: static; height: auto; padding: 8px 6%; flex-direction: row-reverse; justify-content: space-between }
-  strong { position: static; font-size: 1.65rem }
-  aside p, h2 { display: none }
-  img { width: 84px }
-  article { padding: 32px 6% }
-  h1 { margin-bottom: 12px }
-  form { min-width: 0 }
-  .pair { grid-template-columns: repeat(2,minmax(0,1fr)) }
+/* The pages outside the chat: loading, sign in, sign up and the food profile. */
+.splash { display: grid; place-content: center; justify-items: center; gap: var(--s4); min-height: 100dvh; background: var(--paper); color: var(--ink-2) }
+.splash img { width: 136px; height: 136px; padding: 18px; border-radius: 50%; background: var(--disc); object-fit: contain }
+.splash p { margin: 0; display: flex; align-items: center; gap: var(--s2) }
+
+.door { display: grid; grid-template-columns: minmax(340px, 42%) 1fr; min-height: 100dvh; background: var(--paper) }
+.door h1, .door h2 { margin: 0; line-height: 1.2; letter-spacing: -.01em }
+.door h1 { font-size: 2rem; line-height: 1.15; font-weight: 400; letter-spacing: -.02em }
+.door p { margin: 0 }
+
+/* The welcome panel, with the one big heading and a soft light at its foot */
+.door > aside {
+  position: sticky; top: 0; height: 100dvh; padding: var(--s6) clamp(24px, 4vw, 64px); overflow: hidden;
+  display: grid; align-content: center; justify-items: center; gap: var(--s4); text-align: center; color: var(--hero-ink);
+  background: radial-gradient(80% 48% at 72% 104%, var(--glow), transparent), radial-gradient(80% 38% at 8% 104%, var(--glow-2), transparent), var(--hero);
 }
-.demo { display: grid; gap: 2px; padding: 14px; border-radius: 14px; background: var(--action); color: #fff; text-align: center }
-.demo:hover { background: var(--action-d) }
-.demo small { font-weight: 400 }
-.or { display: flex; align-items: center; gap: 10px; max-width: none }
-.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--field-line) }
+.door-name { position: absolute; top: var(--s6); font-size: 1.375rem }
+.door > aside img { width: min(100%, 320px, 40vh); height: auto; aspect-ratio: 1; padding: min(44px, 5.5vh); border-radius: 50%; background: var(--hero-disc); object-fit: contain }
+.door > aside h2 { font-size: var(--t-hero); font-weight: 400; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance }
+.door-points { display: grid; gap: var(--s2); margin: 0; padding: 0; list-style: none; text-align: left; font-weight: 500 }
+.door-points li { display: flex; align-items: center; gap: var(--s2) }
+
+.door > article { display: grid; justify-items: center; align-items: center; padding: var(--s6) clamp(16px, 5vw, 64px) }
+.door form { width: min(100%, 440px); display: grid; gap: var(--s4); min-width: 0 }
+
+/* Fields */
+.door label, .door legend { font-size: var(--t-m); font-weight: 500 }
+.door input:not([type=checkbox], [type=radio]), .door select {
+  display: block; width: 100%; min-height: 48px; margin-top: var(--s1); padding: var(--s2) var(--s4); font-size: 1rem; font-weight: 400;
+  border: 1px solid var(--field-line); border-radius: var(--r-s); background: var(--card); transition: border-color var(--quick);
+}
+.door input:not([type=checkbox], [type=radio]):hover, .door select:hover { border-color: var(--ink) }
+.door input::placeholder { color: var(--ink-2) }
+.door input:user-invalid { border-color: var(--bad-line) }
+.door .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) }
+.door .hint { font-size: var(--t-s); color: var(--ink-2); font-weight: 400 }
+.door .secret { position: relative }
+.door .secret input { padding-right: 76px }
+.door .secret button { position: absolute; right: 2px; bottom: 2px; min-height: 44px; padding: 0 var(--s4); border: 0; border-radius: var(--r-full); background: none; color: var(--link); font-size: var(--t-s); font-weight: 500; cursor: pointer }
+
+/* Groups of questions */
+.door section, .door .more { display: grid; gap: var(--s4); padding: var(--s5); border-radius: var(--r-l); background: var(--cream); min-width: 0 }
+.door section h2 { font-size: var(--t-title) }
+.door section > h2 + p { margin-top: calc(-1 * var(--s3)); font-size: var(--t-s); color: var(--ink-2) }
+.door fieldset { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; margin: 0; padding: 0; border: 0 }
+.door legend { padding: 0; margin-bottom: var(--s2) }
+.door fieldset p { flex-basis: 100%; font-size: var(--t-s); color: var(--ink-2) }
+.door .choice {
+  position: relative; display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s4); cursor: pointer; user-select: none;
+  border: 1px solid var(--field-line); border-radius: var(--r-full); background: var(--card); font-weight: 400; transition: background var(--quick), border-color var(--quick);
+}
+.door .choice:hover { background: var(--hover) }
+.door .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.door .choice svg { display: none; color: var(--link); margin-left: calc(-1 * var(--s1)) }
+.door .choice:has(:checked) { background: var(--soft); border-color: var(--action-line); color: var(--soft-ink); font-weight: 500 }
+.door .choice:has(:checked) svg { display: block }
+.door .choice:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px }
+.door summary { min-height: 44px; margin: calc(-1 * var(--s3)) 0; display: flex; align-items: center; gap: var(--s2); cursor: pointer; font-size: var(--t-m); font-weight: 500; list-style: none }
+.door summary::-webkit-details-marker { display: none }
+.door summary svg { transition: transform var(--quick) }
+.door [open] > summary svg { transform: rotate(180deg) }
+.door details > :not(summary) { margin-top: var(--s3) }
+
+/* Buttons */
+.door .big {
+  display: flex; align-items: center; justify-content: center; gap: var(--s2); width: 100%; min-height: 48px; padding: var(--s2) var(--s4); cursor: pointer;
+  border: 1px solid var(--field-line); border-radius: var(--r-full); background: var(--card); color: var(--ink); font-weight: 500; transition: background var(--quick), transform var(--quick);
+}
+.door .big:hover { background: var(--hover) }
+.door .big:active { transform: scale(.985) }
+.door .main { background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
+.door .main:hover { background: var(--action-d) }
+.door button:disabled { opacity: .6; cursor: not-allowed }
+.door .demo { min-height: 64px }
+.door .demo span { display: grid; text-align: center }
+.door .demo small { font-size: var(--t-s); font-weight: 400 }
+.door .or { display: flex; align-items: center; gap: var(--s3); color: var(--ink-2); font-size: var(--t-s) }
+.door .or::before, .door .or::after { content: ''; flex: 1; border-top: 1px solid var(--line) }
+.door .link { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s3); border: 0; border-radius: var(--r-full); background: none; color: var(--link); font-size: var(--t-m); font-weight: 500; cursor: pointer }
+.door .link:hover { text-decoration: underline; text-underline-offset: 3px }
+.door .link:active { transform: scale(.985) }
+.door .back { justify-self: start; margin-left: calc(-1 * var(--s3)) }
+
+/* The last button stays in reach on a long form. */
+.door-foot { position: sticky; bottom: 0; z-index: 1; display: grid; gap: var(--s2); margin-inline: calc(-1 * var(--s1)); padding: var(--s3) var(--s1) max(var(--s3), env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--line) }
+.door-login .door-foot { position: static; border: 0; padding-block: 0 }
+.door-msg { display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s3); border: 1px solid var(--bad-line); border-radius: var(--r-s); background: var(--bad-bg); color: var(--bad); font-size: var(--t-m); font-weight: 500 }
+.door-msg svg { margin-top: 2px }
+
+/* The profile belongs to the app, so it has no welcome panel. */
+.door-profile { grid-template-columns: 1fr }
+.door-profile form { width: min(100%, 640px) }
+
+@media (max-width: 820px) {
+  .door { grid-template-columns: minmax(0, 1fr); align-content: start }
+  .door > aside { position: static; height: auto; padding: var(--s4) var(--s4) var(--s5); grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: center; gap: var(--s1) var(--s4); text-align: left }
+  .door-name { position: static; font-size: 1.25rem }
+  .door > aside img { grid-area: 1 / 2 / span 2; width: 100px; padding: 13px }
+  .door > aside h2 { font-size: 1.875rem }
+  .door-points { display: none }
+  .door > article { padding-block: var(--s5) 0; align-items: start }
+  .door-login > article { padding-bottom: var(--s5) }
+}
+@media (max-width: 420px) { .door section, .door .more { padding: var(--s4) } }
+/* A short screen: the picture gives way before the buttons do. */
+@media (max-height: 700px) {
+  .door > aside img { width: min(100%, 30vh) }
+  .door h1 { font-size: 1.75rem }
+}
+@media (max-height: 640px) and (max-width: 820px) {
+  .door > aside { padding-block: var(--s3) }
+  .door > aside img { width: 64px; padding: 8px }
+  .door-name { display: none }
+  .door > article { padding-block: var(--s4) }
+  .door form { gap: var(--s3) }
+}
+@media (max-height: 480px) { .door-foot { position: static } }

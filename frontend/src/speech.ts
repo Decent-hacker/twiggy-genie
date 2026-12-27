@@ -7,17 +7,23 @@ export const QUIET = 'Didn’t hear anything. Tap the mic and try again.'
 export const RETRY = 'Couldn’t transcribe that. Tap the mic to try again or type instead.'
 export const FALLBACK = "Our speech service didn't answer. Tap the mic to try your browser's."
 
+const BLOCKED = 'Microphone access is blocked. Allow it in site settings or type instead.'
+const MISSING = 'No microphone found. Connect one or type instead.'
+const UNSUPPORTED = 'This browser can’t record audio. Try another browser or type instead.'
+/** Trying again at once cannot help with these. */
+export const NO_RETRY = [BLOCKED, MISSING, UNSUPPORTED]
+
 export function micError(error: unknown) {
   switch (error instanceof Error ? error.name : error) {
     case 'NotAllowedError':
     case 'SecurityError':
     case 'not-allowed':
-    case 'service-not-allowed': return 'Microphone access is blocked. Allow it in site settings or type instead.'
+    case 'service-not-allowed': return BLOCKED
     case 'NotFoundError':
-    case 'audio-capture': return 'No microphone found. Connect one or type instead.'
+    case 'audio-capture': return MISSING
     case 'NotReadableError':
     case 'AbortError': return 'Another app may be using the microphone. Close it and try again.'
-    case 'NotSupportedError': return 'This browser can’t record audio. Try another browser or type instead.'
+    case 'NotSupportedError': return UNSUPPORTED
     case 'no-speech': return QUIET
     default: return 'Couldn’t use the microphone. Tap the mic to try again or type instead.'
   }

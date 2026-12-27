@@ -1,55 +1,35 @@
-/* Voice input inside .g-form. Scoped under .genie to beat its global button/input rules. */
-.genie .vi { position: relative; display: flex; flex: none; align-items: center; gap: 6px }
-
-.genie .vi-lang {
-  font: inherit; font-size: .85rem; font-weight: 600; color: inherit; margin: 0;
-  height: 44px; padding: 0 6px; border-radius: 22px; border: 1px solid var(--line);
-  background: var(--paper); cursor: pointer; width: auto;
-}
+/* Voice input, inside the message box. Its notes open above the box. */
+.vi { grid-area: voice; display: flex; align-items: center; gap: var(--s1) }
+.genie .vi-lang { display: inline-flex; align-items: center; gap: var(--s1); min-height: 40px; padding: 0 var(--s2) 0 var(--s3); border-color: transparent; background: none; font-size: var(--t-s) }
 .genie .vi-lang[aria-disabled=true] { opacity: .5; cursor: not-allowed }
-.genie .vi-lang:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px }
-
-.genie .vi-mic, .genie .vi-cancel {
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%;
-}
-.genie .vi-mic { background: var(--paper); color: var(--ink) }
-.genie .vi-mic.vi-on { background: var(--action); border-color: var(--action); color: #fff; animation: vi-pulse 1.4s ease-out infinite }
+.genie :is(.vi-mic, .vi-cancel) { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-color: transparent; border-radius: 50%; background: none }
+.genie .vi-mic.vi-on { background: var(--action); border-color: var(--action-line); color: var(--action-ink); animation: vi-pulse 1.4s ease-out infinite }
 .genie .vi-mic.vi-on:hover { background: var(--action-d) }
-.genie .vi-cancel { background: var(--card); font-size: .95rem }
 
-.genie .vi-msg, .genie .vi-menu {
-  position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 5;
-  width: max-content; max-width: min(300px, 100vw - 120px); margin: 0; padding: 6px 12px;
-  border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink);
-  font-size: .82rem; font-weight: 500; line-height: 1.35; text-align: left;
-  box-shadow: 0 4px 14px var(--shadow); overflow-wrap: anywhere;
+.vi-msg, .vi-menu {
+  position: absolute; left: 0; bottom: calc(100% + var(--s2)); z-index: 5; width: max-content; max-width: min(400px, 100%); padding: var(--s2) var(--s4);
+  border: 1px solid var(--line); border-radius: var(--r-m); background: var(--card); color: var(--ink);
+  font-size: var(--t-s); font-weight: 500; line-height: 1.4; text-align: left; box-shadow: var(--lift); overflow-wrap: anywhere;
 }
-.genie .vi-msg:empty { border: 0; padding: 0 }
-.genie .vi-msg button { margin-left: 4px; padding: 4px 8px; text-decoration: underline }
-.genie .vi-msg meter { width: 64px; margin-left: 10px; vertical-align: middle }
-.genie .vi-msg.vi-err { border-color: var(--bad-line); color: var(--bad); background: var(--bad-bg) }
-.genie .vi-menu { width: 280px; padding: 8px; z-index: 6; font-size: .92rem }
-.genie .vi-menu input { width: 100%; padding: 8px 12px; font-size: 1rem }
-.genie .vi-menu ul { margin-top: 6px; max-height: min(315px, 50dvh); overflow-y: auto; overscroll-behavior: contain }
-.genie .vi-menu li { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 10px; border-radius: 9px; cursor: pointer }
-.genie .vi-menu li:hover { background: var(--cream) }
-.genie .vi-menu li[aria-selected=true] { background: var(--bubble); color: var(--bubble-ink) }
-.genie .vi-menu p { padding: 8px }
-
+.vi-msg:empty { border: 0; padding: 0; box-shadow: none }
+.vi-msg svg { margin-right: var(--s2); vertical-align: -3px }
+.genie .vi-msg button { margin-left: var(--s2); padding: var(--s1) var(--s3); font-size: var(--t-s); color: var(--ink) }
+.vi-msg meter { width: 72px; margin-left: 10px; vertical-align: middle }
+.vi-msg.vi-err { display: flex; align-items: center; border-color: var(--bad-line); color: var(--bad); background: var(--bad-bg) }
+.vi-menu { width: 300px; padding: var(--s2); z-index: 6; font-size: var(--t-m) }
+.genie .vi-menu input { width: 100%; min-height: 44px }
+.vi-menu ul { margin-top: var(--s2); max-height: min(315px, 45dvh); overflow-y: auto; overscroll-behavior: contain }
+.vi-menu li { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); min-height: 44px; padding: var(--s2) var(--s3); border-radius: var(--r-s); cursor: pointer }
+.vi-menu li:hover { background: var(--hover) }
+.vi-menu li[aria-selected=true] { background: var(--soft); color: var(--soft-ink) }
+.vi-menu p { padding: var(--s2) }
 @keyframes vi-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(200, 93, 16, .45) }
-  100% { box-shadow: 0 0 0 12px rgba(200, 93, 16, 0) }
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--g1) 60%, transparent) }
+  to { box-shadow: 0 0 0 12px transparent }
 }
-@media (prefers-reduced-motion: reduce) {
-  .genie .vi-mic.vi-on { animation: none }
-  .genie .vi-msg meter { display: none }
-}
-
-@media (max-width: 540px) {
-  .genie .vi { gap: 4px }
-  .genie .vi-lang { padding: 0 2px; font-size: .8rem }
-  .genie .vi-msg, .genie .vi-menu { right: -8px }
-  .genie .g-form { gap: 5px }
-  .genie .g-form .g-send { padding-inline: 12px }
+@media (prefers-reduced-motion: reduce) { .vi-msg meter { display: none } }
+@media (max-width: 820px), (pointer: coarse) { .genie .vi-lang { min-height: 44px } }
+@media (max-width: 420px) {
+  .vi { gap: 0 }
+  .genie .vi-lang { padding: 0 4px 0 8px }
 }

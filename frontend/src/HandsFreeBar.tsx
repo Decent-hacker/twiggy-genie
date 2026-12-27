@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ChatRef } from './chats'
 import { HandsFree, type HandsStatus } from './handsFree'
+import { Icon } from './Icon'
 import { findLanguage, type Language } from './languages'
 import { record } from './recorder'
 import { micError, transcribe } from './speech'
@@ -59,15 +60,15 @@ export function HandsFreeBar({ language, send, place, hush, onActive }: Props) {
   }[status]
 
   return (
-    <div className={'hf' + (on ? ' hf-on' : '')}>
-      {on && <span className="hf-live"><span aria-hidden="true" />{status === 'starting' ? 'Starting' : 'Mic on'}</span>}
+    <div className={'hf' + (on || note ? ' hf-wide' : '') + (on ? ' hf-on' : '')}>
+      {on && <span className="hf-live"><Icon name="mic" size={16} />{status === 'starting' ? 'Starting' : 'Mic on'}</span>}
       <p role="status" aria-live="polite">{[says, note].filter(Boolean).join(' ')}</p>
       {speaking && <button type="button" onClick={() => session.current?.quiet()}>Skip</button>}
       {on
         ? <button type="button" className="hf-off" onClick={() => session.current?.stop()}>Turn off</button>
         : <>
-          {phrase && <button type="button" onClick={() => setAsking(true)}>Change phrase</button>}
-          <button type="button" onClick={() => { if (phrase) start(phrase); else setAsking(true) }}>Hands-free</button>
+          <button type="button" title="Order by voice, without touching the screen" onClick={() => { if (phrase) start(phrase); else setAsking(true) }}><Icon name="wave" />Hands-free</button>
+          {phrase && <button type="button" className="hf-edit" aria-label="Change phrase" title="Change phrase" onClick={() => setAsking(true)}><Icon name="edit" /></button>}
         </>}
       {asking && <Setup phrase={phrase || DEFAULT_PHRASE} close={() => setAsking(false)}
         done={words => { rememberPhrase(words); setPhrase(words); start(words) }} />}
