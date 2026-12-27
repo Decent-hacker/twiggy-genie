@@ -219,6 +219,15 @@ On 27 December 2026, after the taste questions release (`b709345`), while Gemini
 - The MCP check and all six Chrome checks passed, 88 steps in all. The chat check failed once and passed when repeated: three replies in a row finished before it could press **Stop**. Stop was then tried four times on its own. It ended three replies, and the fourth had already finished.
 - A chat, a cart, an order and an allergy saved before the deployment were still there after it. The new version answered 28 seconds after the deployment started, and three checks of the page failed during the change.
 
+On 27 December 2026, after the release of the new look (`88f99b7`):
+
+- The MCP check and all seven Chrome checks passed on the first run, 102 steps in all.
+- The style sheet, the script and the font on the live site are byte for byte the ones that were tested locally.
+- 18 screens were measured in a phone size in the dark theme, and 17 in a laptop size in the light theme. Nothing was cut off and all text had enough contrast.
+- One request in free wording was answered by Gemini with three dishes.
+- A chat, a cart, an order and an allergy saved before the deployment were still there after it. The new page came 23 seconds after the deployment started, and two looks at the site failed during the change.
+- The 40 evaluation intents were not run again, because the backend did not change.
+
 The first Chrome check covered signup, secure cookie flags, quantity edits, declining a preview, confirming a fresh preview, live progression from PLACED to ACCEPTED, cancellation and logout. See the [deployment runbook](deployment.md) for repeatable checks.
 
 ## Commit IDs
