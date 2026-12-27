@@ -4,7 +4,7 @@
 
 [![React sends chat to Genie, which calls the same MCP server as Claude and Cursor. REST and MCP share commerce checks, PostgreSQL and a read-only SQLite catalogue.](docs/architecture.svg)](docs/architecture.svg)
 
-FastAPI owns the lifespan of the official Python MCP server. The SDK handles Streamable HTTP at `/mcp`. REST covers accounts, profiles, health, evaluation identities, chat, group carts and commerce. The browser uses an HttpOnly SameSite Strict cookie and a custom header. MCP requires a bearer token.
+FastAPI owns the lifespan of the official Python MCP server. The SDK handles Streamable HTTP at `/mcp`. REST covers accounts, profiles, health, evaluation identities, chat, group carts and commerce. The browser uses an HttpOnly SameSite Strict cookie and a custom header. MCP requires a bearer token, which an app gets from `/api/eval/token` or by [signing its user in](#signing-in-from-another-app).
 
 ## MCP boundary
 
@@ -20,7 +20,7 @@ The cart stores additional diet, allergen, total and ETA limits. Each new restri
 
 Each login has a process-local lock, option IDs and one pending approval. The UI receives a random handle instead of the MCP confirmation ID. The next turn consumes that handle even on refusal or an edit. Only an allowlisted affirmative with the matching unexpired handle can call placement. An unclear one, such as “ok” or “theek hai”, shows a fresh preview instead. High-value orders rotate both IDs. A worker restart loses these handles and suggestion references. The user can request a fresh preview against the durable cart. The preview itself is stored with the cart, so an MCP or API client can still submit an unexpired confirmation ID after a restart.
 
-Tool summaries, cart snapshots, previews and text chunks stream as NDJSON. Server-sent events check `track_order` every three seconds and send status changes until delivery or cancellation. History queries scope the latest 20 orders to the authenticated user. “My usual” ranks dishes by frequency in non-cancelled orders and checks the top choice against current menu rules. Neither the chat transcript nor model prompts are stored in PostgreSQL.
+Tool summaries, cart snapshots, previews and text chunks stream as NDJSON. Server-sent events check `track_order` every three seconds and send status changes until delivery or cancellation. History queries scope the latest 20 orders to the authenticated user. “My usual” ranks dishes by frequency in non-cancelled orders and checks the top choice against current menu rules. [Saved chats](#saved-chats-and-editing) keep the messages and replies in PostgreSQL. Model prompts are not stored.
 
 ## Data model
 
@@ -50,7 +50,7 @@ Evaluation users have no email or password. Their profiles are immutable.
 | --- | --- | --- |
 | `digest` | VARCHAR | Primary key. SHA-256 digest of the bearer token |
 | `user_id` | UUID | Indexed foreign key to `users.id` with `ON DELETE CASCADE` |
-| `expires_at` | FLOAT | Indexed. A browser login lasts seven days and is renewed when the page loads. A bearer token lasts one hour |
+| `expires_at` | FLOAT | Indexed. A browser login lasts seven days and is renewed when the page loads. A bearer token lasts one hour, and one from a connected app seven days. Neither is renewed |
 | `browser` | BOOLEAN | True for a login that got a cookie. Only these are renewed |
 
 ### carts
@@ -105,6 +105,15 @@ All logins share the cart. A profile change clears the cart, pending approval an
 
 Confirmation IDs, preview handles, tokens and recordings are never stored in a chat.
 
+## Signing in from another app
+
+ChatGPT, Claude and other apps can use `/mcp` with the user's own account through OAuth 2.1. The MCP library checks the protocol. [connect.py](backend/app/api/connect.py) decides who may ask and what a yes opens.
+
+1. A request without a token gets a 401 that names the sign-in pages.
+2. The app registers its return address. Only ChatGPT, Claude, Gemini and this computer are accepted. The app's ID is that address, so nothing is stored.
+3. The user signs in on Twiggy's own page and chooses **Allow** or **Cancel**. Open questions and codes stay in memory for minutes.
+4. The app swaps a code that works once for a token. The token is a row in `logins` like any other, so the database did not change. It opens `/mcp` and no other route that needs a login.
+
 ## Ownership and checkout
 
 The server derives identity from the login. No tool accepts an owner ID. Each lookup for a specific order filters by both order and user ID.
@@ -132,7 +141,8 @@ The app runs a background tick at startup and every five seconds. It uses Postgr
 | Code handles consent | A model reply cannot place an order | Some phrases require a clearer yes |
 | One lock per owner | Keeps cart edits and checkout consistent | Requests for one user run in sequence |
 | Drop restaurant descriptions | Keeps planted instructions out of model input | Genie loses the descriptions |
-| One worker | Approval handles, running replies and counters stay in memory | Restarts clear them and scaling requires shared storage |
+| An app signs in with OAuth, and tokens still work | ChatGPT takes only OAuth or no sign-in, and nobody has to copy a token | More code at a sensitive place |
+| One worker | Approval handles, open sign-in questions, running replies and counters stay in memory | Restarts clear them and scaling requires shared storage |
 | Save the cart with every message | Editing can put the cart back exactly | More rows, limited to 200 chats and 200 messages each |
 
 ## Primary references and decisions
