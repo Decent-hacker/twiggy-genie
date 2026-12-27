@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, chatPath, request, type ChatItem } from './chats'
 import { Icon } from './Icon'
 import { changeTheme, savedTheme } from './theme'
+
+const THEMES = { system: 'screen', light: 'sun', dark: 'moon' } as const
+
+function dayOf(chat: ChatItem) {
+  const midnight = new Date().setHours(0, 0, 0, 0)
+  const time = chat.updated_at * 1000
+  return time >= midnight ? 'Today' : time >= midnight - 86_400_000 ? 'Yesterday' : 'Earlier'
+}
 
 type Props = {
   current: string
@@ -43,11 +51,14 @@ export function Sidebar({ current, version, onOpen, onDeleted, reading }: Props)
 
   return <>
     <button type="button" className="g-new" onClick={() => onOpen('')}><Icon name="plus" />New chat</button>
-    <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search chats"
-      aria-label="Search chats" maxLength={100} />
-    {error && <p className="g-note" role="alert">{error}</p>}
-    <ul className="g-chats">
-      {chats?.map(chat => (
+    <div className="g-search"><Icon name="search" size={16} />
+      <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search chats"
+        aria-label="Search chats" maxLength={100} /></div>
+    {error && <p className="g-side-error" role="alert">{error} <button type="button" onClick={() => setChanged(n => n + 1)}>Reload list</button></p>}
+    <div className="g-chats" aria-busy={!chats}>
+      {!chats && !error && [1, 2, 3].map(n => <span className="skel" key={n} />)}
+      {chats?.length === 0 && <p className="g-muted">{q ? 'No chat found.' : 'Your chats will be saved here.'}</p>}
+      {['Today', 'Yesterday', 'Earlier'].map(day => <Day key={day} name={day}>{chats?.filter(chat => dayOf(chat) === day).map(chat => (
         <li key={chat.id} className={chat.id === current ? 'g-here' : ''}>
           {renaming === chat.id
             ? <Rename title={chat.title} onDone={title => {
@@ -62,22 +73,26 @@ export function Sidebar({ current, version, onOpen, onDeleted, reading }: Props)
                 </div>
               : <>
                   <button type="button" className="g-open-chat" aria-current={chat.id === current ? 'page' : undefined}
-                    onClick={() => onOpen(chat.id)}>{chat.title}</button>
-                  <button type="button" className="g-icon" aria-label={'Rename ' + chat.title}
+                    dir="auto" title={chat.title} onClick={() => onOpen(chat.id)}>{chat.title}</button>
+                  <button type="button" className="g-icon" aria-label={'Rename ' + chat.title} title="Rename"
                     onClick={() => setRenaming(chat.id)}><Icon name="edit" /></button>
-                  <button type="button" className="g-icon" aria-label={'Delete ' + chat.title}
+                  <button type="button" className="g-icon" aria-label={'Delete ' + chat.title} title="Delete"
                     onClick={() => setDeleting(chat.id)}><Icon name="bin" /></button>
                 </>}
         </li>
-      ))}
-    </ul>
-    {chats?.length === 0 && <p className="g-muted">{q ? 'No chat found.' : 'Your chats will be saved here.'}</p>}
+      ))}</Day>)}
+    </div>
     <div className="g-settings">
       {reading && <button type="button" aria-pressed={reading.on} onClick={reading.toggle}>
-        Read replies aloud: {reading.on ? 'on' : 'off'}</button>}
-      <button type="button" onClick={() => setTheme(changeTheme(theme))}>Theme: {theme}</button>
+        <Icon name="sound" />Read replies aloud: {reading.on ? 'on' : 'off'}</button>}
+      <button type="button" title="Change the theme" onClick={() => setTheme(changeTheme(theme))}><Icon name={THEMES[theme]} />Theme: {theme}</button>
     </div>
   </>
+}
+
+function Day({ name, children }: { name: string; children?: ReactNode[] }) {
+  if (!children?.length) return null
+  return <><h2>{name}</h2><ul>{children}</ul></>
 }
 
 function Rename({ title, onDone }: { title: string; onDone: (title: string) => void }) {

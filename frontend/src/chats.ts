@@ -49,7 +49,7 @@ export type Turn = {
 }
 /** One reply in one saved chat. */
 export type ChatRef = { chat: string; turn: string }
-export type ChatItem = { id: string; title: string; updated_at: string }
+export type ChatItem = { id: string; title: string; /** Seconds since 1970. */ updated_at: number }
 export type Chat = {
   id: string
   running: boolean

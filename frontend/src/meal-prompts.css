@@ -1,33 +1,14 @@
-/* Start prompts inside .g-empty. Scoped under .genie to beat its global button rules. */
-.genie .mp { display: grid; gap: 10px; width: 100%; max-width: 480px; margin-top: 6px }
-
-.genie .mp-main {
-  display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%;
-  min-height: 56px; padding: 12px 20px; border-radius: 28px; text-align: left;
-  background: var(--action); border-color: var(--action); color: #fff;
-  box-shadow: 0 6px 18px rgba(181, 69, 11, .25);
-}
+/* Ways to start, inside .g-empty. */
+.mp { display: grid; gap: var(--s3); width: 100%; margin-top: var(--s2); text-align: left }
+.genie .mp-main { display: flex; align-items: center; justify-content: center; gap: var(--s3); min-height: 60px; border-color: var(--action-line); background: var(--action); color: var(--action-ink) }
 .genie .mp-main:hover:not(:disabled) { background: var(--action-d) }
-.genie .mp-main-text { display: grid; gap: 1px; min-width: 0 }
-.genie .mp-main-title { font-family: Georgia, 'Times New Roman', serif; font-size: 1.15rem; font-weight: 700; line-height: 1.2 }
-.genie .mp-main-sub { font-size: .82rem; font-weight: 500; opacity: .92; overflow-wrap: anywhere }
-
-.genie .mp-weather { width: 100%; border-radius: 22px; background: var(--paper) }
-.genie .mp-weather:hover:not(:disabled) { background: var(--hover) }
-.genie .mp-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
-.genie .mp-chip {
-  display: grid; gap: 4px; align-content: start; justify-items: start; text-align: left;
-  padding: 10px 12px; border-radius: 16px; background: var(--paper); font-weight: 500;
-}
-.genie .mp-tag {
-  font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-  color: var(--orange-d); background: var(--tag); border-radius: 8px; padding: 1px 8px;
-}
-.genie .mp-quote { font-size: .88rem; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere }
-
-@media (max-width: 540px) {
-  .genie .g-empty h2 { display: block; font-size: 1.45rem }
-  .genie .g-empty img { width: 132px !important }
-  .genie .mp-row { grid-template-columns: 1fr }
-  .genie .mp-main { padding: 12px 16px }
-}
+.mp-main-text { display: grid; text-align: left }
+.mp-main-title { font-size: var(--t-l); line-height: 1.3 }
+.mp-main-sub { font-size: var(--t-s); font-weight: 500 }
+.genie .mp-weather { display: flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 48px; border-color: transparent; background: var(--soft); color: var(--soft-ink) }
+.genie .mp-weather:hover:not(:disabled) { background: var(--hover); color: var(--ink) }
+.mp-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) }
+.genie .mp-chip { display: grid; align-content: start; justify-items: start; padding: var(--s3) var(--s4); border-color: transparent; border-radius: var(--r-m); background: var(--cream); text-align: left; font-weight: 400 }
+.mp-tag { font-size: var(--t-s); font-weight: 500; color: var(--link) }
+.mp-quote { line-height: 1.4; overflow-wrap: anywhere }
+@media (max-width: 540px) { .mp { gap: var(--s2) } .mp-row { grid-template-columns: 1fr; gap: var(--s2) } }

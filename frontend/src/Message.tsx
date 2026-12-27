@@ -12,6 +12,9 @@ type Props = {
   busy: boolean
   canConfirm: boolean
   chips: { label: string; text: string }[]
+  address: string
+  /** The order that is still on its way, if there is one. */
+  tracking?: string
   playing: string
   onPlay?: (id: string, text: string, locale?: string) => void
   onSend: (text: string) => void
@@ -22,7 +25,7 @@ type Props = {
 const SPICE = ['Not spicy', 'Very mild', 'Mild', 'Medium', 'Hot', 'Very hot']
 const DIET: Record<string, string> = { veg: 'Veg', jain: 'Jain', egg: 'Egg', eggetarian: 'Egg', nonveg: 'Non-veg' }
 
-export function Message({ turn, shown, last, busy, canConfirm, chips, playing, onPlay, onSend, onEdit, onRewind }: Props) {
+export function Message({ turn, shown, last, busy, canConfirm, chips, address, tracking, playing, onPlay, onSend, onEdit, onRewind }: Props) {
   const [draft, setDraft] = useState<string>()
   const [copied, setCopied] = useState(false)
   const [sure, setSure] = useState(false)
@@ -84,16 +87,18 @@ export function Message({ turn, shown, last, busy, canConfirm, chips, playing, o
       {turn.tools.length > 0 && (
         <ul className="g-trace" aria-label="Tool activity">
           {turn.tools.map((t, k) => (
-            <li key={k}><span className="g-tool">{t.name.replace(/_/g, ' ')}</span><span>{t.summary}</span></li>
+            <li key={k}><Icon name="check" size={14} /><span className="g-tool">{t.name.replace(/_/g, ' ')}</span><span>{t.summary}</span></li>
           ))}
         </ul>
       )}
       {thinking && <div className="g-dots" role="status" aria-label="Genie is thinking"><i /><i /><i /></div>}
-      {text && <p className="g-text" dir={language?.rtl ? 'rtl' : 'auto'} lang={turn.language ?? 'en'}>{text}</p>}
+      {/* The words arrive one by one. A screen reader hears the reply once, when it is complete. */}
+      {text && <p key={ready ? 'whole' : 'coming'} aria-live={ready ? undefined : 'off'} className="g-text"
+        dir={language?.rtl ? 'rtl' : 'auto'} lang={turn.language ?? 'en'}>{text}</p>}
       {turn.cards && (
         <ul className="g-dishes" aria-label="Dishes">
           {turn.cards.dishes.map((dish, i) => (
-            <DishCard key={dish.id} dish={dish} busy={busy} action={turn.cards?.swap ? 'Swap' : 'Add'}
+            <DishCard key={dish.id} dish={dish} busy={busy} number={last ? i + 1 : undefined} action={turn.cards?.swap ? 'Swap' : 'Add'}
               onPick={() => onSend(last ? `option ${i + 1}` : `add ${dish.id}`)} />
           ))}
         </ul>
@@ -101,12 +106,13 @@ export function Message({ turn, shown, last, busy, canConfirm, chips, playing, o
       {turn.preview && <CartCard cart={turn.preview} title="Order preview" />}
       {canConfirm && (
         <div className="g-confirm" role="group" aria-label="Confirm order">
-          <span>Place this order?</span>
-          <button type="button" className="g-yes" onClick={() => onSend('Yes')}>Yes</button>
-          <button type="button" className="g-no" onClick={() => onSend('No')}>No</button>
+          <p className="g-where"><Icon name="pin" size={16} />{address}</p>
+          <button type="button" className="g-yes" onClick={() => onSend('Yes')}>Yes, place order</button>
+          <button type="button" className="g-no" onClick={() => onSend('No')}>No, keep editing</button>
         </div>
       )}
-      {turn.orders.filter(o => !o.kept).map((o, i) => <OrderCard key={i} order={o} />)}
+      {turn.orders.filter(o => !o.kept).map((o, i) => <OrderCard key={i} order={o}
+        onCancel={last && !busy && o.order_id === tracking && SOON.includes(o.status) ? () => onSend('Cancel order') : undefined} />)}
       {turn.stopped && <p className="g-note">Stopped</p>}
       {ready && turn.text && (
         <div className="g-tools">
@@ -149,29 +155,58 @@ function Seasoned({ kind, dish, level, busy, onSend }: NonNullable<Turn['seasone
   )
 }
 
-function DishCard({ dish, action, busy, onPick }: { dish: Dish; action: string; busy: boolean; onPick: () => void }) {
+function DishCard({ dish, action, busy, number, onPick }: { dish: Dish; action: string; busy: boolean; number?: number; onPick: () => void }) {
   return (
     <li className="g-dish">
-      <span className={'g-diet' + (dish.diet === 'nonveg' ? ' g-nonveg' : dish.diet.startsWith('egg') ? ' g-egg' : '')}>{DIET[dish.diet] ?? label(dish.diet)}</span>
-      <strong>{dish.name}</strong>
-      <span className="g-muted">{dish.restaurant}</span>
-      {dish.favourite && <span className="g-fav">Food you like</span>}
-      <span className="g-facts">{money(dish.price)} · {dish.eta_minutes} min</span>
-      <span className="g-spice">{SPICE[dish.spice_level]}<span aria-hidden="true">{'●'.repeat(dish.spice_level)}{'○'.repeat(5 - dish.spice_level)}</span></span>
-      <button type="button" className="g-primary" disabled={busy} aria-label={`${action} ${dish.name}`} onClick={onPick}>{action}</button>
+      <p className="g-name">
+        {number && <span className="g-number"><span className="sr">Option </span>{number}</span>}
+        <strong>{dish.name}</strong>{' '}
+        <span className={'g-diet' + (dish.diet === 'nonveg' ? ' g-nonveg' : dish.diet.startsWith('egg') ? ' g-egg' : '')}>{DIET[dish.diet] ?? label(dish.diet)}</span>{' '}
+        {dish.favourite && <span className="g-fav"><Icon name="heart" size={14} />Food you like</span>}
+      </p>
+      <span className="g-price">{money(dish.price)}</span>
+      <p className="g-about">
+        <span><i> · </i>{dish.eta_minutes} min</span>
+        <span className="g-from">{dish.restaurant}</span>
+        <span><i> · </i>{SPICE[dish.spice_level]} <span className="g-heat" aria-hidden="true">{'●'.repeat(dish.spice_level)}{'○'.repeat(5 - dish.spice_level)}</span></span>
+      </p>
+      <button type="button" className="g-primary" disabled={busy} aria-label={`${action} ${dish.name}`} onClick={onPick}><Icon name={action === 'Add' ? 'plus' : 'retry'} size={16} />{action}</button>
     </li>
   )
 }
 
-function OrderCard({ order }: { order: Turn['orders'][number] }) {
+/** An order can be cancelled until the kitchen starts. */
+const SOON = ['PLACED', 'ACCEPTED']
+const STAGES = { PLACED: 'Placed', ACCEPTED: 'Accepted', PREPARING: 'Preparing', OUT_FOR_DELIVERY: 'On the way', DELIVERED: 'Delivered' }
+const NEWS: Record<string, string> = {
+  PLACED: 'The restaurant has your order.', ACCEPTED: 'The restaurant said yes to your order.', PREPARING: 'Your food is being cooked.',
+  OUT_FOR_DELIVERY: 'Your food has left the restaurant.', DELIVERED: 'Enjoy your meal!', CANCELLED: 'Nothing will be delivered.',
+}
+
+function OrderCard({ order, onCancel }: { order: Turn['orders'][number]; onCancel?: () => void }) {
+  const [asking, setAsking] = useState(false)
+  const at = Object.keys(STAGES).indexOf(order.status)
   return (
-    <div className="g-order">
-      <strong>Order {order.order_id}</strong>
-      <span className="g-row">
+    <div className={'g-order' + (at < 0 ? ' g-off' : '')}>
+      <div className="g-order-head" role="status">
         <span className="g-status">{label(order.status)}</span>
         {order.kept && order.status !== 'CANCELLED' && <span className="g-kept">Still placed</span>}
-      </span>
+        <span>{NEWS[order.status]}</span>
+      </div>
+      {/* The words above say the same to a screen reader. */}
+      {at >= 0 && <ol className="g-steps" aria-hidden="true">
+        {Object.values(STAGES).map((name, n) => <li key={name} className={n < at ? 'g-done' : n === at ? 'g-now' : ''}>{name}</li>)}
+      </ol>}
       <CartCard cart={order} />
+      <div className="g-order-foot">
+        <small>Order {order.order_id}</small>
+        {onCancel && !asking && <button type="button" onClick={() => setAsking(true)}>Cancel order</button>}
+      </div>
+      {onCancel && asking && <div className="g-row" role="group" aria-label="Cancel this order?">
+        <span>Cancel this order?</span>
+        <button type="button" onClick={() => setAsking(false)}>Keep it</button>
+        <button type="button" className="g-danger" autoFocus onClick={() => { setAsking(false); onCancel() }}>Yes, cancel</button>
+      </div>}
     </div>
   )
 }
@@ -182,7 +217,7 @@ function CartCard({ cart, title }: { cart: Cart; title?: string }) {
       {title && <h3>{title}</h3>}
       <ul>
         {cartLines(cart).map(l => (
-          <li key={l.dish_id}><span>{l.quantity} × {l.name}{l.taste && <small className="g-taste">{label(l.taste)}</small>}</span><span>{l.subtotal ? money(l.subtotal) : ''}</span></li>
+          <li key={l.dish_id}><span>{l.quantity} × </span><span>{l.name}{l.taste && <small className="g-taste">{label(l.taste)}</small>}</span><span>{l.subtotal ? money(l.subtotal) : ''}</span></li>
         ))}
       </ul>
       {kitchenNote(cart) && <p className="g-taste">{kitchenNote(cart)}</p>}
