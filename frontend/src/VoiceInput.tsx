@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { languages, rememberLanguage, type Language } from './languages'
+import { useBack } from './phone'
 import { record, type Listening } from './recorder'
 import { FALLBACK, LONG, micError, NO_RETRY, QUIET, RETRY, transcribe } from './speech'
 import './voice.css'
@@ -258,6 +259,7 @@ function LanguageMenu({ language, choose, close }: MenuProps) {
   const id = useId()
   const matches = languages.filter(l => [l.name, l.native].some(name => name.toLowerCase().includes(query.trim().toLowerCase())))
   const highlighted = matches[index]
+  useBack(true, close)
 
   useEffect(() => {
     const outside = (e: Event) => {

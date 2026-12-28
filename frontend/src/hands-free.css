@@ -13,7 +13,7 @@
 @keyframes hf-live { 50% { opacity: .35 } }
 .genie .hf-wide > button { border-color: var(--field-line); background: var(--card) }
 .hf h3 { font-size: var(--t-title) }
-.hf-phrase { display: grid; gap: var(--s1); font-weight: 500 }
+.hf-phrase { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); font-weight: 500 }
 .hf-phrase > span { display: flex; gap: var(--s2) }
 .hf-phrase input { flex: 1; min-width: 0; font-weight: 500 }
 .genie .hf-facts { display: grid; gap: var(--s1); padding-left: var(--s4); list-style: disc; font-size: var(--t-s); color: var(--ink-2) }

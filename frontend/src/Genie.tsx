@@ -14,6 +14,7 @@ import { place } from './place'
 import { Sidebar } from './Sidebar'
 import { hasTaste, type Likes } from './Taste'
 import { TextBox } from './TextBox'
+import { byTouch, useBack, useKeyboardRoom } from './phone'
 import { useMedia } from './useMedia'
 import { VoiceInput } from './VoiceInput'
 import { useReadAloud } from './useReadAloud'
@@ -224,6 +225,8 @@ export default function Genie({ profile, saved, onProfile, onLogout }: Props) {
     flushSync(() => { setCartOpen(false); setListOpen(false) })
     opener?.current?.focus()
   }
+  useBack(sheetOpen || drawerOpen, closePanels)
+  useKeyboardRoom()
   function onKey(e: KeyboardEvent) {
     // The group order and hands-free dialogs look after their own keys.
     if (e.defaultPrevented || (e.target as Element).closest('dialog')) return
@@ -363,7 +366,11 @@ export default function Genie({ profile, saved, onProfile, onLogout }: Props) {
     } finally { setVersion(n => n + 1) }
   }
 
-  const submit = () => void send(input, { heard: voice?.language })
+  function submit() {
+    // The answer needs the room that the keyboard takes.
+    if (byTouch() && input.trim() && !busy) boxRef.current?.blur()
+    void send(input, { heard: voice?.language })
+  }
   const lines = cartLines(cart)
   const count = lines.reduce((n, l) => n + l.quantity, 0)
   const shown = displayMessages(turns, cart)
@@ -385,7 +392,7 @@ export default function Genie({ profile, saved, onProfile, onLogout }: Props) {
           <img src="/tiffin.svg" alt="" className="g-logo" width="46" height="40" />
           <div>
             <h1>Twiggy Genie</h1>
-            <p>{profile.city} · {label(profile.diet)} · <span>up to </span>{money(profile.budget)}</p>
+            <p><span className="g-city">{profile.city}</span><span> · {label(profile.diet)} · <span className="g-upto">up to </span>{money(profile.budget)}</span></p>
           </div>
         </div>
         <nav className="g-nav" aria-label="Account">

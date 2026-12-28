@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type TouchEvent } from 'react'
 import { cartLines, kitchenNote, label, money, type Cart } from './chats'
 import { GroupOrder } from './GroupOrder'
 import { Icon } from './Icon'
@@ -33,8 +33,29 @@ export function CartPanel({ cart, failed, busy, sheet, open, onClose, onChange, 
     if (document.activeElement === document.body) back?.focus({ preventScroll: true })
   }, [busy])
 
+  // A finger that pulls the sheet down closes it. Its content still scrolls, so the pull starts only at its top.
+  const pull = useRef<{ from: number; by: number } | null>(null)
+  function pullStart(e: TouchEvent<HTMLElement>) {
+    const free = sheet && e.touches.length === 1 && e.currentTarget.scrollTop <= 0 && !(e.target as Element).closest('dialog, input')
+    pull.current = free ? { from: e.touches[0].clientY, by: 0 } : null
+  }
+  function pullMove(e: TouchEvent<HTMLElement>) {
+    const panel = e.currentTarget
+    if (!pull.current) return
+    pull.current.by = panel.scrollTop > 0 ? 0 : Math.max(0, e.touches[0].clientY - pull.current.from)
+    panel.style.transition = 'none'
+    panel.style.transform = `translateY(${pull.current.by}px)`
+  }
+  function pullEnd(e: TouchEvent<HTMLElement>) {
+    const far = e.type === 'touchend' && (pull.current?.by ?? 0) > 80
+    pull.current = null
+    e.currentTarget.style.transition = e.currentTarget.style.transform = ''
+    if (far) onClose()
+  }
+
   return (
-    <aside className={'g-cart' + (open ? ' g-open' : '')} aria-label="Your cart" aria-busy={busy} role={sheet ? 'dialog' : undefined} aria-modal={sheet && open || undefined}>
+    <aside className={'g-cart' + (open ? ' g-open' : '')} aria-label="Your cart" aria-busy={busy} role={sheet ? 'dialog' : undefined} aria-modal={sheet && open || undefined}
+      onTouchStart={pullStart} onTouchMove={pullMove} onTouchEnd={pullEnd} onTouchCancel={pullEnd}>
       <div className="g-cart-head">
         <h2>Your cart</h2>{count > 0 && <span className="g-count">{count} {count === 1 ? 'item' : 'items'}</span>}
         <button ref={close} type="button" className="g-icon g-sheet-only" aria-label="Close cart" title="Close cart" onClick={onClose}><Icon name="close" /></button>

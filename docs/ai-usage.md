@@ -5,7 +5,7 @@ AI assistants wrote most of the code in this repository. I decided what to build
 | Question | Short answer |
 | --- | --- |
 | Where did AI help? | Code, tests, reviews, translations, and as a test customer |
-| How was it checked? | Tests, a second assistant as reviewer, three evaluations against the raw dataset, eight Chrome checks and GitHub's checks |
+| How was it checked? | Tests, a second assistant as reviewer, three evaluations against the raw dataset, nine Chrome checks and GitHub's checks |
 | Where does it not decide? | [Consent, diet, allergens, budget and price](#where-ai-does-not-decide) in the app. The dataset, the scoring and every release in the project |
 | What did it get wrong? | [Ten examples, and what found each one](#what-the-checks-caught) |
 

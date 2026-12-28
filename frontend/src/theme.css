@@ -119,6 +119,9 @@
 html { scroll-padding: 20px 0 130px; -webkit-text-size-adjust: 100% }
 body { margin: 0; color: var(--ink); background: var(--cream); font: 16px/1.5 var(--sans) }
 button, input, select, textarea { font: inherit; color: inherit }
+/* Two quick taps, as on "plus", are two taps and not a zoom. Zooming with two fingers still works. */
+:is(a, button, input, label, select, summary, textarea) { touch-action: manipulation }
+button { -webkit-tap-highlight-color: transparent } /* Buttons have their own pressed look. */
 :is(.g-brand h1, .g-cart-head h2, .g-card h3, .grp-title, .hf h3, .door h1, .door h2, .door-name) { font-weight: 500 }
 /* The two welcome lines, in Genie's colours. The plain colour is for a browser that cannot do this. */
 :is(.g-empty, .door > aside) h2 { padding-bottom: .1em; color: var(--g2); background-image: var(--spectrum); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent }

@@ -29,7 +29,7 @@
   display: block; width: 100%; min-height: 48px; margin-top: var(--s1); padding: var(--s2) var(--s4); font-size: 1rem; font-weight: 400;
   border: 1px solid var(--field-line); border-radius: var(--r-s); background: var(--card); transition: border-color var(--quick);
 }
-.door input:not([type=checkbox], [type=radio]):hover, .door select:hover { border-color: var(--ink) }
+@media (hover: hover) { .door input:not([type=checkbox], [type=radio]):hover, .door select:hover { border-color: var(--ink) } }
 .door input::placeholder { color: var(--ink-2) }
 .door input:user-invalid { border-color: var(--bad-line) }
 .door .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) }
@@ -49,7 +49,7 @@
   position: relative; display: inline-flex; align-items: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s4); cursor: pointer; user-select: none;
   border: 1px solid var(--field-line); border-radius: var(--r-full); background: var(--card); font-weight: 400; transition: background var(--quick), border-color var(--quick);
 }
-.door .choice:hover { background: var(--hover) }
+@media (hover: hover) { .door .choice:hover { background: var(--hover) } }
 .door .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
 .door .choice svg { display: none; color: var(--link); margin-left: calc(-1 * var(--s1)) }
 .door .choice:has(:checked) { background: var(--soft); border-color: var(--action-line); color: var(--soft-ink); font-weight: 500 }
@@ -66,10 +66,10 @@
   display: flex; align-items: center; justify-content: center; gap: var(--s2); width: 100%; min-height: 48px; padding: var(--s2) var(--s4); cursor: pointer;
   border: 1px solid var(--field-line); border-radius: var(--r-full); background: var(--card); color: var(--ink); font-weight: 500; transition: background var(--quick), transform var(--quick);
 }
-.door .big:hover { background: var(--hover) }
+@media (hover: hover) { .door .big:hover { background: var(--hover) } }
 .door .big:active { transform: scale(.985) }
 .door .main { background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
-.door .main:hover { background: var(--action-d) }
+@media (hover: hover) { .door .main:hover { background: var(--action-d) } }
 .door button:disabled { opacity: .6; cursor: not-allowed }
 .door .demo { min-height: 64px }
 .door .demo span { display: grid; text-align: center }
@@ -77,7 +77,7 @@
 .door .or { display: flex; align-items: center; gap: var(--s3); color: var(--ink-2); font-size: var(--t-s) }
 .door .or::before, .door .or::after { content: ''; flex: 1; border-top: 1px solid var(--line) }
 .door .link { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s3); border: 0; border-radius: var(--r-full); background: none; color: var(--link); font-size: var(--t-m); font-weight: 500; cursor: pointer }
-.door .link:hover { text-decoration: underline; text-underline-offset: 3px }
+@media (hover: hover) { .door .link:hover { text-decoration: underline; text-underline-offset: 3px } }
 .door .link:active { transform: scale(.985) }
 .door .back { justify-self: start; margin-left: calc(-1 * var(--s3)) }
 
@@ -114,6 +114,8 @@
   .door > article { padding-block: var(--s4) }
   .door form { gap: var(--s3) }
 }
+@media (max-height: 640px) and (min-width: 821px) { .door-name { position: static } }
+@media (max-height: 540px) and (min-width: 821px) { .door > aside img { display: none } }
 @media (max-height: 480px) { .door-foot { position: static } }
 
 /* Another app asks to use the account. */
