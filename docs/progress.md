@@ -88,6 +88,7 @@ node scripts/hands_free_smoke.cjs
 node scripts/taste_smoke.cjs
 node scripts/comfort_smoke.cjs
 node scripts/connect_smoke.cjs
+node scripts/phone_smoke.cjs
 ```
 
 The hands-free check makes its spoken clips with the voice built into Windows. `npm --prefix frontend test` checks the wake phrase rules and the contrast of the colours.
@@ -95,6 +96,8 @@ The hands-free check makes its spoken clips with the voice built into Windows. `
 The comfort check cuts the connection on purpose. It looks that an unsent message, the place in a chat and the cart survive, that nothing is sent twice, and that cancelling an order asks first.
 
 The connect check plays an outside app that waits on this computer. It covers signing in, Allow, Cancel, an order through the tools and disconnecting.
+
+The phone check uses touch and screens from 320 pixels wide, also on its side. Chrome has no on-screen keyboard there, so the check makes the page smaller, as Android does, or covers a part of it, as an iPhone does.
 
 The Phase 9 check uses two synthetic accounts and a simulated microphone. The chat check uses a demo account and also tests a 360 px wide phone screen, the keyboard and the dark theme.
 
@@ -174,6 +177,17 @@ On 27 December 2026, with the built site and a local database, before any releas
 - The version before (`88f99b7`) opened the same account and cart from the same database.
 
 Not checked: ChatGPT, the Claude app and the Gemini app themselves, a real phone, and the live site.
+
+## Checked locally for phones
+
+On 29 December 2026, with the built site and a local database, before any release:
+
+- The new phone check failed 13 of its 15 steps on the version before, and passes all of them now.
+- On a phone on its side with the keyboard open, the chat had 24 pixels. It has 105 now, and the message box is one line.
+- On a slow connection and a slow phone, both simulated, something is on the screen after 1.3 seconds instead of 2.7. The app itself is ready as late as before.
+- The other eight Chrome checks and all 1,899 backend tests passed too. Only the frontend changed.
+
+Not checked: a real phone. The Back button of Android and the keyboard of an iPhone were only simulated in Chrome.
 
 ## Checked on the live site
 

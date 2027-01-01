@@ -1,7 +1,7 @@
 /* The chat screen. Everything is scoped under .genie. Colours, sizes and spaces come from theme.css. */
 .genie {
   --column: 720px;
-  display: flex; flex-direction: column; height: 100dvh; background: var(--cream); color: var(--ink);
+  display: flex; flex-direction: column; height: var(--seen, 100dvh); background: var(--cream); color: var(--ink);
   overflow: hidden;
   overflow: clip; /* The closed cart waits below the screen. Focus must not scroll to it. */
 }
@@ -14,14 +14,14 @@
 .genie :is(input, textarea) { font-size: 1rem }
 .genie :is(input, textarea)::placeholder { color: var(--ink-2); opacity: 1 }
 .genie button { cursor: pointer; font-weight: 500; transition: background var(--quick), border-color var(--quick), color var(--quick), transform var(--quick) }
-.genie button:hover:not(:disabled) { background: var(--hover) }
+@media (hover: hover) { .genie button:hover:not(:disabled) { background: var(--hover) } }
 .genie button:active:not(:disabled) { transform: scale(.97) }
 .genie button:disabled { opacity: .5; cursor: not-allowed }
 .genie .g-primary { display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
-.genie .g-primary:hover:not(:disabled) { background: var(--action-d) }
+@media (hover: hover) { .genie .g-primary:hover:not(:disabled) { background: var(--action-d) } }
 .genie .g-danger { background: var(--bad-bg); border-color: var(--bad-line); color: var(--bad) }
 .genie .g-icon { display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); min-width: 36px; min-height: 36px; padding: 0 var(--s2); border: 0; background: none; color: var(--ink-2); font-size: var(--t-s); font-weight: 500 }
-.genie .g-icon:hover:not(:disabled) { color: var(--ink) }
+@media (hover: hover) { .genie .g-icon:hover:not(:disabled) { color: var(--ink) } }
 .g-muted { color: var(--ink-2); font-size: var(--t-m) }
 /* Money lines up under money. Only numbers: this font also widens the spaces between words. */
 :is(.g-price, .g-lsum, .g-sum div:first-child dd, .g-card li > :last-child, .g-card-total strong, .g-step span, .grp-total strong) { font-variant-numeric: tabular-nums }
@@ -29,12 +29,15 @@
 /* Top bar */
 .g-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 64px; padding: var(--s2) var(--s4); background: var(--bar); color: var(--bar-ink) }
 .g-top :is(button, .g-icon) { color: inherit }
-.genie .g-top :is(.g-icon, .g-ghost):hover:not(:disabled) { background: var(--bar-hover); color: inherit }
+@media (hover: hover) { .genie .g-top :is(.g-icon, .g-ghost):hover:not(:disabled) { background: var(--bar-hover); color: inherit } }
 .g-brand { display: flex; align-items: center; gap: var(--s2); min-width: 0 }
 .g-brand > div { min-width: 0 }
 .g-logo { width: 42px; height: 42px; padding: 5px; border-radius: 50%; background: var(--hero-disc); object-fit: contain }
 .genie .g-brand h1 { font-size: 1.25rem; line-height: 1.2; white-space: nowrap }
-.g-brand p { font-size: var(--t-s); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+/* With little room the city gets shorter, never the diet or the budget. */
+.g-brand p { display: flex; font-size: var(--t-s); color: var(--ink-2); white-space: pre }
+.g-brand p > span { flex: none }
+.g-brand p > .g-city { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis }
 .g-nav { display: flex; gap: var(--s1); flex: none }
 .genie .g-ghost { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; padding: 0 var(--s3); border-color: transparent; background: transparent; font-size: var(--t-m) }
 .g-badge { min-width: 20px; padding: 0 6px; border-radius: var(--r-full); background: var(--badge); color: var(--badge-ink); font-size: var(--t-xs); font-weight: 600; line-height: 20px; text-align: center; animation: g-pop .18s ease-out }
@@ -48,7 +51,7 @@
 /* Saved chats */
 .g-side { display: flex; flex-direction: column; gap: var(--s3); min-height: 0; padding: var(--s2) var(--s3) var(--s4); background: var(--cream) }
 .genie .g-new { display: flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 44px; border-color: transparent }
-.genie .g-new:hover:not(:disabled) { background: var(--soft); color: var(--soft-ink) }
+@media (hover: hover) { .genie .g-new:hover:not(:disabled) { background: var(--soft); color: var(--soft-ink) } }
 .g-search { position: relative; color: var(--ink-2) }
 .g-search svg { position: absolute; left: var(--s4); top: 50%; margin-top: -8px; pointer-events: none }
 .genie .g-search input { width: 100%; min-height: 44px; border-color: var(--quiet-line); border-radius: var(--r-full); background: none; padding-left: 40px; font-size: var(--t-m) }
@@ -58,7 +61,7 @@
 .g-chats .skel { height: 36px; margin-bottom: var(--s2) }
 .g-chats .g-muted { padding: var(--s2) var(--s3) }
 .g-chats li { position: relative; display: flex; align-items: center; min-width: 0; border-radius: 22px }
-.g-chats li:hover { background: var(--hover) }
+@media (hover: hover) { .g-chats li:hover { background: var(--hover) } }
 .g-chats .g-here { background: var(--soft); color: var(--soft-ink) }
 .genie .g-here .g-icon:not(:hover) { color: inherit }
 .g-chats li > input { flex: 1; min-width: 0 }
@@ -141,16 +144,14 @@
 .g-heat { white-space: nowrap; letter-spacing: 1px; color: var(--chilli) }
 .g-price { grid-area: price; padding-left: var(--s3); text-align: right; font-size: var(--t-l); font-weight: 600; color: var(--ink) }
 .genie .g-dish button { grid-area: add; min-width: 88px; min-height: 44px; margin-left: var(--s3); padding-inline: var(--s3); border-color: transparent; background: var(--soft); color: var(--soft-ink); font-size: var(--t-m) }
-.genie .g-dish button:hover:not(:disabled) { background: var(--action); color: var(--action-ink) }
+@media (hover: hover) { .genie .g-dish button:hover:not(:disabled) { background: var(--action); color: var(--action-ink) } }
 @container (min-width: 520px) { .g-price { min-width: 72px } }
-@container (max-width: 340px) {
-  .g-price { padding-left: var(--s2) }
-  .genie .g-dish button { min-width: 76px; margin-left: var(--s2); padding-inline: var(--s2) }
-}
-@container (max-width: 300px) {
-  .g-dish { grid-template: 'name name' 'about about' 'price add' / 1fr auto }
-  .g-price { margin-top: var(--s2); padding: 0; text-align: left }
-  .genie .g-dish button { margin-top: var(--s2) }
+/* On a phone the price is beside the name and the button is under it, where the thumb is. */
+@container (max-width: 420px) {
+  .g-dish { grid-template: 'name name price' 'about add add' / minmax(0, 1fr) 28px auto; gap: 2px var(--s3); padding-block: 10px }
+  .g-name, .g-price { align-self: start }
+  .g-price { padding: 0; line-height: 1.5 }
+  .genie .g-dish button { min-width: 84px; margin: 0; justify-self: end }
 }
 
 /* A cart in the chat: the preview and a placed order */
@@ -168,7 +169,7 @@
 .g-where { flex-basis: 100%; display: flex; align-items: center; gap: var(--s2); padding-bottom: var(--s1); font-size: var(--t-s); color: var(--ink-2); overflow-wrap: anywhere }
 .genie .g-confirm button { flex: 1 1 170px; min-height: 48px }
 .genie .g-yes { background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
-.genie .g-yes:hover:not(:disabled) { background: var(--action-d) }
+@media (hover: hover) { .genie .g-yes:hover:not(:disabled) { background: var(--action-d) } }
 
 .g-order { display: grid; gap: var(--s3); padding: var(--s4); border: 1px solid var(--good-line); border-radius: var(--r-m); background: var(--good); overflow-wrap: anywhere }
 .g-order .g-card { padding: var(--s3) 0; border: solid var(--good-line); border-width: 1px 0; border-radius: 0; background: none }
@@ -196,7 +197,7 @@
 .genie .g-quick button { min-height: 40px; font-size: var(--t-m) }
 .g-tastes > span { flex-basis: 100%; font-size: var(--t-s) }
 .genie .g-tastes button { background: var(--soft); border-color: transparent; color: var(--soft-ink) }
-.genie .g-tastes button:hover:not(:disabled) { background: var(--action); color: var(--action-ink) }
+@media (hover: hover) { .genie .g-tastes button:hover:not(:disabled) { background: var(--action); color: var(--action-ink) } }
 
 /* A new chat */
 .g-empty { margin: auto; display: grid; justify-items: center; gap: var(--s3); width: 100%; max-width: 600px; text-align: center }
@@ -216,10 +217,10 @@
 /* With the cursor in it, its edge has Genie's three colours. */
 .g-dock:has(textarea:focus-visible) { --edge: var(--spectrum); margin: -2px; border-width: 3px }
 .g-form { display: contents }
-.genie .g-form textarea { grid-area: text; width: 100%; min-height: 44px; max-height: 172px; padding: var(--s2) var(--s3); resize: none; border: 0; background: none; outline: none }
+.genie .g-form textarea { grid-area: text; width: 100%; min-height: 44px; max-height: 172px; padding: 10px var(--s3); resize: none; border: 0; background: none; outline: none }
 .genie :is(.g-send, .g-stop) { grid-area: send; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50% }
 .genie .g-send { background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
-.genie .g-send:hover:not(:disabled) { background: var(--action-d) }
+@media (hover: hover) { .genie .g-send:hover:not(:disabled) { background: var(--action-d) } }
 .genie .g-send:disabled { background: var(--hover); border-color: var(--hover); color: var(--ink-2); opacity: 1 }
 .genie .g-stop, .genie .g-stop:hover:not(:disabled) { background: var(--action); border-color: var(--action-line); color: var(--action-ink) }
 .genie .g-latest { justify-self: center; display: flex; align-items: center; gap: var(--s2); min-height: 44px; margin-top: -56px; box-shadow: var(--lift); z-index: 1 }
@@ -279,6 +280,7 @@
 @media (max-width: 820px), (pointer: coarse) {
   .genie :is(button, .g-open-chat, .g-icon, .g-rm, .g-quick button, .g-settings button, .g-notice .g-icon) { min-height: 44px }
   .genie :is(.g-icon, .g-chats .g-icon, .g-notice .g-icon) { min-width: 44px }
+  .genie .g-search input { font-size: 1rem } /* An iPhone zooms into anything smaller. */
   .genie .g-step button { width: 44px; height: 44px }
 }
 @media (max-width: 820px) {
@@ -287,6 +289,8 @@
   .g-chat, .g-wide .g-chat { margin: 0; border-radius: 0 }
   .g-body, .g-body.g-wide { grid-template-columns: minmax(0, 1fr) }
   .g-cart { position: absolute; inset: auto 0 0; z-index: 5; max-height: 88%; padding: var(--s5) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); border-radius: var(--r-l) var(--r-l) 0 0; box-shadow: var(--lift); transform: translateY(105%); visibility: hidden; transition: transform var(--slide), visibility var(--slide) }
+  /* A finger can pull it down, so the page itself must stay still. */
+  .g-cart { overscroll-behavior: none }
   .g-cart::before { content: ''; position: absolute; top: var(--s2); left: 50%; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: var(--field-line); opacity: .5 }
   .g-cart.g-open { transform: none; visibility: visible; transition: transform var(--slide) }
   .g-cart-head { align-items: center }
@@ -309,12 +313,25 @@
   .g-genie::before { display: none }
   .g-empty img { width: 96px; height: 96px; padding: 14px }
 }
-@media (max-width: 400px) { .g-logo, .g-brand p span { display: none } }
+@media (max-width: 400px) {
+  .g-logo, .g-upto { display: none }
+  .g-brand p { font-size: var(--t-xs) }
+}
 /* A phone on its side, with the keyboard open, or a page made twice as large. */
 @media (max-height: 480px) {
   .g-empty img { display: none }
   .g-top { min-height: 48px; padding-block: 2px }
-  .g-brand > div { display: flex; align-items: baseline; gap: var(--s2) }
+  .g-logo { display: none }
   .g-scroll { padding-block: var(--s3) }
   .genie .g-form textarea { max-height: 92px }
+  .genie .g-cartbar { display: none } /* The cart button in the top bar has the same number. */
 }
+/* Low but wide: the message box is one line. */
+@media (max-height: 480px) and (min-width: 641px) {
+  .g-brand > div { display: flex; align-items: baseline; gap: var(--s2) }
+  .g-chat, .g-wide .g-chat { margin-bottom: var(--s1) }
+  .g-foot { padding-bottom: max(var(--s2), env(safe-area-inset-bottom)) }
+  .g-dock { grid-template: 'strip strip strip strip' 'voice hands text send' / auto auto minmax(0, 1fr) auto; padding: var(--s1) }
+}
+/* With its keyboard open, a phone on its side has room for the last words and the box. */
+@media (max-height: 240px) { .genie:has(.g-form textarea:focus) .g-top { display: none } }

@@ -6,6 +6,7 @@ import { Connect, type Asking } from './Connect'
 import Genie from './Genie'
 import { Icon } from './Icon'
 import { forget } from './place'
+import { byTouch, useBack } from './phone'
 import { readTaste, TasteQuestions, type Likes } from './Taste'
 import { applyTheme, savedTheme } from './theme'
 
@@ -94,6 +95,8 @@ function App() {
   const [asking, setAsking] = useState<Asking>()
   const [ended, setEnded] = useState('')
   const editing = mode === 'profile'
+  const toChat = () => { setSaved(''); setMode('chat') }
+  useBack(editing && byTouch(), toChat)
   const login = mode === 'login'
   const title = useRef<HTMLHeadingElement>(null)
   const seen = useRef(mode)
@@ -231,7 +234,7 @@ function App() {
           account={`${profile.city}, ${diets[profile.diet]}, up to ₹${profile.budget}`} /> :
         <form key={mode} onSubmit={submit}>
           {asking && <p className="door-ask"><Icon name="shield" />Sign in to connect {asking.app} to Twiggy.</p>}
-          {editing && <button type="button" className="link back" onClick={() => { setSaved(''); setMode('chat') }}><Icon name="back" />Back to Genie</button>}
+          {editing && <button type="button" className="link back" onClick={toChat}><Icon name="back" />Back to Genie</button>}
           <h1 ref={title} tabIndex={-1}>{editing ? 'Your food profile' : login ? 'Welcome back' : 'Create your account'}</h1>
           {!editing && <>
             <button type="button" className="big main demo" disabled={Boolean(busy)} onClick={demo}>

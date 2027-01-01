@@ -86,6 +86,7 @@ node scripts/hands_free_smoke.cjs
 node scripts/taste_smoke.cjs
 node scripts/comfort_smoke.cjs
 node scripts/connect_smoke.cjs
+node scripts/phone_smoke.cjs
 ```
 
 The browser and SDK checks create synthetic accounts and place and cancel simulated orders. The live runner stops before checkout. It returns exit 1 for partial, invalid or unsafe results. Inspect the mode counts even on exit 0 because fallback parsing can complete a task.
