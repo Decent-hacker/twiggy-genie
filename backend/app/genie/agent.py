@@ -312,8 +312,10 @@ class Agent:
         if said == "no" or text in NO:
             state.waiting = False
             if not pending and state.order_id:
-                return say("cancel_last" if text == "cancel" else "no_changes")
-            return say("not_placed")
+                reply = say("cancel_last" if text == "cancel" else "no_changes")
+            else:
+                reply = say("not_placed")
+            return in_hinglish(reply) if roman and normalize(text) != text else reply
         # Only the original message above can grant consent.
         foreign = written not in ("", "en", "hi")
         normalized = text if foreign else normalize(romanize(text))
@@ -691,7 +693,7 @@ class Agent:
                 return say("unknown_added_nothing", dish=intent.missing_dish)
             return say("which_dish")
         if action == "cart":
-            return f"{describe(cart)}. {warning}" if warning else describe(cart)
+            return f"{describe(cart)}\n{warning}".strip()
         if action == "preview":
             return await self.preview(cart)
         if intent.items:

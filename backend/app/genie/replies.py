@@ -1,234 +1,153 @@
-"""Roman Hindi (Hinglish) wording for Genie's fixed English reply templates.
+"""Roman Hindi (Hinglish) wording for Genie's fixed English replies.
 
-``in_hinglish`` is a pure text function. It recognises only the exact templates
-produced in ``app/genie/agent.py`` and returns every other reply unchanged.
+``in_hinglish`` is a pure text function. It recognises only the exact sentences
+in ``app/genie/locales/en.py`` and returns every other line unchanged.
 
 Rules every template follows:
 * Numbers, amounts and other dynamic values are copied through untouched.
 * The command words the user must type (``yes``, ``no``) stay in English.
-* Dish and restaurant names are never parsed. Replies that start with a cart
-  summary or an options list keep that part byte for byte and only the fixed
-  tail of the reply is translated.
+* Dish and restaurant names are copied, never translated. Option lines stay as
+  they are.
 """
 
 import re
 
-# Fixed tails that follow a dynamic prefix (cart summary or options list).
-_PREVIEW_ASK = ". Say yes to confirm or no to keep editing."
-_PREVIEW_ASK_HI = ". Confirm karne ke liye yes bolein, ya edit karte rehne ke liye no."
-_HIGH_VALUE_ASK = ". This is above ₹2,000. Please say yes again to place it."
-_HIGH_VALUE_ASK_HI = (
-    ". Yeh ₹2,000 se upar hai. Order place karne ke liye please dobara yes bolein."
-)
-_OPTION_ASK = "\nWhich option would you like?"
-_OPTION_ASK_HI = "\nAap kaunsa option lenge?"
+from app.genie.locales.en import REPLIES
 
-# (English tail, Hinglish tail). The prefix before the tail must be non-empty.
-_TAILS = (
-    (_HIGH_VALUE_ASK, _HIGH_VALUE_ASK_HI),
-    (_PREVIEW_ASK, _PREVIEW_ASK_HI),
-    (_OPTION_ASK, _OPTION_ASK_HI),
-)
-
-# How to change a chat budget. The command to type stays in English.
-_LIMIT_HINT = re.compile(
-    r" You set a (₹\S+) limit in this chat\. Say “(raise my budget to ₹\d+)” to change it\."
-)
-_LIMIT_HINT_HI = (
-    r" Is chat mein aapki limit \1 hai. Badalne ke liye “\2” likhein ya bolein."
-)
-
-# Replies with no dynamic data.
-_FIXED = {
-    "Okay, I haven’t added it.": "Theek hai, maine add nahi kiya.",
-    "Nothing fits all your limits together. Which one would you like to change?": (
-        "Saari limits ek saath lagane par kuch nahi mila. Aap kaunsi limit badalna chahenge?"
-    ),
-    "It also conflicts with your diet.": "Yeh aapki diet mein bhi fit nahi hota.",
-    "Which other dish should I try?": "Main kaunsi doosri dish try karun?",
-    "Your cart is empty.": "Aapka cart khaali hai.",
-    "Your cart is empty. Which dish would you like?": (
-        "Aapka cart khaali hai. Aap kaunsi dish lena chahenge?"
-    ),
-    "Your cart is empty, so there’s no delivery time yet. Which dish would you like?": (
-        "Aapka cart khaali hai, isliye abhi delivery time nahi hai. Aap kaunsi dish lena chahenge?"
-    ),
-    "How many portions would you like?": "Aap kitne portions lena chahenge?",
-    "How many portions should I set?": "Main kitne portions set karun?",
-    "Which of the listed options should I add?": (
-        "Listed options mein se main kaunsa add karun?"
-    ),
-    "There’s no order in this chat to track or cancel.": (
-        "Is chat mein track ya cancel karne ke liye koi order nahi hai."
-    ),
+# The same keys and {values} as the English replies.
+ROMAN = {
+    # Cart, preview and consent
+    "cart_empty": "Aapka cart khaali hai.",
+    "cart_empty_which": "Aapka cart khaali hai. Kya khane ka mann hai?",
+    "cart_empty_eta": "Aapka cart khaali hai, isliye abhi time nahi bata sakta. Kya khane ka mann hai?",
+    "preview_ask": "Order kar doon? Confirm karne ke liye yes bolein, ya badalne ke liye no.",
+    "preview_ask_again": "Yeh ₹2,000 se upar hai, isliye ek baar aur pooch raha hoon. Order karne ke liye please dobara yes bolein.",
+    "order_placed": "Order place ho gaya! Total ₹{total} hai. Jab chahein, mujhse track karne ko bol dijiye.",
+    "not_placed": "Koi baat nahi. Order place nahi kiya, aur aapka cart waisa hi hai.",
+    "no_changes": "Theek hai, aapka order waisa hi rahega.",
+    # Orders
+    "no_order": "Is chat mein track ya cancel karne ke liye koi order nahi hai.",
+    "cart_eta": "Order karne ke lagbhag {eta} minute baad aap tak pahunch jana chahiye. Ready ho to “checkout” bolein.",
+    "no_usual": "Abhi aapka koi purana order nahi hai, isliye aapki pasand nahi pata. Kya khane ka mann hai?",
+    # Questions
+    "which_dish": "Kya khane ka mann hai, koi dish ya koi cuisine?",
+    "which_listed": "List mein se kaunsa add karun?",
+    "which_option": "Inmein se kya pasand aaya?",
+    "which_other": "Aur kaunsi dish dhoondhun?",
+    "which_replace": "Kaunsi dish badal doon?",
+    "which_remove": "Kaunsa hata doon?",
+    "how_many_set": "Kitne portions kar doon?",
+    "how_many": "Kitne portions chahiye?",
+    # Budget and time
+    "time_set": "Theek hai, is chat mein {eta} minute ya usse kam wali dishes hi dikhaunga.",
+    "budget_set": "Theek hai, is chat ke liye aapka budget ab ₹{budget} hai.",
+    "budget_cart_over": "Lekin aapka cart ₹{total} ka hai, isliye checkout se pehle use thoda kam karna hoga.",
+    "over_budget": "Yeh aapke ₹{budget} ke budget se upar ja raha hai. Portions thode kam kar dein?",
+    "limit_hint": "Aapne is chat mein ₹{budget} ki limit batayi thi. Badalna ho to “raise my budget to ₹{need}” bolein.",
+    # Several dishes at once
+    "several_missing": "₹{budget} ke andar aapki diet aur limits ke hisaab se {dish} nahi mila, isliye maine kuch add nahi kiya. Iski jagah kya lenge?",
+    "several_missing_here": "Aapke cart wale restaurant mein ₹{budget} ke andar aapki diet aur limits ke hisaab se {dish} nahi mila, isliye maine kuch add nahi kiya. Iski jagah kya lenge?",
+    "several_over": "Sab milakar kam se kam ₹{total} hoga, jo aapke ₹{budget} ke budget se upar hai. Portions thode kam kar dein?",
+    "several_none": "Ek order ek hi restaurant se aata hai, aur abhi khule kisi restaurant mein aapki limits ke andar yeh sab saath nahi mil raha. Kaunsi dish se shuru karun?",
+    "unknown_added_nothing": "{dish} kisi menu mein nahi mila, isliye maine kuch add nahi kiya. Iski jagah kya lenge?",
+    # Nothing matches
+    "no_match": "₹{budget} ke andar aapki diet aur limits ke hisaab se kuch nahi mila.",
+    "unknown_dish": "{dish} kisi menu mein nahi mila.",
+    "lists_allergen": "Isme {allergens} hai, jo aap avoid karte hain.",
+    "not_sold": "{dish} abhi {city} mein nahi milta.",
+    "not_on_menu": "{dish} {restaurant} ke menu mein nahi hai.",
+    "not_on_cart_menu": "Aapka cart {restaurant} se hai, aur wahan ke menu mein {dish} nahi hai.",
+    "diet_conflict": "Yeh aapki diet ke hisaab se bhi theek nahi hai.",
+    "unsafe": "{dish} aapki diet ya allergy ke hisaab se theek nahi hai, isliye maine use nahi dikhaya.",
+    "not_spicy": "Yahan itna teekha {dish} nahi hai, par yeh sabse kareeb hain.",
+    "not_mild": "Yahan itna halka {dish} nahi hai, par yeh sabse kareeb hain.",
+    "too_slow": "Sabse jaldi wale {dish} mein bhi {need} minute lagenge, jo aapki {eta} minute ki limit se zyada hai. Ruk sakte hain to “allow {need} minutes” bolein.",
+    "too_costly": "Sabse sasta {dish} bhi ₹{need} ka hai, jo aapki ₹{budget} ki limit se upar hai.",
+    "too_costly_total": "{quantity} × {dish} ke saath total kam se kam ₹{need} hoga, jo aapki ₹{budget} ki limit se upar hai.",
+    "too_costly_profile": "Sabse sasta {dish} bhi ₹{need} ka hai, jo aapke profile ke ₹{budget} ke budget se upar hai.",
+    "too_costly_profile_total": "{quantity} × {dish} ke saath total kam se kam ₹{need} hoga, jo aapke profile ke ₹{budget} ke budget se upar hai.",
+    "too_many_portions": "In filters ke saath {quantity} portions aapke ₹{budget} ke budget mein nahi aa rahe. Thode kam kar dein?",
+    "nothing_fits": "Yeh sab limits ek saath poori nahi ho rahi. Kaunsi limit badalna chahenge?",
+    # How spicy or sweet a dish should be
+    "taste_ask_spicy": "{dish} kitna teekha chahiye: kam teekha, menu jaisa ya zyada teekha?",
+    "taste_ask_sweet": "{dish} kitna meetha chahiye: kam meetha, menu jaisa ya zyada meetha?",
+    "taste_dropped": "Theek hai, maine add nahi kiya.",
+    "taste_left": "Maine {dish} add nahi kiya hai.",
 }
+_CART = "Total ₹{total}, aur aap tak pahunchne mein lagbhag {eta} minute lagenge."
+_STATUS = {
+    "placed": "Aapka order place ho gaya hai.",
+    "accepted": "Aapka order restaurant ne accept kar liya hai.",
+    "preparing": "Aapka order ban raha hai.",
+    "out_for_delivery": "Aapka order delivery ke liye nikal chuka hai.",
+    "delivered": "Aapka order deliver ho gaya hai.",
+    "cancelled": "Aapka order cancel ho gaya hai.",
+}
+_STATUS_ETA = " Checkout par {eta} minute ka estimate tha."
+_NUMBERS = {"total", "eta", "budget", "need", "quantity"}
 
-# Replies with dynamic values. Each group is copied through unchanged.
-_AMOUNT = r"(₹\S+)"
-_PATTERNS = (
-    (
-        re.compile(
-            r"How spicy would you like (.+): less spicy, as on the menu or extra spicy\?"
-        ),
-        r"\1 kitna teekha chahiye: kam teekha, menu jaisa ya zyada teekha?",
-    ),
-    (
-        re.compile(
-            r"How sweet would you like (.+): less sweet, as on the menu or extra sweet\?"
-        ),
-        r"\1 kitna meetha chahiye: kam meetha, menu jaisa ya zyada meetha?",
-    ),
-    (re.compile(r"I haven’t added (.+)\."), r"Maine \1 add nahi kiya hai."),
-    (
-        re.compile(r"Your time limit for this chat is now (\d+) minutes\."),
-        r"Is chat mein aapki time limit ab \1 minute hai.",
-    ),
-    (
-        re.compile(
-            r"I couldn’t find (.+) on any menu, so I added nothing\. Which dish would you like instead\?"
-        ),
-        r"\1 kisi menu mein nahi mila, isliye maine kuch add nahi kiya. Aap iski jagah kaunsi dish lena chahenge?",
-    ),
-    (
-        re.compile(
-            r"I couldn’t find (.+) on any menu\. Which other dish should I try\?"
-        ),
-        r"\1 kisi menu mein nahi mila. Main kaunsi doosri dish try karun?",
-    ),
-    (
-        re.compile(r"It lists (.+), which you avoid\."),
-        r"Isme \1 hai, jo aap avoid karte hain.",
-    ),
-    (
-        re.compile(r"(.+) isn’t sold in (.+) right now\."),
-        r"\1 abhi \2 mein nahi milta.",
-    ),
-    (
-        re.compile(r"(.+) isn’t on (.+)’s menu, where your cart is from\."),
-        r"\1 aapke cart ke restaurant \2 ke menu mein nahi hai.",
-    ),
-    (
-        re.compile(r"(.+) isn’t on (.+)’s menu\."),
-        r"\1 \2 ke menu mein nahi hai.",
-    ),
-    (
-        re.compile(r"(.+) doesn’t fit your diet or allergy restrictions\."),
-        r"\1 aapki diet ya allergy ki wajah se theek nahi hai.",
-    ),
-    (
-        re.compile(r"No (.+) here is that spicy\. These are the closest\."),
-        r"Yahan itna teekha \1 nahi hai. Yeh sabse kareeb hain.",
-    ),
-    (
-        re.compile(r"No (.+) here is that mild\. These are the closest\."),
-        r"Yahan itna halka \1 nahi hai. Yeh sabse kareeb hain.",
-    ),
-    (
-        re.compile(
-            r"The quickest (.+) takes (\d+) min, over your (\d+) min limit\. Say “(allow \d+ minutes)” to change it\."
-        ),
-        r"\1 ke liye kam se kam \2 min lagenge, jo aapki \3 min ki limit se zyada hai. Badalne ke liye “\4” bolein.",
-    ),
-    (
-        re.compile(r"The cheapest (.+) is (₹\d+), over your (₹\d+) limit\."),
-        r"Sabse sasta \1 \2 ka hai, jo aapki \3 ki limit se zyada hai.",
-    ),
-    (
-        re.compile(
-            r"The cheapest (.+) is (₹\d+), over your saved profile budget of (₹\d+)\."
-        ),
-        r"Sabse sasta \1 \2 ka hai, jo aapke profile ke \3 ke budget se zyada hai.",
-    ),
-    (
-        re.compile(r"I couldn’t find a match within (₹\d+) and your restrictions\."),
-        r"Mujhe \1 ke andar aur aapki restrictions ke hisaab se koi match nahi mila.",
-    ),
-    (
-        re.compile(
-            rf"That exceeds your {_AMOUNT} budget\. Would you like fewer portions\?"
-        ),
-        r"Yeh aapke \1 ke budget se zyada hai. Kya aap kam portions lena chahenge?",
-    ),
-    (
-        re.compile(
-            rf"I can’t fit (\d+) portions into your {_AMOUNT} budget with those filters\. "
-            r"Would you like fewer\?"
-        ),
-        (
-            r"Un filters ke saath \1 portions aapke \2 ke budget mein fit nahi hote. "
-            r"Kya aap kam portions lena chahenge?"
-        ),
-    ),
-    (
-        re.compile(
-            rf"I couldn’t find a match within {_AMOUNT} and your restrictions\. "
-            r"Which other dish should I try\?"
-        ),
-        (
-            r"Mujhe \1 ke andar aur aapki restrictions ke hisaab se koi match nahi mila. "
-            r"Main kaunsi doosri dish try karun?"
-        ),
-    ),
-    (
-        re.compile(rf"Order placed for {_AMOUNT}\. Ask me to track your order\."),
-        r"\1 ka order place ho gaya. Order track karne ke liye mujhse bol dijiye.",
-    ),
-    (
-        re.compile(
-            r"About (\d+) min after you order\. Say “checkout” when you’re ready\."
-        ),
-        r"Order karne ke baad lagbhag \1 min lagenge. Ready ho to “checkout” bolein.",
-    ),
-    (
-        re.compile(rf"Your budget for this chat is now {_AMOUNT}\."),
-        r"Is chat ke liye aapka budget ab \1 hai.",
-    ),
-    (
-        re.compile(
-            rf"Your budget for this chat is now {_AMOUNT}\. Which dish or cuisine would you like\?"
-        ),
-        r"Is chat ke liye aapka budget ab \1 hai. Aap kaunsi dish ya cuisine lena chahenge?",
-    ),
-    (
-        re.compile(
-            r"Order status — ([a-z ]+)\. The estimate at checkout was (\d+) min\."
-        ),
-        r"Order ka status — \1. Checkout par estimate \2 min tha.",
-    ),
-    (
-        re.compile(r"Order status — (.+)\.", re.DOTALL),
-        r"Order ka status — \1.",
-    ),
+
+def _pattern(english: str) -> str:
+    """The English sentence as a regular expression, with a group per {value}."""
+    seen: set[str] = set()
+
+    def group(match: re.Match) -> str:
+        name = match[1]
+        if name in seen:
+            return f"(?P={name})"
+        seen.add(name)
+        # A name ends before the next sentence starts.
+        value = r"[\d,]+" if name in _NUMBERS else r"(?:(?!\. ).)+?"
+        return f"(?P<{name}>{value})"
+
+    return re.sub(r"\\\{(\w+)\\\}", group, re.escape(english))
+
+
+def _sentences() -> list[tuple[re.Pattern, str]]:
+    known = []
+    for key, roman in ROMAN.items():
+        known.append((REPLIES[key].removeprefix("{cart} "), roman))
+    for key, roman in _STATUS.items():
+        status = REPLIES["status_" + key]
+        for name, extra in (("order_status", ""), ("order_status_eta", _STATUS_ETA)):
+            known.append((REPLIES[name].replace("{status}", status), roman + extra))
+    # "Your cart is empty. What …?" is tried before "Your cart is empty."
+    known.sort(key=lambda pair: -len(pair[0]))
+    return [(re.compile(_pattern(en) + r"(?= |$)"), roman) for en, roman in known]
+
+
+_KNOWN = _sentences()
+# The numbers come last, so a dish name that looks like a total stays a name.
+_IN_CART = re.compile(
+    r"(?P<lines>.+)"
+    + _pattern(REPLIES["cart"].removeprefix("{lines}"))
+    + r"(?: (?P<rest>.+))?"
 )
+
+
+def _translate(text: str) -> str | None:
+    """Every sentence in Roman Hindi, or nothing if one of them is not known."""
+    for pattern, roman in _KNOWN:
+        if match := pattern.match(text):
+            done, rest = roman.format(**match.groupdict()), text[match.end() :]
+            if not rest:
+                return done
+            if (more := _translate(rest[1:])) is not None:
+                return f"{done} {more}"
+    return None
+
+
+def _line(text: str) -> str:
+    cart = _IN_CART.fullmatch(text)
+    if not cart:
+        return _translate(text) or text
+    told = f"{cart['lines']}. {_CART.format(**cart.groupdict())}"
+    if not cart["rest"]:
+        return told
+    rest = _translate(cart["rest"])
+    return f"{told} {rest}" if rest else text
 
 
 def in_hinglish(reply: str) -> str:
-    """Return the Roman Hindi version of a known Genie reply, else ``reply`` itself."""
-    if reply in _FIXED:
-        return _FIXED[reply]
-    if "\n1. " in reply and reply.endswith(_OPTION_ASK):
-        reason, _, options = reply.partition("\n1. ")
-        return in_hinglish(reason) + "\n" + in_hinglish("1. " + options)
-    if hint := _LIMIT_HINT.search(reply):
-        return in_hinglish(reply[: hint.start()]) + hint.expand(_LIMIT_HINT_HI)
-    for english, hinglish in _TAILS:
-        if reply.endswith(english) and len(reply) > len(english):
-            return reply[: -len(english)] + hinglish
-    for pattern, template in _PATTERNS:
-        if pattern.fullmatch(reply):
-            translated = pattern.sub(template, reply)
-            if reply.startswith("The cheapest total with "):
-                translated = translated.replace("total with ", "", 1).replace(
-                    " ka hai,", " ka total hai,", 1
-                )
-            return translated
-    if ". " in reply and (
-        reply.startswith(("The cheapest ", "It also conflicts ", "It lists "))
-        or " isn’t " in reply
-        or " doesn’t fit " in reply
-    ):
-        head, _, tail = reply.partition(". ")
-        translated = in_hinglish(head + ".")
-        if translated != head + ".":
-            return translated + " " + in_hinglish(tail)
-    return reply
+    """The Roman Hindi version of Genie's own sentences. Other lines stay as is."""
+    return "\n".join(map(_line, reply.split("\n")))

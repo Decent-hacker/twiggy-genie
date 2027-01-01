@@ -137,7 +137,7 @@ def test_other_messages_never_look_up_weather(client, monkeypatch):
 def test_unknown_allergy_is_still_asked(client, monkeypatch):
     fake(monkeypatch, (RAIN, 20.0))
     r = turn(client, login(client), "suggest for the weather, allergic to mustard")
-    assert r["reply"] == "Which listed allergen should I exclude?"
+    assert r["reply"] == REPLIES["en"]["which_allergen"]
 
 
 def test_food_only():

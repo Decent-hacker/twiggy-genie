@@ -108,7 +108,7 @@ def test_one_more_respects_the_budget(client):
     t = login(client, budget=PRICE)
     turn(client, t, "add D0001")
     result = turn(client, t, "add one more")
-    assert "exceeds" in result["reply"] and "add_to_cart" not in result["tools"]
+    assert "goes over" in result["reply"] and "add_to_cart" not in result["tools"]
     assert quantities(client, t) == {DISH: 1}
 
 
@@ -156,7 +156,7 @@ def test_saved_profile_budget_is_still_the_ceiling(client):
     assert "raise my budget" not in turn(client, t, "make it two")["reply"]
     result = turn(client, t, "raise my budget to 5000")
     assert "₹500" in result["reply"] and "profile" in result["reply"]
-    assert "exceeds" in turn(client, t, "make it two")["reply"]
+    assert "goes over" in turn(client, t, "make it two")["reply"]
     call(client, t, "add_to_cart", reject=True, dish_id=DISH)
 
 
@@ -205,7 +205,7 @@ def test_hinglish_replies_keep_the_amounts_and_the_command(client):
     t = login(client, budget=1500)
     turn(client, t, "add D0001")
     changed = turn(client, t, "budget 400 kar do")["reply"]
-    assert changed == "Is chat ke liye aapka budget ab ₹400 hai."
+    assert changed == "Theek hai, is chat ke liye aapka budget ab ₹400 hai."
     stuck = turn(client, t, "do kar do")["reply"]
     assert "₹400" in stuck and f"“raise my budget to ₹{2 * PRICE}”" in stuck
     assert "limit in this chat" not in stuck
