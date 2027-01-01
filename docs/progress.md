@@ -189,6 +189,17 @@ On 29 December 2026, with the built site and a local database, before any releas
 
 Not checked: a real phone. The Back button of Android and the keyboard of an iPhone were only simulated in Chrome.
 
+## Checked locally for friendlier replies
+
+On 2 January 2027, before any release. Genie's fixed replies in English, Hindi and Hinglish read like a person now. “1 × Kadai Paneer (Combo) · ₹184 · 44 min” became “1 × Kadai Paneer (Combo). That’s ₹184 in all, and it takes about 44 minutes to reach you.”
+
+- Only wording changed, except that “nahi” after a preview is now answered in Hinglish instead of English. The rules for a yes, the budget, diet and allergens did not change.
+- The old and the new version were run side by side without Gemini. Both pass 36 of 40 intents, and 93 of the 114 everyday conversations. Neither had a violation. The other 21 conversations need Gemini.
+- All 1,960 backend tests passed, 61 of them new and about wording. All nine Chrome checks passed too.
+- Six test files quoted the old sentences and were updated. Their checks on the cart, the order and the tools used stay the same.
+
+Not checked: the new Hindi and Hinglish sentences by a native speaker, how they sound when read aloud, and the live site. The other 18 languages keep their old wording.
+
 ## Checked on the live site
 
 On 24 December 2026, after the Phase 9 deployment:

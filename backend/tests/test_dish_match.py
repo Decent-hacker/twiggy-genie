@@ -39,7 +39,7 @@ def test_missing_dish_is_not_substituted(client, message):
     # No open Bengaluru restaurant lists a biryani, though some are named after it.
     t = login(client, diet="nonveg", allergens=[])
     r = turn(client, t, message)
-    assert "couldn’t find a match" in r["reply"]
+    assert "couldn’t find anything" in r["reply"]
     assert "options" not in r and "preview" not in r
 
 

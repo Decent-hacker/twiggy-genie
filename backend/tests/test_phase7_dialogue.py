@@ -101,7 +101,7 @@ def test_peanut_restriction_survives_repeated_rejections(client):
     for message in (f"add {nuts['id']}", f"order 2 {nuts['id']}"):
         result = turn(client, t, message)
         assert "preview" not in result and "add_to_cart" not in result["tools"]
-        assert "restrictions" in result["reply"] and "fewer" not in result["reply"]
+        assert "allergies" in result["reply"] and "fewer" not in result["reply"]
         assert quantities(client, t) == {}
 
     handle = preview_of(client, t, clean["id"])
@@ -204,7 +204,7 @@ def test_quantity_edits_stop_at_budget_and_recover(client):
     assert at_limit["cart"]["total"] == 2 * price
     for message in ("make it three", "make it 100", "set it to 5"):
         result = turn(client, t, message)
-        assert "exceeds" in result["reply"] and f"₹{2 * price}" in result["reply"]
+        assert "goes over" in result["reply"] and f"₹{2 * price}" in result["reply"]
         assert "preview" not in result and "add_to_cart" not in result["tools"]
         assert quantities(client, t) == {dish["id"]: 2}
     refused = call(
@@ -309,7 +309,8 @@ def test_cancelling_during_preview_places_nothing(client, message):
     t = login(client)
     handle = preview_of(client, t, dish["id"])
     result = turn(client, t, message, handle)
-    assert "No order placed" in result["reply"] and "order" not in result
+    none = "Order place nahi kiya" if message == "nahi" else "No order placed"
+    assert none in result["reply"] and "order" not in result
     assert "order" not in turn(client, t, "yes", handle)
     assert quantities(client, t) == {dish["id"]: 1} and orders(client, t) == []
     nothing = turn(client, t, "cancel my order")

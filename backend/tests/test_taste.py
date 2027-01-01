@@ -111,7 +111,7 @@ def test_it_asks_before_adding(client):
     t, chat = start(client)
     asked = ask(client, t, chat, "add D0001")
     assert asked["taste"] == {"type": "taste", "kind": "spicy", "dish": DOSA}
-    assert asked["reply"].startswith(f"How spicy would you like {DOSA}")
+    assert asked["reply"].startswith(f"How spicy would you like your {DOSA}")
     assert "add_to_cart" not in asked["tools"] and "preview" not in asked
     assert quantities(client, t) == {}
 
